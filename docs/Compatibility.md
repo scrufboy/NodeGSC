@@ -4,8 +4,8 @@ The catalogue includes **99 profiles**. A profile can represent a game, edition,
 
 ## What the tests cover
 
-- **Tested locally** covers one unlisted Steam Valheim world on Windows. It started, saved, shut down cleanly, and relaunched after backup and restore. Multiplayer joins and player counts remain unverified. Valheim Crossplay needs a separate adapter.
-- **Experimental** covers two Project Zomboid profiles that share the Build 42 adapter and one Unturned LAN profile. Automated tests use sample files to check installation, launch settings and save protection. Unturned targets the PEI map. Confirm clean shutdown and world recovery in an isolated game before relying on either adapter.
+- **Tested locally** covers Steam Valheim and Unturned LAN on Windows. An unlisted Valheim world started, saved, shut down cleanly and relaunched after backup and restore. Unturned loaded PEI, answered a query with zero players, accepted Shutdown through a private Windows console and produced a verified backup and restore. The test used a loopback bind for gameplay. Its query port listened on all interfaces. No multiplayer clients joined either server. Valheim Crossplay needs a separate adapter.
+- **Experimental** covers two Project Zomboid profiles that share the Build 42 adapter. Automated tests use sample files to check installation, launch settings and save protection. Confirm clean shutdown and world recovery in an isolated game before relying on this adapter.
 - **Metadata only** means the catalogue can identify the profile. A listing alone does not establish installation, access or compatibility.
 
 ## Steam builds
@@ -110,7 +110,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | The Riftbreaker | `Riftbreaker` | — | Metadata only |
 | Totally Accurate Battlegrounds | `TABG` | — | Metadata only |
 | Unreal Tournament 2004 | `UT2004` | — | Metadata only |
-| Unturned | `UNT` | Unturned LAN | Experimental |
+| Unturned | `UNT` | Unturned LAN | Tested locally |
 | Valheim | `Valheim` | Valheim Steam | Tested locally |
 | Valheim (Crossplay) | `ValheimCrossplay` | — | Metadata only |
 | Vintage Story | `VTS` | — | Metadata only |

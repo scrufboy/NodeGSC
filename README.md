@@ -42,7 +42,7 @@ The manager keeps its own snapshots and ZIPs inside the instance storage. Test a
 
 ## Scope
 
-Valheim has a native adapter. Project Zomboid Build 42 and Unturned LAN are experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
+Steam Valheim and Unturned LAN passed isolated Windows tests. Multiplayer joins remain untested. Project Zomboid Build 42 is experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
 
 This source package contains no game depots, SteamCMD, game saves, credentials, third-party plugin source, desktop runtime or installed application binaries. Obtain games and tools separately under their respective terms.
 

@@ -16,8 +16,9 @@ function coverage(profile, games) {
   const p = profile;
   const runtime = games.get(p.adapter);
   const game = runtime && runtime.appId === p.appId ? runtime : null;
-  const tested = game?.id === 'valheim' && p.code.toLowerCase() === 'valheim' &&
-    p.appId === 896660 && p.steamAnonymous !== false;
+  const tested = (game?.id === 'valheim' && p.code.toLowerCase() === 'valheim' &&
+    p.appId === 896660 && p.steamAnonymous !== false) ||
+    (game?.id === 'unturned' && p.code === 'UNT' && p.source === 'builtin' && p.appId === 1110390);
   const stage = !game ? 'metadata' : tested ? 'tested' : 'experimental';
   const gaps = [];
   if (!game) {
@@ -106,7 +107,9 @@ function ProfileDetails({row, data, peers, open}) {
   return <div className="side">
     <h2>{p.name}</h2>
     <small>{p.code} · <span data-stage={stage}>{status[stage].label}</span></small>
-    {stage === 'tested' &&
+    {stage === 'tested' && game.id === 'unturned' &&
+      <p>PEI loaded on Windows. The local player query, clean Shutdown, backup and restore passed. LAN multiplayer joins remain untested.</p>}
+    {stage === 'tested' && game.id === 'valheim' &&
       <p>The Steam adapter passed start, stop, save, restore and relaunch tests on the development PC. Multiplayer remains untested.</p>}
     {stage === 'experimental' &&
       <p>This adapter still needs a live server test. Use an isolated world.</p>}
