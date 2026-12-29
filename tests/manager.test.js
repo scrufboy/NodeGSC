@@ -1,0 +1,158 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {createManager,nextTime} = require('../engine/manager');
+const config = {game:'practice',name:'Birch Grove',world:'Birch',port:27015,slots:12};
+async function fixture(t){
+  const home=fs.mkdtempSync(path.join(process.cwd(),'qa-'));
+  let state, fail=false;
+  const opts={home,read:()=>structuredClone(state),write:data=>{
+    if(fail){fail=false;throw Error('simulated write failure');}
+    state=structuredClone(data);
+  },timers:false};
+  const m=await createManager(opts);
+  t.after(async()=>{await m.close();if(path.dirname(home)===process.cwd()&&fs.realpathSync.native(home)===home)fs.rmSync(home,{recursive:true,force:true,maxRetries:3});});
+  return {m,opts,home,failNext:()=>{fail=true;}};
+}
+test('create, start, save, scheduled restart, inspect, stop, restore and persist',async t=>{
+  const {m,opts,home}=await fixture(t);
+  const {id}=await m.act({action:'create',...config,schedule:'0 6 * * *'});
+  const server=()=>m.fleet().servers[0];
+  await m.act({action:'start',id});
+  const pid=server().pid;
+  assert.ok(pid);
+  await assert.rejects(m.act({action:'backup',id}),/Stop/);
+  await m.act({action:'command',id,line:'save'});
+  const next=server().next;
+  await m.tick(new Date(next));
+  for(let i=0;i<200&&server().task;i++) await new Promise(r=>setTimeout(r,100));
+  assert.notEqual(server().pid,pid);
+  assert.equal(server().running,true);
+  assert.notEqual(server().next,next);
+  const snap=(await m.detail(id)).backups[0];
+  assert.ok(snap.files);
+  await m.tick(new Date(next));
+  assert.equal((await m.detail(id)).backups.length,1);
+  await m.act({action:'stop',id});
+  await m.act({action:'restore',id,name:snap.name});
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home,'instances',id,'data','practice-world.json'))).saves,3);
+  await m.act({action:'archive',id});
+  await assert.rejects(m.act({action:'start',id}));
+  await m.act({action:'recover',id});
+  const reopened=await createManager(opts);
+  assert.equal(reopened.fleet().servers[0].id,id);
+  assert.equal((await reopened.detail(id)).backups.length,3);
+  await reopened.close();
+});
+test('overlap, stale edit, credential, path, and practice gates',async t=>{
+  const {m}=await fixture(t);
+  const {id}=await m.act({action:'create',...config});
+  await assert.rejects(m.act({action:'create',...config,name:'Another',port:27016}),/port pair/);
+  await assert.rejects(m.act({action:'edit',...config,id,revision:0}),/changed/);
+  await assert.rejects(m.act({action:'create',...config,world:'../'}));
+  await assert.rejects(m.act({action:'command',id,line:'quit'}));
+  await assert.rejects(m.detail('../../'));
+  const native=await m.act({action:'create',...config,name:'Native',port:2456,game:'valheim'});
+  for(const action of ['start','install','update','backup']) await assert.rejects(m.act({action,id:native.id}),/practice mode/);
+  await assert.rejects(m.act({action:'edit',...config,id,schedule:'0 5 * * *',backupOnStop:false}));
+  assert.throws(()=>nextTime('* * * * *'));
+  assert.throws(()=>nextTime('0 28 * * *'));
+  assert.equal(new Date(nextTime('0 8 * * *')).getHours(),8);
+});
+
+test('failed settings and policy writes stay out of memory and later commits',async t=>{
+  const {m,opts,home,failNext}=await fixture(t);
+  failNext();
+  await assert.rejects(m.act({action:'create',...config}));
+  assert.deepEqual(fs.readdirSync(path.join(home,'instances')),[]);
+  const {id}=await m.act({action:'create',...config});
+  for(const action of ['edit','policy','archive']){
+    failNext();
+    const failed=m.act({...config,id,action,name:'Changed',backupOnStop:false});
+    const other=m.act({action:'create',...config,name:action,port:28000+m.fleet().servers.length*2});
+    await Promise.all([assert.rejects(failed),other]);
+    const s=m.fleet().servers[0];
+    assert.equal(s.name,config.name);
+    assert.equal(s.backupOnStop,true);
+    assert.equal(s.revision,1);
+    assert.ok(!s.archived);
+    assert.deepEqual(opts.read().events.filter(e=>e.action===action).map(e=>e.result),['failed']);
+  }
+  await m.close();
+  const reopened=await createManager(opts);
+  assert.deepEqual(reopened.fleet().servers,m.fleet().servers);
+  await reopened.close();
+});
+
+test('failed schedule cursor retries once and does not block another due server',async t=>{
+  const {m,opts,failNext}=await fixture(t);
+  const create={action:'create',...config,schedule:'0 6 * * *'};
+  const {id}=await m.act(create);
+  await m.act({...create,name:'Second',port:27019});
+  await m.act({action:'start',id});
+  const server=()=>m.fleet().servers[0];
+  const {pid,next}=server();
+  failNext();
+  await m.tick(new Date(next));
+  assert.equal(server().pid,pid);
+  assert.equal(server().next,next);
+  assert.equal(opts.read().servers[0].next,next);
+  assert.notEqual(opts.read().servers[1].next,next);
+  assert.ok(m.fleet().events.some(e=>e.id===id && e.actor==='Schedule' && e.result==='failed'));
+  await m.tick(new Date(next));
+  for(let i=0;i<200&&server().task;i++)await new Promise(r=>setTimeout(r,100));
+  assert.equal(server().running,true);
+  assert.notEqual(server().pid,pid);
+  await m.tick(new Date(next));
+  assert.equal((await m.detail(id)).backups.length,1);
+  assert.equal(m.fleet().events.filter(e=>e.action==='restart'&&e.result==='ok').length,1);
+});
+
+test('direct close honors individual backup policies and retries a blocked stop',async t=>{
+  const {m,home}=await fixture(t);
+  const first=await m.act({action:'create',...config});
+  const second=await m.act({action:'create',...config,port:27020,name:'Second',backupOnStop:false});
+  await Promise.all([first,second].map(({id})=>m.act({action:'start',id})));
+  const marker=path.join(home,'instances',second.id,'.lwc-switch');
+  fs.mkdirSync(marker);
+  try{
+    await assert.rejects(m.close(),AggregateError);
+    assert.deepEqual(m.fleet().servers.map(s=>s.running),[false,true]);
+  }finally{fs.rmdirSync(marker);}
+  await Promise.all([m.close(),m.close()]);
+  assert.equal((await m.detail(first.id)).backups.length,1);
+  assert.equal((await m.detail(second.id)).backups.length,0);
+  assert.equal(m.fleet().events.filter(e=>e.action==='stop'&&e.result==='ok'&&e.actor==='Exit').length,2);
+  assert.ok(m.fleet().servers.every(s=>!s.running&&!s.blocked));
+});
+
+test('Unturned enforces 24 slots and restores healthy saves beside a bad manifest',async t=>{
+  const {m,home}=await fixture(t);
+  const create={action:'create',...config,game:'unturned',slots:24};
+  await assert.rejects(m.act({...create,slots:25}),/24 slots/);
+  const {id}=await m.act(create);
+  await assert.rejects(m.act({...create,action:'edit',id,slots:25}),/24 slots/);
+  m.connectSteam('fixture');
+  const root=path.join(home,'instances',id);
+  const game=path.join(root,'game');
+  const save=path.join(game,'Servers','level.dat');
+  fs.writeFileSync(path.join(game,process.platform==='win32'?'Unturned.exe':'Unturned_Headless.x86_64'),'fixture');
+  fs.mkdirSync(path.dirname(save));
+  fs.writeFileSync(save,'one');
+  await m.act({action:'backup',id});
+  const [good]=(await m.detail(id)).backups;
+  fs.writeFileSync(save,'two');
+  await m.act({action:'backup',id});
+  const bad=fs.readdirSync(path.join(root,'backups')).find(n=>n!==good.name && /^\d{17}-/.test(n));
+  const manifest=path.join(root,'backups',bad,'manifest.json');
+  fs.writeFileSync(manifest,'broken');
+  const rows=(await m.detail(id)).backups;
+  assert.deepEqual(rows.find(b=>b.name===bad),{name:bad,invalid:true});
+  await assert.rejects(m.act({action:'restore',id,name:bad}),/existing backup/);
+  await m.act({action:'restore',id,name:good.name});
+  assert.equal(fs.readFileSync(save,'utf8'),'one');
+  assert.equal(fs.readFileSync(manifest,'utf8'),'broken');
+  assert.deepEqual(fs.readdirSync(path.join(root,'data')),[]);
+});

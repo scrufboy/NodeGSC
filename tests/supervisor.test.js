@@ -1,0 +1,191 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { setTimeout: delay } = require('node:timers/promises');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createSupervisor } = require('../engine/supervisor');
+
+const childSource = String.raw`
+  const readline = require('node:readline');
+  const lines = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  const deadline = setTimeout(() => process.exit(8), 90000);
+  process.on('SIGINT', () => process.exit(0));
+  lines.on('line', line => {
+    if (line === 'quit') process.exit(0);
+    if (line === 'error') process.exit(7);
+    if (line === 'flood') {
+      for (let i = 0; i < 300; i++) console.log('line-' + i);
+    }
+    console.log('read:' + line);
+  });
+  console.log('inherited:' + (process.env.STRAPI_ADMIN_FAKE_KEY || 'none'));
+  console.log('custom:' + process.env.FIXTURE);
+  console.error('password: sample-hidden');
+  process.stdout.write('spli');
+  setTimeout(() => {
+    console.log('t-pattern');
+    console.log('oversized-secret' + 'x'.repeat(5000));
+    console.log('ready');
+  }, 15);
+`;
+
+async function waitUntil(check) {
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    if (check()) return;
+    await delay(20);
+  }
+  assert.fail('Timed out waiting for simulated process.');
+}
+
+function fixture(t) {
+  const cwd = fs.mkdtempSync(path.join(__dirname, '.supervisor-'));
+  const exits = [];
+  const supervisor = createSupervisor({ onExit: (id, event) => { exits.push({ id, ...event }); } });
+  const options = {
+    file: process.execPath, cwd, args: ['-e', childSource], stopLine: 'quit',
+    timeoutMs: 20000, env: { FIXTURE: 'present' }, redact: ['split-pattern'],
+  };
+  const lock = path.join(cwd, '.lwc-process.lock');
+  t.after(async () => {
+    if (supervisor.status('alpha').running) {
+      supervisor.send('alpha', 'quit');
+      await waitUntil(() => !supervisor.status('alpha').running);
+    }
+    if (fs.existsSync(lock)) fs.unlinkSync(lock);
+    fs.rmdirSync(cwd);
+  });
+  const has = line => supervisor.logs('alpha').some(log => log.includes(line));
+  return { cwd, supervisor, options, lock, exits, has };
+}
+
+test('launch, console, redaction, isolation, exclusive lock and graceful stop', async t => {
+  const { supervisor, options, cwd, exits, lock, has } = fixture(t);
+  const prior = process.env.STRAPI_ADMIN_FAKE_KEY;
+  process.env.STRAPI_ADMIN_FAKE_KEY = 'private-test';
+  let starting;
+  try {
+    starting = supervisor.start('alpha', options);
+  } finally {
+    if (prior === undefined) delete process.env.STRAPI_ADMIN_FAKE_KEY;
+    else process.env.STRAPI_ADMIN_FAKE_KEY = prior;
+  }
+  await assert.rejects(supervisor.start('alpha', options), /already running/);
+  const started = await starting;
+  assert.equal(started.running, true);
+  assert.ok(started.pid > 0);
+  assert.ok(Date.parse(started.startedAt));
+  assert.ok(fs.readFileSync(lock, 'utf8').includes(String(started.pid)));
+  const second = createSupervisor();
+  assert.equal(second.status('alpha', cwd).blocked, true);
+  await assert.rejects(second.start('other', options), /locked/);
+  await waitUntil(() => has('ready') && has('[err]'));
+  assert.equal(has('inherited:none'), true);
+  assert.equal(has('custom:present'), true);
+  assert.equal(has('sample-hidden'), false);
+  assert.equal(has('split-pattern'), false);
+  assert.equal(has('oversized-secret'), false);
+  assert.equal(has('[redacted]'), true);
+  assert.equal(has('[oversized line omitted]'), true);
+  assert.throws(() => supervisor.send('alpha', 'hello\nquit'), /single console/);
+  supervisor.send('alpha', 'hello | echo test');
+  await waitUntil(() => has('read:hello | echo test'));
+  supervisor.send('alpha', 'flood');
+  await waitUntil(() => has('line-299'));
+  assert.equal(supervisor.logs('alpha').length, 200);
+  supervisor.logs('alpha').pop();
+  assert.equal(supervisor.logs('alpha').length, 200);
+  const stopping = supervisor.stop('alpha');
+  assert.equal(supervisor.status('alpha').stopping, true);
+  assert.throws(() => supervisor.send('alpha', 'hello'), /stopping/);
+  await Promise.all([stopping, supervisor.stop('alpha')]);
+  assert.equal(fs.existsSync(lock), false);
+  assert.equal(supervisor.status('alpha').running, false);
+  assert.deepEqual(exits, [{ id: 'alpha', code: 0, signal: null, expected: true }]);
+  assert.throws(() => supervisor.send('alpha', 'hello'), /offline/);
+});
+
+test('timeouts and unsupported stop never terminate a running process', async t => {
+  const { supervisor, options, has, lock } = fixture(t);
+  await supervisor.start('alpha', { ...options, stopLine: 'ignore', timeoutMs: 100 });
+  await waitUntil(() => has('ready'));
+  await assert.rejects(supervisor.stop('alpha'), /timed out/);
+  assert.equal(supervisor.status('alpha').running, true);
+  assert.equal(fs.existsSync(lock), true);
+  supervisor.send('alpha', 'quit');
+  await waitUntil(() => !supervisor.status('alpha').running);
+  await supervisor.start('alpha', { ...options, stopLine: null });
+  await assert.rejects(supervisor.stop('alpha'), /No graceful/);
+  await assert.rejects(supervisor.shutdown(), AggregateError);
+  assert.equal(supervisor.status('alpha').running, true);
+  supervisor.send('alpha', 'quit');
+  await waitUntil(() => !supervisor.status('alpha').running);
+  await assert.rejects(supervisor.start('alpha', options), /shutting down/);
+});
+
+test('an ignored stop cannot mask a later crash', async t => {
+  const { supervisor, options, lock, exits, has } = fixture(t);
+  await supervisor.start('alpha', { ...options, stopLine: 'ignore', timeoutMs: 100 });
+  await waitUntil(() => has('ready'));
+  await assert.rejects(supervisor.stop('alpha'), /timed out/);
+  assert.equal(supervisor.status('alpha').stopping, false);
+  assert.equal(fs.existsSync(lock), true);
+  supervisor.send('alpha', 'error');
+  await waitUntil(() => exits.length === 1);
+  assert.deepEqual(exits[0], { id: 'alpha', code: 7, signal: null, expected: false });
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('unexpected exit is reported and spawn failure safely unlocks', async t => {
+  const { supervisor, cwd, options, lock, exits } = fixture(t);
+  await assert.rejects(supervisor.start('alpha', { ...options, file: path.join(cwd, 'absent.exe') }), /Unable to launch/);
+  assert.deepEqual(exits, []);
+  assert.equal(fs.existsSync(lock), false);
+  await supervisor.start('alpha', options);
+  supervisor.send('alpha', 'error');
+  await waitUntil(() => exits.length > 0);
+  assert.deepEqual(exits, [{ id: 'alpha', code: 7, signal: null, expected: false }]);
+  assert.equal(supervisor.status('alpha').lastExit.code, 7);
+  assert.equal(fs.existsSync(lock), false);
+  await supervisor.start('alpha', { ...options, stopLine: 'error' });
+  await assert.rejects(supervisor.stop('alpha'), /exited abnormally/);
+  assert.deepEqual(exits[1], { id: 'alpha', code: 7, signal: null, expected: true });
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('preserves foreign or corrupt ownership records and honors an explicit lockRoot', async t => {
+  const { supervisor, cwd, options, lock } = fixture(t);
+  fs.writeFileSync(lock, 'unresolved owner');
+  await assert.rejects(supervisor.start('alpha', options), /locked/);
+  assert.equal(fs.readFileSync(lock, 'utf8'), 'unresolved owner');
+  fs.unlinkSync(lock);
+  await supervisor.start('alpha', { ...options, lockRoot: cwd, cwd: __dirname });
+  assert.equal(fs.existsSync(lock), true);
+  fs.writeFileSync(lock, 'different owner');
+  await assert.rejects(supervisor.stop('alpha'), /release/);
+  assert.equal(supervisor.status('alpha').blocked, true);
+  assert.equal(fs.readFileSync(lock, 'utf8'), 'different owner');
+});
+
+test('SIGINT only on POSIX, Windows counters read attached child only', async t => {
+  const { supervisor, options, has } = fixture(t);
+  const interrupt = { ...options, stopLine: null, stopSignal: 'SIGINT' };
+  if (process.platform === 'win32') {
+    await assert.rejects(supervisor.start('alpha', interrupt), /Invalid/);
+    await supervisor.start('alpha', options);
+    await waitUntil(() => has('ready'));
+    const first = await supervisor.sampleUsage();
+    assert.ok(first.alpha?.memoryMB > 0);
+    assert.equal(first.alpha.cpuPercent, null);
+    const next = await supervisor.sampleUsage();
+    assert.ok(Number.isFinite(next.alpha.cpuPercent) && next.alpha.cpuPercent >= 0 && next.alpha.cpuPercent <= 100);
+  } else {
+    await supervisor.start('alpha', interrupt);
+    await waitUntil(() => has('ready'));
+  }
+  await supervisor.shutdown();
+  assert.equal(supervisor.status('alpha').running, false);
+  assert.equal(supervisor.status('alpha').lastExit.code, 0);
+  assert.deepEqual(Object.keys(await supervisor.sampleUsage()), []);
+});

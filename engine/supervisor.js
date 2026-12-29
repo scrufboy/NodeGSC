@@ -1,0 +1,352 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const { spawn, execFile } = require('node:child_process');
+const { stripVTControlCharacters, promisify } = require('node:util');
+const { cpus } = require('node:os');
+const queryOS = promisify(execFile);
+
+const LOCK = '.lwc-process.lock';
+const MAX_LINE = 2048;
+const MAX_LINES = 200;
+const now = () => new Date().toISOString();
+const sensitive = /pass(?:word|phrase|wd)|credential|token|secret|api.?key|private.?key|authorization|bearer\s|webhooks?\/|cookie:|:\/\/[^/\s]+:[^/\s]+@/i;
+
+// Pass only basic host settings to a game. In particular don't inherit host
+// keys, database credentials, injected Node options or cloud/registry tokens.
+function environment(overrides) {
+  const env = Object.create(null);
+  const allowed = /^(path|pathext|systemroot|windir|comspec|temp|tmp|tmpdir|home|userprofile|appdata|localappdata|programdata|programfiles(?:\(x86\))?|public|lang|lc_all|tz)$/i;
+  for (const [key, value] of Object.entries(process.env)) {
+    if (allowed.test(key)) env[key] = value;
+  }
+  for (const [key, value] of Object.entries(overrides)) {
+    if (!/^[a-z_][a-z_0-9]*$/i.test(key) || typeof value !== 'string' || value.includes('\0')) {
+      throw new Error('Invalid game environment.');
+    }
+    env[key] = value;
+  }
+  return env;
+}
+
+function locked(cwd) {
+  try {
+    return Boolean(fs.lstatSync(path.join(cwd, LOCK), { throwIfNoEntry: false }));
+  } catch {
+    return true; // Inaccessible metadata isn't proof a server is offline.
+  }
+}
+
+// Acquire before spawn. Even a host crash between spawn and writing the child
+// PID leaves a lock. Never infer ownership from an old PID or signal it.
+function acquire(cwd, id) {
+  const file = path.join(cwd, LOCK);
+  const identity = { id, owner: process.pid, created: now(), nonce: randomUUID() };
+  let fd;
+  try {
+    fd = fs.openSync(file, 'wx', 0o600);
+  } catch {
+    throw new Error('Server directory is locked or unavailable. Verify process ownership before retrying.');
+  }
+  try {
+    fs.writeFileSync(fd, JSON.stringify(identity) + '\n');
+    fs.fsyncSync(fd);
+  } catch {
+    throw new Error('Could not persist server ownership. Check the process lock.');
+  } finally {
+    fs.closeSync(fd);
+  }
+  return {
+    record(pid) {
+      // Append only to our original identity. An interrupted append can't
+      // invalidate the first line.
+      if (!this.owns()) throw new Error('Process lock changed.');
+      fs.appendFileSync(file, JSON.stringify({ pid }) + '\n', { flush: true });
+    },
+    owns() {
+      try {
+        const stat = fs.lstatSync(file);
+        if (!stat.isFile() || stat.size > 2048 || stat.nlink !== 1) return false;
+        return JSON.parse(fs.readFileSync(file, 'utf8').split('\n')[0]).nonce === identity.nonce;
+      } catch {
+        return false;
+      }
+    },
+    release() {
+      if (!this.owns()) return false;
+      try {
+        fs.unlinkSync(file);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
+function log(entry, label, line) {
+  entry.lines.push(now() + ' [' + label + '] ' + line);
+  if (entry.lines.length > MAX_LINES) entry.lines.shift();
+}
+
+// Redact complete lines, even when a credential spans pipe chunks. Drop
+// oversized lines in their entirety so a truncated credential cannot leak.
+function capture(stream, entry, label, redact) {
+  let pending = '';
+  let tooLong = false;
+  function flush() {
+    let line = stripVTControlCharacters(pending).replace(/[\x00-\x1f\x7f]/g, '');
+    if (tooLong) line = '[oversized line omitted]';
+    else if (sensitive.test(line) || redact.some(value => line.includes(value))) line = '[redacted]';
+    if (/game server connected|server is now connected|server started successfully|server is listening/i.test(line)) entry.ready=true;
+    if (line) log(entry, label, line);
+    pending = '';
+    tooLong = false;
+  }
+  stream.setEncoding('utf8');
+  stream.on('data', chunk => {
+    let from = 0;
+    while (from < chunk.length) {
+      const newline = chunk.indexOf('\n', from);
+      const end = newline === -1 ? chunk.length : newline;
+      if (pending.length + end - from > MAX_LINE) tooLong = true;
+      if (!tooLong) pending += chunk.slice(from, end);
+      if (newline === -1) break;
+      flush();
+      from = newline + 1;
+    }
+  });
+  stream.once('end', flush);
+  stream.on('error', () => log(entry, 'manager', 'Console stream unavailable.'));
+}
+
+function validLine(line) {
+  return typeof line === 'string' && line.trim().length > 0 &&
+    line.length <= MAX_LINE && !/[\x00-\x1f\x7f\u2028\u2029]/.test(line);
+}
+
+// file, cwd, arguments, stopLine and environment come from trusted game
+// definitions. The caller is responsible for restricting them to its own
+// isolated directories. Launch the foreground server directly, never a shim
+// that detaches its game process and exits.
+function createSupervisor({ onExit = () => {} } = {}) {
+  const active = new Map();
+  const history = new Map();
+  let closing = false;
+
+  function status(id, cwd) {
+    const entry = active.get(id);
+    const previous = history.get(id);
+    const directory = cwd || previous?.cwd;
+    return {
+      running: Boolean(entry),
+      confirmed: Boolean(entry?.ready),
+      pid: entry?.child.pid ?? null,
+      startedAt: entry?.startedAt ?? null,
+      uptimeMs: entry ? Math.max(0, Date.now() - Date.parse(entry.startedAt)) : 0,
+      stopping: Boolean(entry?.stopping),
+      blocked: !entry && Boolean(directory && locked(directory)),
+      lastExit: previous?.lastExit ? { ...previous.lastExit } : null,
+    };
+  }
+
+  async function start(id, {
+    file, args = [], cwd, lockRoot = cwd, env = {}, stopLine, stopSignal,
+    timeoutMs = 30000, redact = [],
+  }) {
+    if (closing) throw new Error('The supervisor is shutting down.');
+    if (active.has(id)) throw new Error('Server already running.');
+    const privateShutdown = process.platform === 'win32' && stopSignal === 'CONPTY_SHUTDOWN';
+    const useTerminal = privateShutdown || (process.platform === 'win32' && stopSignal === 'CTRL_C_EVENT');
+    const useInterrupt = process.platform !== 'win32' && stopSignal === 'SIGINT';
+    if (!id || String(id).length > 200 || !path.isAbsolute(file) || !path.isAbsolute(cwd) || !path.isAbsolute(lockRoot) ||
+        !Array.isArray(args) || args.some(arg => typeof arg !== 'string' || arg.includes('\0')) ||
+        !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600000 ||
+        (stopLine != null && stopLine !== '' && !validLine(stopLine)) ||
+        (privateShutdown ? stopLine !== 'Shutdown' : (stopSignal && (stopLine || !(useTerminal || useInterrupt)))) ||
+        !Array.isArray(redact) || redact.some(value => typeof value !== 'string')) {
+      throw new Error('Invalid launch settings.');
+    }
+    const childEnv = environment(env);
+    const secrets = [...new Set(redact.filter(Boolean))];
+    const lock = acquire(lockRoot, id);
+    let child;
+    try {
+      child = useTerminal
+        ? require('./terminal').spawnTerminal(file, args, { cwd, env: childEnv })
+        : spawn(file, args, {
+          cwd, env: childEnv, stdio: 'pipe', shell: false, detached: false, windowsHide: true,
+        });
+    } catch {
+      lock.release();
+      throw new Error('Unable to launch the server executable.');
+    }
+    const previous = history.get(id);
+    const record = { cwd: lockRoot, lines: previous?.lines ?? [], lastExit: previous?.lastExit };
+    history.set(id, record);
+    let finish;
+    const done = new Promise(resolve => { finish = resolve; });
+    const entry = { child, startedAt: now(), lines: record.lines, stopLine, stopSignal, timeoutMs, done };
+    active.set(id, entry);
+    let spawned = false;
+    capture(child.stdout, entry, 'out', secrets);
+    capture(child.stderr, entry, 'err', secrets);
+    child.stdin.on('error', () => log(entry, 'manager', 'Console input unavailable.'));
+
+    return new Promise((resolve, reject) => {
+      child.once('spawn', () => {
+        spawned = true;
+        try {
+          lock.record(child.pid);
+        } catch {
+          // The process is live. Keep supervising it even if the disk filled.
+          log(entry, 'manager', 'Unable to record PID. Verify lock before restarting.');
+        }
+        log(entry, 'manager', 'Process started.');
+        resolve(status(id));
+      });
+      child.on('error', () => {
+        log(entry, 'manager', 'Process error.');
+        // Spawn failure also emits close. Only release ownership there.
+      });
+      child.once('close', (code, signal) => {
+        active.delete(id);
+        const released = lock.release();
+        if (!released) log(entry, 'manager', 'Ownership lock changed or unavailable.');
+        // A timed-out request no longer accounts for a subsequent exit.
+        const exit = { expected: Boolean(entry.stopping), code, signal };
+        record.lastExit = { ...exit, at: now() };
+        log(entry, 'manager', 'Process closed.');
+        finish({ released, clean: code === 0 && !signal });
+        if (!spawned) {
+          reject(new Error('Unable to launch the server executable.'));
+          return;
+        }
+        Promise.resolve().then(() => onExit(id, exit)).catch(() => {
+          log(entry, 'manager', 'Exit handler failed.');
+        });
+      });
+    });
+  }
+
+  function send(id, line) {
+    const entry = active.get(id);
+    if (!entry) throw new Error('Server is offline.');
+    if (entry.stopping) throw new Error('Server is stopping.');
+    if (!validLine(line)) throw new Error('A single console line is required.');
+    const input = entry.child.stdin;
+    if (!input.writable || input.writableNeedDrain) throw new Error('Console input unavailable.');
+    input.write(line + '\n');
+    return true;
+  }
+
+  async function stop(id) {
+    const entry = active.get(id);
+    if (!entry) {
+      if (status(id).blocked) throw new Error('Unresolved server process lock.');
+      return status(id);
+    }
+    if (entry.stopping) return entry.stopping;
+    // On Windows Node maps SIGINT to abrupt termination. Never use it there.
+    if (entry.stopSignal === 'CONPTY_SHUTDOWN' && process.platform === 'win32') {
+      try {
+        if (entry.child.shutdownUnturned() !== true) throw new Error();
+      } catch {
+        throw new Error('Private shutdown command unavailable. Server left running.');
+      }
+    } else if (entry.stopSignal === 'CTRL_C_EVENT' && process.platform === 'win32') {
+      try {
+        if (entry.child.interrupt() === false) throw new Error();
+      } catch {
+        throw new Error('Console interrupt unavailable. No forced termination.');
+      }
+    } else if (entry.stopSignal === 'SIGINT' && process.platform !== 'win32') {
+      if (!entry.child.kill('SIGINT')) throw new Error('Graceful interrupt unavailable.');
+    } else {
+      if (!entry.stopLine) throw new Error('No graceful stop command configured. Server left running.');
+      send(id, entry.stopLine);
+    }
+    entry.stopping = (async () => {
+      let timer;
+      try {
+        const { released, clean } = await Promise.race([
+          entry.done,
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('Graceful stop timed out. No forced termination.')), entry.timeoutMs);
+          }),
+        ]);
+        if (!released) throw new Error('Could not release the server process lock.');
+        if (!clean) throw new Error('Server exited abnormally during graceful stop.');
+        return status(id);
+      } finally {
+        clearTimeout(timer);
+        entry.stopping = null;
+      }
+    })();
+    return entry.stopping;
+  }
+
+  async function shutdown() {
+    closing = true;
+    const results = await Promise.allSettled([...active.keys()].map(stop));
+    const failed = results.filter(result => result.status === 'rejected');
+    if (failed.length) throw new AggregateError(failed.map(result => result.reason), 'Some servers could not be stopped gracefully.');
+  }
+
+  // Read only PIDs obtained directly from currently attached children. No
+  // command lines or game settings reach the OS query. Each cold sample has
+  // unknown CPU until we can measure a delta, as a share of the whole host.
+  let pendingSample;
+  function sampleUsage() {
+    // Slow OS queries must not accumulate when a scheduler ticks faster.
+    return pendingSample ??= readUsage().finally(() => { pendingSample = null; });
+  }
+
+  async function readUsage() {
+    const usage = Object.create(null);
+    if (process.platform !== 'win32' || !active.size) return usage;
+    const snapshot = new Map();
+    for (const [id, entry] of active) {
+      const pid = entry.child.pid;
+      if (Number.isSafeInteger(pid) && pid > 0) snapshot.set(pid, { id, entry });
+    }
+    if (!snapshot.size) return usage;
+    try {
+      const exe = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+      const script = 'Get-Process -Id ' + [...snapshot.keys()].join(',') +
+        ' -ErrorAction SilentlyContinue | Select-Object Id, CPU, WorkingSet64 | ConvertTo-Json -Compress';
+      const { stdout } = await queryOS(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
+        shell: false, windowsHide: true, env: environment({}), timeout: 20000, maxBuffer: 128 * 1024,
+      });
+      const sample = JSON.parse(stdout.trim());
+      const at = performance.now();
+      const cores = Math.max(1, cpus().length);
+      for (const row of Array.isArray(sample) ? sample : [sample]) {
+        const match = snapshot.get(row.Id);
+        if (!match || active.get(match.id) !== match.entry) continue;
+        const previous = match.entry.sample;
+        let cpuPercent = null;
+        if (Number.isFinite(row.CPU)) {
+          if (previous && row.CPU >= previous.cpu && at > previous.at) {
+            cpuPercent = Math.min(100, Math.round((row.CPU - previous.cpu) * 1000000 / (at - previous.at) / cores) / 10);
+          }
+          match.entry.sample = { at, cpu: row.CPU };
+        }
+        const memoryMB = Number.isFinite(row.WorkingSet64) ? Math.round(row.WorkingSet64 / 1048576) : null;
+        usage[match.id] = { cpuPercent, memoryMB };
+      }
+    } catch {
+      // OS counters are optional. Missing samples must not be shown as zero.
+    }
+    return usage;
+  }
+
+  return {
+    start, stop, status, send, shutdown, sampleUsage,
+    logs: id => history.get(id)?.lines.slice() ?? [],
+  };
+}
+
+module.exports = { createSupervisor };

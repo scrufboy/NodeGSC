@@ -1,0 +1,49 @@
+.profile-library .librarybar .row { flex-wrap: wrap; gap: 5px; }
+.profile-library .coverage {
+  padding: 11px 16px;
+  background: var(--rail);
+  border-bottom: 1px solid var(--border);
+}
+.profile-library .coverage-heading, .profile-library .coverage-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.profile-library .coverage-heading { justify-content: space-between; font-size: 13px; margin-bottom: 9px; }
+.profile-library .coverage-filters select {
+  margin-left: auto;
+  padding: 4px 9px;
+  font-size: 12px;
+  width: 203px;
+}
+.profile-library .coverage-filters svg { width: 14px; height: 14px; }
+.profile-library .coverage-filters button:not(.on) { border-color: var(--border); color: #c5cfdd; }
+.profile-library [data-stage="tested"]:is(td,span), .profile-library [data-stage="tested"] svg { color: var(--good); }
+.profile-library [data-stage="experimental"]:is(td,span), .profile-library [data-stage="experimental"] svg { color: #edbe78; }
+.profile-library [data-stage="metadata"]:is(td,span), .profile-library [data-stage="metadata"] svg { color: #aab8c9; }
+.profile-library .coverage-review { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0; }
+.profile-library .coverage-review b { flex-basis: 100%; margin-bottom: 1px; }
+.profile-library .coverage-review span {
+  background: #332d24;
+  color: #edc88d;
+  padding: 3px 7px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.profile-library .library .side, .profile-library .items {
+  max-height: max(270px, calc(100vh - 349px));
+  scrollbar-gutter: stable;
+}
+.profile-library .library .side button.primary { margin: 0 0 8px; }
+.profile-library .items td[data-stage] { font-size: 12px; }
+.profile-library .items td:first-child small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: clamp(140px,20vw,390px);
+}
+@media (max-width: 1140px) {
+  .profile-library .coverage { padding-inline: 12px; }
+  .profile-library .coverage-filters button { padding-inline: 6px; gap: 4px; }
+  .profile-library .items td:first-child small { max-width: 140px; }
+}

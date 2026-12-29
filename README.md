@@ -1,0 +1,51 @@
+# Serves-U-Right
+
+Developer preview · 0.1.0-dev.4 · Windows x64
+
+Serves-U-Right is a local desktop manager for dedicated game servers. Electron runs the Node.js supervisor and a React interface. Each instance keeps its game files, saves and backups separate.
+
+Try the [portable Windows download](../../releases) or build from source. See the [99-profile compatibility table](docs/Compatibility.md) before choosing a game.
+
+## What the manager does
+
+- Start and stop dedicated servers, watch process usage and inspect logs in a local desktop window.
+- Inspect public branch names and build IDs for 84 profiles with a bundled Steam ID. Results depend on what Steam exposes to anonymous clients.
+- Choose a public Steam branch for each new instance. Stage installs and share verified stock files across compatible instances without distributing personal saves.
+- Schedule offline backups and restarts. Require a recent empty-server reading before maintenance, or install an update between backup and relaunch.
+- Inspect the contents of a WindowsGSM plugin directory as metadata. The application never runs imported C#.
+- Check readiness and follow each operation in the activity log. Optional Discord webhooks send alerts. Remote commands are outside this build.
+
+## Run from source
+
+Use a current Windows x64 machine with Node.js 24 x64 and npm 11. Open PowerShell in this folder. The dependency install needs internet access for npm packages and the Electron runtime. Stop if any step fails.
+
+~~~powershell
+npm ci --ignore-scripts --no-fund --no-audit
+npm rebuild esbuild electron --no-fund --no-audit
+if (-not (Test-Path -LiteralPath .\node_modules\electron\dist\electron.exe)) { node .\node_modules\electron\install.js }
+npm test
+npm run build
+npm start
+~~~
+
+The lockfile pins the packages. The setup enables installation scripts for esbuild and Electron only. The Windows terminal adapter uses the x64 prebuilt module from node-pty. Tests use temporary fixtures, local sockets and synthetic child processes. The build bundles the renderer into ui/app.js and ui/app.css. Repeat the build after editing the interface.
+
+## First launch
+
+1. Start with the local practice server. Try a clean stop, create a backup and check the activity log before trying a real game.
+2. Choose a separate Valve-signed SteamCMD executable in the desktop interface to enable native installations. Allow enough disk space for a fresh staged game copy and backups.
+3. Create a new isolated instance. Use vacant ports and set a unique password. Keep production game directories separate. Check the log and verify a clean save and stop before inviting players.
+
+The source preview stores its profile, server data and backups in the Serves-U-Right/SourcePreview folder under your local application data directory. The packaged version uses Serves-U-Right/Preview. Keep both folders private. Existing servers and plugins stay outside this source tree.
+
+The manager keeps its own snapshots and ZIPs inside the instance storage. Test a restore on a disposable world before relying on the backup. Cross-restoring these archives in WindowsGSM has not been verified.
+
+## Scope
+
+Valheim has a native adapter. Project Zomboid Build 42 and Unturned LAN are experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
+
+This source package contains no game depots, SteamCMD, game saves, credentials, third-party plugin source, desktop runtime or installed application binaries. Obtain games and tools separately under their respective terms.
+
+## License
+
+No open-source license has been selected for this preview. Third-party packages and game names remain subject to their respective licenses and rights.

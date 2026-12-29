@@ -1,0 +1,12 @@
+node_modules/
+/ui/app.js
+/ui/app.css
+/qa-*/
+/.local/
+.env*
+*.log
+*.protected
+*.zip
+/instances/
+/fleet.json
+/installer.json

@@ -1,0 +1,30 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {createManager}=require('../engine/manager');
+const {signedSteamTool}=require('../engine/steam-tool');
+test('invalid SteamCMD paths and unsigned executables cannot authorize an installation',async t=>{
+  const folder=fs.mkdtempSync(path.join(process.cwd(),'qa-'));
+  t.after(()=>{if(path.dirname(folder)===process.cwd() && fs.realpathSync.native(folder)===folder)fs.rmSync(folder,{recursive:true,force:true});});
+  const file=path.join(folder,'steamcmd.exe');
+  fs.writeFileSync(file,'test fixture');
+  for(const f of [null,'',file,'steamcmd.exe',process.execPath,'\\\\invalid.invalid\\tools\\steamcmd.exe'])assert.equal(await signedSteamTool(f),false);
+});
+test('portable connection gates native jobs and allows isolated backup recovery without a password',async t=>{
+  const home=fs.mkdtempSync(path.join(process.cwd(),'qa-'));
+  const m=await createManager({home,timers:false,credentials:()=>null,verifySteam:async()=>false,read:()=>null,write:()=>{}});
+  t.after(async()=>{await m.close();if(path.dirname(home)===process.cwd() && fs.realpathSync.native(home)===home)fs.rmSync(home,{recursive:true,force:true});});
+  const {id}=await m.act({action:'create',game:'valheim',name:'Test',world:'Island',port:2456,slots:10});
+  await assert.rejects(m.act({action:'install',id}),/practice mode/);
+  m.connectSteam('fixture');
+  await assert.rejects(m.act({action:'install',id}),/signature/);
+  assert.equal((await m.detail(id)).backups.length,0);
+  await m.act({action:'backup',id});
+  const [row]=(await m.detail(id)).backups;
+  assert.ok(row.name);
+  await m.act({action:'restore',id,name:row.name});
+  assert.equal((await m.detail(id)).backups.length,2);
+  await assert.rejects(m.act({action:'start',id}),/Install/);
+});

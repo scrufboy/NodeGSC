@@ -1,0 +1,201 @@
+import React,{useState as state,useEffect as effect,useRef as ref} from 'react';
+import {createRoot} from 'react-dom/client';
+import {Server,Boxes,Activity,Terminal,Clock3,HardDrive,History,Archive,Plus,Search,Play,Square,RotateCw,Settings2,
+  ShieldCheck,ChevronRight,Check,X,Monitor,Cpu,MemoryStick,ArrowRight,PanelBottomClose,Database,Layers3,Users,ChevronsUpDown,Copy,Maximize2,Minimize2,CalendarClock,FolderClock,RefreshCw,LockKeyhole} from 'lucide-react';
+import './style.css';
+import {Readiness} from './Readiness';
+import {SteamBranch,Maintenance} from './Maintenance';
+import {Library,Legacy} from './Library';
+const api=window.tower;
+const stamp=t=>t?new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}):'—';
+const time=t=>new Date(t).toLocaleTimeString('en-GB');
+const percent=x=>x==null?'—':(+x).toFixed(1)+'%';
+const mem=n=>n==null?'—':n>=1024?(n/1024).toFixed(2)+' GB':Math.round(n)+' MB';
+const duration=ms=>ms==null?'—':Math.floor(ms/3600000)+'h '+Math.floor(ms/60000%60)+'m '+Math.floor(ms/1000%60)+'s';
+const title=s=>s[0].toUpperCase()+s.slice(1);
+const status=s=>s.blocked?'Check lock':s.task?title(s.task):s.running?(s.responding?'Running':s.uptimeMs>180000?'Unconfirmed':'Starting'):s.reason?(s.installed?'Setup':'Not installed'):'Stopped';
+const game=(data,s)=>data.games.find(g=>g.id===s.game);
+const Row=({k,v})=><div className="pair"><span>{k}</span><strong>{v}</strong></div>;
+function SearchBox({value,set,placeholder='Search servers or ports'}){
+ return <label className="search"><Search/><input type="search" value={value} onChange={e=>set(e.target.value)} placeholder={placeholder}/></label>
+}
+function Graph({vals,kind='cpu',big=false}){
+ const id=kind+(big?'chart':'spark'), width=big?720:132,h=big?138:38;
+ const points=vals.filter(v=>Number.isFinite(v)).slice(big?-100:-32);
+ const cap=kind==='cpu'?Math.max(10,Math.ceil(Math.max(0,...points)/10)*10):100;
+ const line=points.map((n,i)=>(i*width/Math.max(1,points.length-1)).toFixed(1)+','+(h-Math.min(h,n*h/cap)).toFixed(1)).join(' ');
+ return <svg className={'graph '+kind} viewBox={'0 -2 '+width+' '+(h+4)} preserveAspectRatio="none" role="img" aria-label={kind+' utilization, scale 0 to '+cap+' percent'}>
+  <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".22"/><stop offset="1" stopColor="currentColor" stopOpacity=".01"/></linearGradient></defs>
+  {big&&[0,.25,.5,.75,1].map(n=><line key={n} x1={0} x2={width} y1={n*h} y2={n*h} stroke="#30363f" strokeDasharray="3 4"/>)}
+  {points.length>1&&<><polygon points={'0,'+h+' '+line+' '+width+','+h} fill={'url(#'+id+')'}/><polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/></>}
+ </svg>;
+}
+function Console({s,logs,run}){
+ const [line,input]=state(''),[q,filter]=state(''),[paused,pause]=state(null);
+ const output=ref();
+ effect(()=>{ if(!paused)output.current.scrollTop=output.current.scrollHeight; },[logs.length,logs.at(-1),paused]);
+ const allowed=s.game==='practice'&&s.running;
+ const visible=(paused||logs).filter(x=>x.toLowerCase().includes(q.toLowerCase()));
+ return <section className="console">
+ <div className="strip"><b><Terminal/>Live console</b><SearchBox value={q} set={filter} placeholder="Filter output"/><button className="bare" onClick={()=>pause(paused?null:logs)}>{paused?'Resume':'Pause'}</button></div>
+ <div className="output" ref={output} tabIndex={0}>
+ {!visible.length&&<small>{q?'No matching messages.':s.reason||'Waiting for server output. Start the server to see its console.'}</small>}
+ {visible.map((text,i)=>{const [,when,source,msg]=text.match(/^(\S+) \[(\w+)\] (.*)$/)||[];
+ return <div className="line" key={i}><time>{when&&time(when)}</time><em className={source}>{source==='manager'?'HOST':source==='err'?'ERR':'GAME'}</em><span>{msg||text}</span></div>})}</div>
+ <form className="command" onSubmit={async e=>{e.preventDefault();if(!line.trim())return;const ok=await run('command',{line:line.trim()});if(ok)input('')}}>
+ <ChevronRight/><input aria-label="Console command" value={line} disabled={!allowed} placeholder={allowed?'Enter status, save or help':'Console input unavailable'} onChange={e=>input(e.target.value)}/>
+ <button className="bare" disabled={!allowed||!line.trim()}>Send <ArrowRight/></button></form></section>
+}
+function EventLog({rows}){
+ const [q,filter]=state('');
+ const filtered=rows.filter(x=>[x.name,x.actor,x.note,x.action,x.result].join(' ').toLowerCase().includes(q.toLowerCase()));
+ return <div className="card"><div className="strip"><b><History/>Activity log</b><SearchBox value={q} set={filter} placeholder="Filter by server or action"/></div>
+ {filtered.length?filtered.map((x,i)=><div className="entry" key={i}><time>{stamp(x.at)}</time><span className={'result '+x.result}>{x.result==='ok'?'Success':title(x.result)}</span><div><strong>{x.name} · {title(x.action)}</strong>{x.note&&<small>{x.note}</small>}</div><small>{x.actor}</small></div>):<p className="pad">No matching activity.</p>}</div>
+}
+function Modal({label,children,close}){
+ const dia=ref();effect(()=>{dia.current.showModal();},[]);
+ return <dialog ref={dia} onCancel={e=>{e.preventDefault();close()}}><div className="strip"><h2>{label}</h2><button aria-label="Close dialog" className="bare" onClick={close}><X/></button></div>{children}</dialog>
+}
+function Editor({s,data,preset,save,close,busy,error}){
+ const spare=g=>{let port=g.defaultPort;while(data.servers.some(x=>Math.abs(x.port-port)<2))port+=2;return port;};
+ const initial=g=>({game:g.id,branch:'',backupSchedule:'',world:'World'+(data.servers.length+1),name:'',port:spare(g),slots:g.defaultSlots,schedule:'',backupOnStop:true});
+ const [v,set]=state(s||initial(preset||data.games[0])), [next,preview]=state('');
+ const prop=k=>({value:v[k],onChange:e=>set({...v,[k]:e.target.value})});
+ effect(()=>{let current=true;const timer=setTimeout(()=>api.act({action:'preview',schedule:v.schedule}).then(r=>{if(current)preview(r.next?'Next restart · '+stamp(r.next):'Manual restarts only')}).catch(e=>{if(current)preview(e.message)}),180);return()=>{clearTimeout(timer);current=false}},[v.schedule]);
+ return <Modal label={s?'Server settings':'Add server'} close={close}><form className="editor" onSubmit={e=>{e.preventDefault();save(v)}}>
+ <label>Game profile<select value={v.game} disabled={!!s} onChange={e=>set({...initial(data.games.find(g=>g.id===e.target.value)),name:v.name})}>{data.games.map(g=><option key={g.id} value={g.id}>{g.name}{g.id!=='practice'?(data.live?' · dedicated':' · configuration only'):''}</option>)}</select></label>
+ <small>{game(data,v).description}</small>
+ {v.game!=='practice'&&<SteamBranch key={v.game} v={v} set={set} assigned={!!s} steam={data.steam}/>}
+ <label>Server name<input autoFocus required maxLength={64} placeholder="Name this instance" {...prop('name')}/></label>
+ <div className="fields"><label>World<input required disabled={!!s} {...prop('world')}/></label><label>Base port<input type="number" min="1024" max="65534" required {...prop('port')}/></label><label>Slots<input type="number" min="1" max={game(data,v).maxSlots||254} required {...prop('slots')}/></label></div>
+ <label className="row"><input type="checkbox" checked={v.backupOnStop} onChange={e=>set({...v,backupOnStop:e.target.checked})}/>Back up the world after a clean stop</label>
+ <label className="row"><input type="checkbox" checked={!!v.autoStart} onChange={e=>set({...v,autoStart:e.target.checked})}/>Start when Serves-U-Right opens</label>
+ <label>Restart schedule · {data.zone}<input placeholder="Optional cron, e.g. 0 6 * * *" {...prop('schedule')}/></label>
+ <div className="row">{[['Off',''],['Daily at 6 am','0 6 * * *'],['Every 6 hours','0 */6 * * *'],['Sundays','0 6 * * 0']].map(([l,a])=><button type="button" key={l} className={'compact '+(a===v.schedule?'on':'')} onClick={()=>set({...v,schedule:a,backupOnStop:a?true:v.backupOnStop})}>{l}</button>)}</div>
+ <small>{next}</small>
+ {error&&<div className="error">{error}</div>}
+ <footer><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy}><Check/>{s?'Save settings':'Create server'}</button></footer>
+ </form></Modal>
+}
+function App(){
+ const [library,loadLibrary]=state({catalog:{local:[],more:[],installedCount:0,builtInCount:0},legacy:[]});
+ effect(()=>{api.library().then(loadLibrary).catch(e=>fail(e.message))},[]);
+ const [data,set]=state(null),[sid,select]=state(''),[detail,details]=state({}),[page,go]=state('Servers'),[query,search]=state('');
+ const [tab,choose]=state('Console'),[modal,open]=state(null),[busy,work]=state(false),[msg,say]=state(''),[error,fail]=state('');
+ const [history,plot]=state([]),[expanded,expand]=state(false),[order,sort]=state({field:'',dir:1}),[checked,check]=state([]),[archived,archive]=state(false);
+ const [slow,mode]=state(localStorage.getItem('refresh')==='slow'), [dense,density]=state(localStorage.getItem('density')==='compact');
+ const request=ref(0);
+ const active=data?.servers.filter(s=>!!s.archived===archived)||[];
+ const s=active.find(x=>x.id===sid)||active[0];
+ const d=detail.id===s?.id?detail:{};
+ async function refresh(target=s?.id){
+  const seq=++request.current;
+  try {
+   const r=await api.fleet();
+   if(seq!==request.current)return;
+   set(r);
+   const selected=r.servers.find(x=>x.id===target);
+   if(selected){const next=await api.detail(target);if(seq===request.current)details({id:target,...next})}
+  } catch(e){fail(e.message);}
+ }
+ effect(()=>{refresh();const handle=setInterval(()=>{if(!document.hidden)refresh()},slow?6000:2000);return()=>clearInterval(handle)},[s?.id,slow]);
+ effect(()=>{if(data?.host)plot(rows=>[...rows.slice(-99),data.host])},[data?.host?.sampledAt,data?.host?.cpuPercent,data?.host?.memoryMB]);
+ effect(()=>{if(!msg)return;const id=setTimeout(()=>say(''),3500);return()=>clearTimeout(id)},[msg]);
+ effect(()=>{search('');check([]);expand(false)},[page,archived]);
+ function close(){open(null);fail('')}
+ function change(id){select(id);fail('');choose('Console')}
+ async function run(action,fields={},target=s){
+  if(busy)return false;
+  work(true);fail('');
+  try{
+   const payload={action,id:target?.id,revision:target?.revision,...fields};
+   const res=await api.act(payload);
+   if(action==='create'){archive(false);search('');go('Servers');change(res.id)}
+   if(['recover','archive'].includes(action)){archive(false);change('')}
+   await refresh(res.id);
+   close();
+   if(action!=='command')say(title(action)+' complete'+(res.note?' · '+res.note:''));
+   return true;
+  }catch(e){fail(e.message);return false}finally{work(false)}
+ }
+ async function bulk(action,targets){
+   work(true);fail('');
+   const errors=[];
+   for(const v of targets){try{await api.act({action,id:v.id,revision:v.revision})}catch(e){errors.push(v.name+' · '+e.message)}}
+   close();check([]);await refresh();work(false);
+   if(errors.length)fail(errors.join(' / '));else say(title(action)+' completed for '+targets.length+' servers');
+ }
+ if(!data)return <div className="pad">{error||'Connecting to the local engine…'}</div>;
+ const h=data.host, extern=h?.external||[];
+ const pages=[['Servers',Server],['Game profiles',Boxes],['Backups',Database],['Activity',History],['Performance',Activity],['Readiness',ShieldCheck]];
+ const matching=active.filter(x=>[x.name,x.game,x.port,x.world,status(x),game(data,x).name].join(' ').toLowerCase().includes(query.toLowerCase()));
+ if(order.field)matching.sort((a,b)=>String(a[order.field]??'').localeCompare(String(b[order.field]??''),undefined,{numeric:true})*order.dir);
+ const selected=matching.filter(x=>checked.includes(x.id));
+ const edit=()=>open({type:'edit',s});
+ const confirm=(action,fields={},text='')=>open({type:'confirm',action,fields,text,s});
+ const summary=<><div className="summary">
+  <div><small><Cpu/>Tower CPU</small><strong>{percent(h?.cpuPercent)}</strong><Graph vals={history.map(x=>x.cpuPercent)}/></div>
+  <div><small><MemoryStick/>Tower memory</small><strong>{mem(h?.memoryMB)} <i>/ {mem(h?.totalMB)}</i></strong><Graph kind="ram" vals={history.map(x=>x.memoryMB/x.totalMB*100)}/></div>
+  <div><small><Server/>Development</small><strong>{data.servers.filter(x=>x.running).length} <i>/ {data.servers.filter(x=>!x.archived).length} running</i></strong></div>
+  <div><small><Monitor/>External</small><strong>{h?extern.length:'—'} <i>read-only</i></strong></div>
+ </div></>;
+ const nav=(p,I)=><button key={p} className={page===p?'selected':''} onClick={()=>go(p)}><I/>{p}</button>;
+ const backups=s&&<div className="card"><div className="strip"><b><HardDrive/>World backups</b><button onClick={()=>api.folder(s.id)}>Open folder</button>
+ <button disabled={busy||s.running||s.blocked||!!s.task||archived||(!data.live&&s.game!=='practice')} onClick={()=>run('backup')}><Plus/>Back up now</button></div>
+ <p className="pad">{s.running?'Stop this server before taking or restoring a backup. ':''}Restore checks every file and saves the current world first.</p>
+ {!!d.zips?.length&&<div className="zip"><ShieldCheck/> {d.zips.length} ZIP archives · {d.zips[0].name}</div>}
+ {d.backups?.length?d.backups.map(x=>x.invalid?<div key={x.name} className="warning"><LockKeyhole/>Unreadable snapshot · {x.name} · Restore unavailable</div>:<div className="entry backup" key={x.name}><ShieldCheck/><div><strong>{stamp(x.createdAt)}</strong><small>{x.files} files · {x.size.toLocaleString()} bytes</small></div><button disabled={s.running||s.blocked||!!s.task||busy||archived||(!data.live&&s.game!=='practice')} onClick={()=>confirm('restore',{name:x.name},'Restore the world from '+stamp(x.createdAt)+'? A safety snapshot will preserve the current world first.')}>Restore</button></div>):<small className="pad">No backups recorded for this world.</small>}</div>;
+ const statusPanel=s&&<section className="card serverDetail">
+ <div className="strip actions"><div><h2>{s.name}</h2><small>{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(s.branch||'public')+' · UDP '+s.port+'–'+(s.port+1)}</small></div>
+ <div className="row">
+ {archived?<button onClick={()=>run('recover')}>Return to servers</button>:<>
+ {s.running&&s.game==='valheim'&&<button disabled={busy||s.blocked} onClick={()=>api.join(s.id).then(ok=>{if(ok)say('Join password copied')}).catch(e=>fail(e.message))}><Users/>Join details</button>}
+ {s.running?<><button onClick={()=>confirm('restart',{},s.backupOnStop?'Wait for a clean exit, back up the world, then start a new process. A failed backup pauses the restart.':'Restart without a backup? Backup on stop is disabled.')} disabled={busy}><RotateCw/>Restart</button><button className="stop" disabled={busy} onClick={()=>run('stop')}><Square/>Stop</button></>:<button className="primary" disabled={busy||!!s.reason} onClick={()=>run('start')}><Play/>Start</button>}
+ {data.live&&s.game!=='practice'&&!s.running&&<>
+ <button disabled={busy||s.blocked} onClick={()=>open({type:'password',s})}>Password</button>
+ <button disabled={busy||s.blocked} onClick={()=>confirm(s.installed?'update':'install',{},'SteamCMD will download and validate a separate copy of '+game(data,s).name+' in development storage. Existing servers are outside this operation.')}>{s.installed?'Update':'Install'}</button></>}
+ <button disabled={s.running||busy} title={s.running?'Stop before editing':'Edit server settings'} onClick={edit}><Settings2/>Edit</button></>}
+ <button className="bare" title={expanded?'Show all servers':'Expand details'} onClick={()=>expand(!expanded)}>{expanded?<Minimize2/>:<Maximize2/>}</button></div></div>
+ <div className="tabs">{['Console','Backups','Schedule','History'].map(p=><button className={p===tab?'sel':''} key={p} onClick={()=>choose(p)}>{p}</button>)}</div>
+ {s.game!=='practice'&&!s.running&&s.installed&&data.servers.filter(x=>x.id!==s.id&&!x.running&&!x.archived&&x.game===s.game&&(x.branch||'')===(s.branch||'')&&x.installed).map(x=><button key={x.id} className="bare" onClick={()=>confirm('distribute',{source:x.id},'Copy verified stock files from '+x.name+' to '+s.name+'? Local configuration and world data are preserved.')}>Sync game files from {x.name}</button>)}
+ {s.reason&&<div className="warning"><LockKeyhole/>{s.reason} {data.portable&&!data.steam&&s.game!=='practice'&&<button onClick={()=>go('Preferences')}>Set up SteamCMD</button>}</div>}
+ {tab==='Console'?<div className="split"><Console key={s.id} s={s} logs={d.logs||[]} run={run}/>
+ <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Last backup" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt||s.latest)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={busy||s.running||s.blocked||!!s.task||archived||(!data.live&&s.game!=='practice')} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
+ :tab==='Backups'?backups:tab==='History'?<EventLog rows={d.events||[]}/>:<div className="pad"><Row k="Local time zone" v={data.zone}/><Row k="Restart schedule" v={s.schedule||'Manual only'}/><Row k="Next run" v={stamp(s.next)}/><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Offline backup" v={s.nextBackup?stamp(s.nextBackup):'Off'}/><Row k="Scheduled update" v={s.updateOnRestart?'Enabled':'Off'}/><Row k="Restart when empty only" v={s.deferIfPlayers?'Yes':'No'}/>
+ <p>Schedules run while Serves-U-Right is open. Missed jobs are recorded and skipped. Offline backups never stop a running game.</p>
+ <div className="row"><button onClick={()=>open({type:'policy',s})} disabled={busy||archived||s.blocked}><CalendarClock/>Edit schedule</button>{!archived&&<button disabled={s.running} onClick={()=>confirm('archive',{},'Hide this server and suspend its schedule? All files stay in place.')}><Archive/>Archive</button>}</div></div>}
+ </section>;
+ return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>Serves-U-Right</strong><label>DEV</label><span>Game Server Manager</span><button className="bare" onClick={()=>api.tray()} title="Minimize to tray"><PanelBottomClose/>Tray</button></header>
+ <aside><h4>Workspace</h4>{pages.map(([p,I])=>nav(p,I))}
+ <h4>On this tower</h4>
+ <div className="hostlist">{h?<><div className="local"><span className={'dot '+(h.managerRunning?'ok':'')}/>WindowsGSM<small>{h.managerRunning?'Detected':'Not detected'}</small></div>{extern.map(x=><button key={x.pid} onClick={()=>go('Performance')}><span className="dot ok"/><div>{x.name}<small>PID {x.pid} · Read-only</small></div></button>)}</>:<small>Checking processes…</small>}</div>
+ <div className="bottom">{nav('Preferences',Settings2)}<small>Local development · v0.1</small></div></aside>
+ <main><div className="top"><h1>{page}</h1><div className="row">{page==='Servers'&&<button className="bare" onClick={()=>{archive(!archived);expand(false)}}><Archive/>{archived?'Active servers':'Archived'}</button>}{['Servers','Game profiles'].includes(page)&&<button className="primary" onClick={()=>open({type:'create'})}><Plus/>Add server</button>}</div></div>
+ {error&&!modal&&<div className="error">{error}<button className="bare" aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
+ {page==='Servers'?<>
+ {!expanded&&<>{summary}
+ <section className="card listing">
+ <div className="strip"><b>{archived?'Archived servers':'Server list'} <small>{matching.length}</small></b>
+ {!!selected.length&&<div className="row">{['start','stop','restart','backup'].map(a=><button key={a} className="compact" disabled={busy} onClick={()=>open({type:'bulk',targets:selected,action:a})}>{title(a)}</button>)}</div>}
+ <SearchBox value={query} set={search}/></div>
+ <div className="tablewrap"><table><thead><tr><th><input type="checkbox" aria-label="Select visible servers" checked={!!selected.length&&selected.length===matching.length} disabled={archived||!matching.length} onChange={e=>check(e.target.checked?matching.map(x=>x.id):[])}/></th>
+ {[['name','Server'],['running','Status'],['port','Port'],['players','Players'],['cpuPercent','CPU'],['memoryMB','Memory'],['uptimeMs','Uptime'],['pid','PID']].map(([key,label])=><th key={key}><button onClick={()=>sort({field:key,dir:order.field===key?-order.dir:1})}>{label}{key==='name'||key===order.field?<ChevronsUpDown/>:null}</button></th>)}</tr></thead>
+ <tbody>{matching.map(x=><tr key={x.id} className={x.id===s?.id?'current':''} onClick={()=>change(x.id)}><td><input aria-label={'Select '+x.name} type="checkbox" disabled={archived} checked={checked.includes(x.id)} onClick={e=>e.stopPropagation()} onChange={e=>check(e.target.checked?[...checked,x.id]:checked.filter(k=>k!==x.id))}/></td><td><button className="name">{x.name}</button><small>{game(data,x).name}</small></td><td><span className={'status '+(x.running?'ok':x.reason?'wait':'')}><span className="dot"/>{status(x)}</span></td><td>{x.game==='practice'?'—':x.port}</td><td>{x.players??'—'} / {x.slots}</td><td>{percent(x.cpuPercent)}</td><td>{mem(x.memoryMB)}</td><td>{x.running?duration(x.uptimeMs):'—'}</td><td>{x.pid||'—'}</td></tr>)}</tbody></table>
+ {!matching.length&&<p className="pad">{query?'No matching servers.':archived?'No archived servers.':'Add a server to get started.'}</p>}</div></section></>}
+ {s&&(expanded||matching.includes(s))?statusPanel:matching.length?<button onClick={()=>change(matching[0].id)}>View {matching[0].name}</button>:null}
+ </>:page==='Game profiles'?<Library catalog={library.catalog} data={data} open={open}/>
+ :page==='Activity'?<EventLog rows={data.events}/>:page==='Backups'?<><select value={s?.id||''} onChange={e=>change(e.target.value)}>{active.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>{backups||<p>No servers available.</p>}<Legacy rows={library.legacy}/></>
+ :page==='Readiness'?<Readiness/>:page==='Performance'?<>{summary}<div className="charts">{['cpu','ram'].map(k=><section key={k} className="card pad"><b>{k==='cpu'?'CPU utilization':'Physical memory'}</b><Graph big kind={k} vals={history.map(x=>k==='cpu'?x.cpuPercent:x.memoryMB/x.totalMB*100)}/><small>{history.length} recent samples · {k==='cpu'?percent(h?.cpuPercent):percent(h?.memoryMB/h?.totalMB*100)}</small></section>)}</div>
+ <div className="card pad"><b><Monitor/>Local processes</b><Row k="Electron app · total working sets" v={mem(data.metrics.memoryMB)}/>{extern.map(p=><Row key={p.pid} k={p.name+' · PID '+p.pid+' · read-only'} v={percent(p.cpuPercent)+' CPU · '+mem(p.memoryMB)}/>)}<small>External process sample · {stamp(h?.sampledAt)} · refreshed every 20 seconds</small></div></>
+ :<div className="card pad prefs"><b>Desktop preferences</b><label><input type="checkbox" checked={dense} onChange={()=>{density(!dense);localStorage.setItem('density',!dense?'compact':'standard')}}/> Compact server rows</label><label><input type="checkbox" checked={slow} onChange={()=>{mode(!slow);localStorage.setItem('refresh',!slow?'slow':'normal')}}/> Lower refresh rate · every 6 seconds</label>
+ <Row k="Environment" v={data.portable?'Portable preview':'Isolated development'}/><Row k="SteamCMD" v={data.steam?'Configured':'Unavailable'}/>
+ {data.portable&&<><p>Read installed WindowsGSM plugin metadata for this session. C# plugins stay on disk and are never executed.</p><button onClick={()=>api.profiles().then(result=>{if(result){loadLibrary(result);go('Game profiles');say(result.catalog.installedCount+' plugins found')}}).catch(e=>fail(e.message))}>Read plugins folder</button><p>Choose a dedicated local copy of SteamCMD for installing game files. The app checks Valve’s signature before each installation. Keep the tool separate from any other manager.</p><button onClick={()=>api.installer().then(async ok=>{if(ok){await refresh();say('SteamCMD verified')}}).catch(e=>fail(e.message))}>Choose SteamCMD</button></>}<Row k="External processes" v="Read-only"/><Row k="Network control" v="Off"/><Row k="Application version" v={data.version}/><p>Use Tray in the title bar to leave servers running. Closing the app asks before stopping managed processes.</p></div>}
+ </main>
+ {msg&&<div className="toast" role="status"><Check/>{msg}</div>}
+ {modal&&(modal.type==='policy'?<Modal label="Maintenance schedule" close={close}><Maintenance server={modal.s} data={data} error={error} busy={busy} close={close} save={v=>run('policy',v,modal.s)}/></Modal>:modal.type==='password'?<Modal label="Set development password" close={close}><form className="editor" onSubmit={e=>{e.preventDefault();run('password',{password:new FormData(e.target).get('secret')},modal.s)}}>
+ <label>{game(data,modal.s).passwordLabel}<input autoFocus type="password" name="secret" minLength={8} maxLength={64} required autoComplete="new-password"/></label>
+ <p>Use 8–64 letters, numbers, underscores, periods or hyphens. Saved with Windows credential encryption. The game requires a launch argument visible to system administrators.</p>
+ {error&&<div className="error">{error}</div>}<footer><button className="primary" disabled={busy}>Save password</button></footer></form></Modal>:['create','edit'].includes(modal.type)?<Editor s={modal.s} data={data} preset={modal.preset} close={close} busy={busy} error={error} save={v=>run(modal.type,v,modal.s)}/>:<Modal label={title(modal.action)+' '+(modal.targets?modal.targets.length+' servers':modal.s.name)} close={close}><div className="editor"><p>{modal.text||modal.targets.map(x=>x.name+' · '+status(x)).join(' / ')}</p>{modal.targets&&<small>Each target is checked in sequence. Ineligible operations are skipped and reported.</small>}{error&&<div className="error">{error}</div>}<footer><button onClick={close}>Cancel</button><button className="primary" disabled={busy} onClick={()=>modal.targets?bulk(modal.action,modal.targets):run(modal.action,modal.fields,modal.s)}>Confirm {modal.action}</button></footer></div></Modal>)}
+ </div>
+}
+createRoot(document.getElementById('root')).render(<App/>);

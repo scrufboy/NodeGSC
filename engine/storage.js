@@ -1,0 +1,386 @@
+'use strict';
+
+// Private instance roots only. The manager must hold the instance locks, stop
+// all writers, and keep game/, data/ and backups/ on one local filesystem.
+// No user-supplied paths or shell commands. Preserve file bytes, empty folders,
+// timestamps and executable bits. NTFS ACLs, alternate streams and links are
+// outside the supported data model. Manifests detect damage, not a malicious
+// writer with access to the service account.
+const fs = require('node:fs/promises');
+const { constants } = require('node:fs');
+const path = require('node:path');
+const { createHash, randomUUID } = require('node:crypto');
+
+const STOCK = '.lwc-stock.json';
+const SWITCH = '.lwc-switch';
+const META_LIMIT = 64 * 1024 * 1024;
+const SNAPSHOT = /^\d{17}-[A-Za-z0-9_-]{43}$/;
+const PRIVATE = { mode: 0o700 };
+const digest = bytes => createHash('sha256').update(bytes).digest('base64url');
+const stamp = iso => iso.replace(/\D/g, '');
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+
+async function inspect(file) {
+  const stat = await fs.lstat(file, { bigint: true });
+  check(stat.isDirectory() || (stat.isFile() && stat.nlink === 1n),
+    'Storage refuses links, shared files and special devices.');
+  return stat;
+}
+
+async function folder(dir, create = false) {
+  if (create) {
+    try { await fs.mkdir(dir, PRIVATE); }
+    catch (error) { if (error.code !== 'EEXIST') throw error; }
+  }
+  check((await inspect(dir)).isDirectory(), 'Expected a storage directory.');
+  return dir;
+}
+
+async function rootPath(root) {
+  check(typeof root === 'string' && path.isAbsolute(root), 'An absolute instance root is required.');
+  const base = path.resolve(root);
+  const drive = path.parse(base).root;
+  check(base !== drive && !base.startsWith('\\\\'), 'Use a dedicated local instance directory.');
+  let dir = drive;
+  for (const name of base.slice(drive.length).split(path.sep)) {
+    dir = await folder(path.join(dir, name));
+  }
+  const canonical = await fs.realpath(dir);
+  check(path.relative(canonical, base) === '', 'Storage root cannot use aliases.');
+  return canonical;
+}
+
+async function offline(root) {
+  const base = await rootPath(root);
+  for (const marker of ['.lwc-process.lock', SWITCH]) {
+    try { await fs.lstat(path.join(base, marker)); }
+    catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+    throw new Error('Storage locked. Verify process ownership and recovery state first.');
+  }
+  return base;
+}
+
+// Walk actual directory entries only. Manifest strings never become path arguments.
+function legalName(name) {
+  return !/[<>:"/\\|?*\x00-\x1f]|[. ]$|^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name);
+}
+
+async function handleFile(file, read) {
+  const stat = await inspect(file);
+  check(stat.isFile(), 'Expected a single regular file.');
+  const fd = await fs.open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const opened = await fd.stat({ bigint: true });
+    check(opened.ino === stat.ino && opened.dev === stat.dev, 'File changed while opening.');
+    const result = await read(fd, stat);
+    const after = await fd.stat({ bigint: true });
+    check(after.size === stat.size && after.mtimeNs === stat.mtimeNs,
+      'File changed during operation. Stop all writers first.');
+    return result;
+  } finally {
+    await fd.close();
+  }
+}
+
+async function metadata(file) {
+  return handleFile(file, (fd, stat) => {
+    check(stat.size <= META_LIMIT, 'Manifest is too large.');
+    return fd.readFile('utf8');
+  });
+}
+
+async function writeManifest(file, raw) {
+  check(Buffer.byteLength(raw) <= META_LIMIT, 'Manifest is too large.');
+  await fs.writeFile(file, raw, { flag: 'wx', mode: 0o600, flush: true });
+}
+
+async function hashFile(file) {
+  return handleFile(file, async fd => {
+    const hash = createHash('sha256');
+    for await (const chunk of fd.createReadStream({ autoClose: false })) hash.update(chunk);
+    return hash.digest('hex');
+  });
+}
+
+async function copyFile(file, to, stat) {
+  await fs.copyFile(file, to, constants.COPYFILE_EXCL);
+  await fs.utimes(to, Number(stat.atimeMs) / 1000, Number(stat.mtimeMs) / 1000);
+}
+
+// Deterministic pre-order, independent of locale. Paths are relative to base.
+async function scan(base, { into, include = () => true, skipMarker = false } = {}) {
+  const entries = [];
+  async function walk(dir, rel) {
+    const names = (await fs.readdir(dir)).sort();
+    check(new Set(names.map(name => name.toLowerCase())).size === names.length,
+      'Storage refuses paths that differ only in case.');
+    for (const name of names) {
+      check(legalName(name), 'Unsafe storage entry name.');
+      const src = path.join(dir, name);
+      const key = rel ? rel + '/' + name : name;
+      const stat = await inspect(src);
+      if (skipMarker && key.toLowerCase() === STOCK) {
+        check(key === STOCK && stat.isFile(), 'Invalid stock marker.');
+        continue;
+      }
+      if (stat.isDirectory()) {
+        if (into) await fs.mkdir(path.join(into, key), PRIVATE);
+        entries.push({ path: key, dir: true });
+        await walk(src, key);
+      } else if (include(key)) {
+        if (into) await copyFile(src, path.join(into, key), stat);
+        entries.push({ path: key, size: Number(stat.size), sha256: await hashFile(src) });
+      }
+    }
+  }
+  await walk(await folder(base), '');
+  return entries;
+}
+
+function totals(entries) {
+  const files = entries.filter(e => !e.dir);
+  return { files: files.length, size: files.reduce((sum, file) => sum + file.size, 0) };
+}
+
+// U3DS writes to a fixed Servers directory inside its own installation.
+// Only this explicit game ID can select it. Never use a path from metadata.
+function saveLayout(game) {
+  return game === 'unturned' ? 'unturned' : 'data';
+}
+
+async function saveTree(base, game) {
+  const layout = saveLayout(game);
+  if (layout === 'data') return { layout, data: await folder(path.join(base, 'data')) };
+  const install = await folder(path.join(base, 'game'));
+  const exe = process.platform === 'win32' ? 'Unturned.exe' : 'Unturned_Headless.x86_64';
+  check((await inspect(path.join(install, exe))).isFile(), 'Unturned installation is incomplete.');
+  return { layout, data: await folder(path.join(install, 'Servers'), true) };
+}
+
+async function snapshot(base, game) {
+  const { layout, data } = await saveTree(base, game);
+  const home = await folder(path.join(base, 'backups'), true);
+  const staging = await fs.mkdtemp(path.join(home, '.partial-'));
+  try {
+    const into = await folder(path.join(staging, 'data'), true);
+    const entries = await scan(data, { into });
+    check(same(entries, await scan(into)), 'Snapshot verification failed.');
+    const createdAt = new Date().toISOString();
+    const manifest = JSON.stringify({ version: 1, id: randomUUID(), createdAt, layout, entries });
+    const name = stamp(createdAt) + '-' + digest(manifest);
+    await writeManifest(path.join(staging, 'manifest.json'), manifest);
+    await fs.rename(staging, path.join(home, name));
+    return { name, createdAt, ...totals(entries) };
+  } catch (error) {
+    await fs.rm(staging, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+async function readBackup(home, name) {
+  check(typeof name === 'string' && SNAPSHOT.test(name), 'Invalid backup identifier.');
+  const dir = await folder(path.join(home, name));
+  const raw = await metadata(path.join(dir, 'manifest.json'));
+  check(digest(raw) === name.slice(18), 'Backup manifest checksum mismatch.');
+  const { version, createdAt, entries, layout = 'data' } = JSON.parse(raw);
+  check(version === 1 && ['data', 'unturned'].includes(layout) &&
+    stamp(createdAt) === name.slice(0, 17) && Array.isArray(entries),
+    'Invalid backup manifest.');
+  return { dir, entries, layout, info: { name, createdAt, ...totals(entries) } };
+}
+
+async function listBackups(root, game) {
+  const base = await rootPath(root);
+  const home = path.join(base, 'backups');
+  try { await folder(home); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+  const list = [];
+  for (const name of (await fs.readdir(home)).filter(n => SNAPSHOT.test(n)).sort().reverse()) {
+    // A single damaged snapshot must not hide the other recovery points.
+    // This is a metadata check. Restore separately verifies every file.
+    try {
+      const { dir, info, layout } = await readBackup(home, name);
+      if (game !== undefined) check(layout === saveLayout(game), 'Incompatible save layout.');
+      await folder(path.join(dir, 'data'));
+      list.push(info);
+    } catch {
+      list.push({ name, invalid: true });
+    }
+  }
+  return list;
+}
+
+// Windows cannot atomically replace a nonempty directory in one rename.
+// Each rename is atomic. Roll back on a failed second rename. Leave the
+// switch marker and trees intact if recovery itself fails or power is lost.
+// Never start a server with this marker present until manually reconciled.
+async function replaceTree(base, kind, prepare) {
+  const target = await folder(path.join(base, kind));
+  const work = path.join(base, SWITCH);
+  const next = path.join(work, 'next');
+  const previous = path.join(work, 'previous');
+  await fs.mkdir(work, PRIVATE);
+  let safeToClean = true;
+  try {
+    await fs.mkdir(next, PRIVATE);
+    const result = await prepare(target, next);
+    await fs.rename(target, previous);
+    safeToClean = false;
+    try { await fs.rename(next, target); }
+    catch (error) {
+      await fs.rename(previous, target);
+      safeToClean = true;
+      throw error;
+    }
+    safeToClean = true;
+    return result;
+  } finally {
+    if (safeToClean) await fs.rm(work, { recursive: true, force: true, maxRetries: 2 });
+  }
+}
+
+async function backup(root, game) {
+  return snapshot(await offline(root), game);
+}
+
+async function restore(root, name, game) {
+  const base = await offline(root);
+  const home = await folder(path.join(base, 'backups'));
+  const { dir, entries, info, layout } = await readBackup(home, name);
+  // Reject a mismatch before saveTree can create an empty Servers directory.
+  check(layout === saveLayout(game), 'Backup belongs to a different save layout.');
+  const tree = await saveTree(base, game);
+  return replaceTree(base, path.relative(base, tree.data), async (_, into) => {
+    const copied = await scan(path.join(dir, 'data'), { into });
+    check(same(entries, copied) && same(entries, await scan(into)),
+      'Backup contents failed integrity verification.');
+    const safety = await snapshot(base, game);
+    return { ...info, safety };
+  });
+}
+
+// Only mark a clean, trusted installation before any customisations. Private
+// configs, world data and mods belong under data/. Unknown files are never
+// promoted into the stock set during distribution, even inside game/.
+function isFactoryDefault(key) {
+  // Install-only. A changed default must never become another server's data.
+  return /^(steam_appid\.txt|projectzomboid(?:32|64)?\.json|(?:[a-z0-9_-]+\.)?defaults?\.(?:cfg|ini|json|properties))$/i.test(key);
+}
+
+function isStockPath(key, unturned = false) {
+  if (/^servers(?:\/|$)/i.test(key)) return false;
+  if (/(^|\/)(?:\.|bepinex|doorstop|(?:mods?|oxide|umod|workshop|saves?|saved|worlds(?:_local)?|userdata|steamapps|cache|logs?|backups?|secrets?)(?:[._/ -]|$))/i.test(key)) return false;
+  // Directories from a clean U3DS depot contain Unity native plugins,
+  // localization, map settings and bundle manifests. User state, including
+  // per-server Workshop content, lives exclusively in Servers/.
+  if (unturned && /^(?:Unturned(?:_Headless)?_Data|Bundles|Maps|Localization|MonoBleedingEdge)\//i.test(key)) {
+    return !/(?:^|\/)(?:settings|users?|owner|private|secrets?|passwords?|tokens?)(?:[._/ -]|$)/i.test(key)
+      && !/\.(?:log|env|key|pem|db|sqlite3?|sav|pfx|bak|old|bat|cmd|ps1|sh)$/i.test(key);
+  }
+  // Project Zomboid's clean depot includes XML animation definitions in
+  // actiongroups/player, Lua translations, nested text scripts and static
+  // world_X_Y.lotpack map tiles. They are inputs to the engine. A private
+  // save or configuration is never eligible merely because it is in media/.
+  if (/^media\//i.test(key)) {
+    if (/(^|\/)(?:private|personal|owner|users?|configs?|settings|profiles?|plugins?)(?:[._/ -]|$)/i.test(key)
+      || /(^|[._/ -])(?:credentials?|passwords?|secrets?|tokens?|api[_-]?key)(?:[._/ -]|$)/i.test(key)) return false;
+    if (/^media\/maps\/(?:[^/]+\/)+world_\d+_\d+\.lotpack$/i.test(key)) return true;
+    if (/^media\/(?:scripts|lua|maps)\/.+\.(?:txt|json|xml|lua)$/i.test(key)) return true;
+    if (/\.xml$/i.test(key)) return true;
+  }
+  if (/(^|\/)world(?:_local)?(?:[._/ -]|$)/i.test(key)) return false;
+  // These vendor trees contain required Unity native plugins, boot.config,
+  // runtime JSON and JRE defaults. Only include entries from a clean install.
+  if (/^(valheim_server_Data|jre(?:32|64)?)\//i.test(key) || isFactoryDefault(key)) return true;
+  return !/(^|\/)(?:plugins?|configs?|settings|profiles?|players?)(?:[._/ -]|$)/i.test(key)
+    && !/\.(cfg|conf|config|ini|json5?|ya?ml|toml|xml|txt|db|sqlite3?|fwl|sav[e]?|log|env|key|pem|pfx|bat|cmd|ps1|sh|vdf|acf|properties|bak|old)$/i.test(key);
+}
+
+async function writeStock(game, entries) {
+  const data = JSON.stringify(entries);
+  await writeManifest(path.join(game, STOCK),
+    JSON.stringify({ version: 1, entries, checksum: digest(data) }));
+}
+
+async function markStock(root, { validate, profile } = {}) {
+  const game = await folder(path.join(await offline(root), 'game'));
+  const entries = (await scan(game, { include: key => isStockPath(key, profile === 'unturned') })).filter(e => !e.dir);
+  check(entries.some(e => !isFactoryDefault(e.path)), 'No distributable game files found.');
+  // Check the exact set that will be copied, before publishing a stock marker.
+  if (validate) await validate(entries);
+  await writeStock(game, entries);
+  return totals(entries);
+}
+
+async function stock(game, allowEmpty = false) {
+  if (allowEmpty && !(await fs.readdir(game)).length) return [];
+  let raw;
+  try { raw = await metadata(path.join(game, STOCK)); }
+  catch (error) {
+    if (error.code === 'ENOENT') throw new Error('No trusted stock manifest for game files.');
+    throw error;
+  }
+  const { version, entries, checksum } = JSON.parse(raw);
+  const unturned = Array.isArray(entries) && entries.some(e =>
+    e?.path === 'Unturned.exe' || e?.path === 'Unturned_Headless.x86_64');
+  check(version === 1 && Array.isArray(entries) && entries.length > 0
+    && checksum === digest(JSON.stringify(entries))
+    && entries.every(e => !e.dir && typeof e.path === 'string' && isStockPath(e.path, unturned)),
+    'Invalid stock manifest.');
+  return entries;
+}
+
+function verifyStock(expected, current) {
+  const entries = new Map(current.map(e => [e.path, e]));
+  check(expected.every(e => same(e, entries.get(e.path))),
+    'Game files differ from trusted stock. Distribution cancelled.');
+}
+
+async function distribute(sourceRoot, targetRoot) {
+  const from = await offline(sourceRoot);
+  const to = await offline(targetRoot);
+  const inside = (a, b) => {
+    const rel = path.relative(a, b);
+    return !path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep);
+  };
+  check(!inside(from, to) && !inside(to, from), 'Choose disjoint source and target instances.');
+  const source = await folder(path.join(from, 'game'));
+  const trusted = await stock(source);
+  const allowed = new Map(trusted.map(e => [e.path, e]));
+  const files = (await scan(source, { include: key => allowed.has(key), skipMarker: true }))
+    .filter(e => !e.dir && (!isFactoryDefault(e.path) || same(e, allowed.get(e.path))));
+  const required = entries => entries.filter(e => !isFactoryDefault(e.path));
+  verifyStock(required(trusted), files);
+  return replaceTree(to, 'game', async (target, into) => {
+    const prior = await stock(target, true);
+    const current = await scan(target, { into, skipMarker: true });
+    verifyStock(required(prior), current);
+    const expected = new Map(current.filter(e => !e.dir).map(e => [e.path, e]));
+    const originals = new Map(prior.map(e => [e.path, e]));
+    const changed = [];
+    for (const file of files) {
+      const key = file.path; // Only the freshly scanned path, never the manifest string.
+      if (prior.length && isFactoryDefault(key)) continue;
+      check(!expected.has(key) || originals.has(key), 'Update conflicts with a local file.');
+      if (same(file, originals.get(key))) continue;
+      const src = path.join(source, key);
+      const dst = path.join(into, key);
+      await fs.mkdir(path.dirname(dst), { ...PRIVATE, recursive: true });
+      if (originals.has(key)) await fs.unlink(dst); // Only the verified staged copy.
+      await copyFile(src, dst, await inspect(src));
+      expected.set(key, file);
+      originals.set(key, file);
+      changed.push(file);
+    }
+    const verified = await scan(into);
+    verifyStock([...expected.values()], verified);
+    await writeStock(into, [...originals.values()]);
+    return totals(changed);
+  });
+}
+
+module.exports = { backup, listBackups, restore, markStock, distribute };

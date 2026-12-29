@@ -1,0 +1,42 @@
+[
+  {
+    "id": "valheim",
+    "name": "Valheim",
+    "appId": 896660,
+    "defaultPort": 2456,
+    "defaultSlots": 10,
+    "queryOffset": 1,
+    "passwordLabel": "Join password",
+    "slotMode": "display",
+    "shutdown": { "win32": "manual", "linux": "sigint" },
+    "executable": { "win32": "valheim_server.exe", "linux": "valheim_server.x86_64" },
+    "description": "Unlisted Steam world. Slots show configured capacity only. A clean stop requires Ctrl+C."
+  },
+  {
+    "id": "zomboid",
+    "name": "Project Zomboid",
+    "appId": 380870,
+    "defaultPort": 16261,
+    "defaultSlots": 32,
+    "queryOffset": 0,
+    "passwordLabel": "Administrator password",
+    "slotMode": "initial-config",
+    "shutdown": { "win32": "stdin", "linux": "stdin" },
+    "executable": { "win32": "jre64/bin/java.exe", "linux": "jre64/bin/java" },
+    "description": "Experimental Build 42. New worlds require player accounts. The initial configuration sets the slot limit. Stop sends quit."
+  },
+  {
+    "id": "unturned",
+    "name": "Unturned",
+    "appId": 1110390,
+    "defaultPort": 27015,
+    "defaultSlots": 8,
+    "maxSlots": 24,
+    "queryOffset": 0,
+    "passwordLabel": "Join password",
+    "slotMode": "launch",
+    "shutdown": { "win32": "manual", "linux": "stdin" },
+    "executable": { "win32": "Unturned.exe", "linux": "Unturned_Headless.x86_64" },
+    "description": "Experimental LAN server on PEI. World is the save ID. Use a unique password. The first UDP port handles queries and the next handles players. Shutdown saves and exits."
+  }
+]

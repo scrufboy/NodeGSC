@@ -1,0 +1,406 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const { nextTime, schedulePlan } = require('./schedule');
+const { normalizeBranch } = require('./branches');
+const { createSupervisor } = require('./supervisor');
+const { createDiscord } = require('./discord');
+const { profiles, buildLaunch, queryPlayers, checkPorts } = require('./games');
+const storage = require('./storage');
+const {writeZip,listLegacy} = require('./zip');
+const installer = require('./installer');
+const games = [{id:'practice',name:'Practice server',defaultPort:27015,defaultSlots:10,shutdown:'stdin',
+  description:'A working local process with a small test world. No ports, Steam downloads or game files.'},...profiles];
+const profile = s => games.find(p => p.id === s.game);
+const practice = s => s.game === 'practice';
+const nowISO = () => new Date().toISOString();
+const required = (condition, message) => { if (!condition) throw Object.assign(new Error(message),{expose:true}); };
+function settings(input, previous) {
+  const game = previous?.game ?? input.game;
+  const name = String(input.name ?? '').trim(), world = previous?.world ?? String(input.world ?? '').trim();
+  const port = Number(input.port), slots = Number(input.slots), schedule = String(input.schedule || '').trim();
+  required(profile({game}),'Unknown game.');
+  required(/^[\p{L}\p{N}][\p{L}\p{N} ._'-]{0,63}$/u.test(name),'Choose a short name starting with a letter or digit.');
+  required(/^[a-z0-9][a-z0-9_-]{0,47}$/i.test(world) && !/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(world),'Choose a world name with 1 to 48 letters, numbers, underscores or hyphens.');
+  required(Number.isInteger(port) && port>=1024 && port<=65534,'Choose a port from 1024 to 65534.');
+  required(Number.isInteger(slots) && slots>=1 && slots<=254,'Choose 1 to 254 slots.');
+  required(game!=='unturned' || slots<=24,'Unturned supports up to 24 slots.');
+  const backupOnStop = input.backupOnStop !== false;
+  required(!schedule || backupOnStop,'Scheduled restarts require a backup on stop.');
+  let branch;
+  try {branch=normalizeBranch(input.branch??previous?.branch??'');}
+  catch(e){required(false,e.message);}
+  required(!branch||game!=='practice','Select a Steam game to use branches.');
+  required(!previous||branch===(previous.branch||''),'Use a new instance for a different Steam branch.');
+  const backupSchedule=String(input.backupSchedule||'').trim();
+  const updateOnRestart=!!schedule && input.updateOnRestart===true;
+  const deferIfPlayers=!!schedule && input.deferIfPlayers===true;
+  required(!updateOnRestart||game!=='practice','Only a Steam game can update on restart.');
+  return {game,name,world,port,slots,schedule,backupOnStop,autoStart:input.autoStart===true,next:nextTime(schedule),
+    branch,backupSchedule,nextBackup:nextTime(backupSchedule),updateOnRestart,deferIfPlayers};
+}
+function message(err){
+  if(err.expose) return err.message;
+  if(/^(Steam branch |SteamCMD did not |Configure a dedicated local SteamCMD |Keep SteamCMD outside |UDP port \d+|Match slots to|Set a distinct|Game files missing|Project Zomboid Build|Check the existing process|Choose a display|Requires Windows|Check the server INI|Linked or special file|Instance path must)/.test(err.message)) return err.message;
+  if(/timed out|did not exit|still running/i.test(err.message)) return 'Graceful stop was not confirmed. No forced stop or backup was attempted.';
+  if(/lock|switch/i.test(err.message)) return 'Unresolved process or file lock. Check the instance before continuing.';
+  if(/modified|collision|unmarked|stock|conflict/i.test(err.message)) return 'Update blocked to protect local files. Verify the installation against its stock manifest.';
+  if(/ZIP/i.test(err.message)) return 'Could not verify the ZIP. The original snapshot is preserved.';
+  if(/snapshot|integrity|manifest|digest|checksum/i.test(err.message)) return 'Backup verification failed. Check the snapshot and its manifest.';
+  return 'Operation failed. Check the console, available storage and file permissions.';
+}
+async function createManager({home,read,write,live=false,steam,credentials,initial,verifySteam,paused=()=>false,enqueue=fn=>fn(),logger=console,timers=true}) {
+  const parent = path.resolve(home,'instances');
+  fs.mkdirSync(parent,{recursive:true});
+  required(fs.realpathSync.native(parent)===parent,'Instance storage must be local and free of links.');
+  initial = (await read()) ?? initial;
+  const state = initial ?? {version:1,servers:[],events:[]};
+  required(state.version === 1 && Array.isArray(state.servers) && state.servers.every(s=>/^[a-f0-9-]{36}$/.test(s.id)&&profile(s)),'Unrecognized instance store.');
+  const discord = createDiscord({webhook:''});
+  for (const [i,server] of state.servers.entries()) server.slot??=i+1;
+  const password=s=>credentials ? credentials(s.id) : process.env['LWC_PASSWORD_'+s.port];
+  const root = s => path.join(parent,s.id);
+  const get = id => {
+    const server = state.servers.find(s=>s.id===id);
+    required(server,'Server not found. Refresh and try again.');
+    const dir=root(server);
+    required(fs.existsSync(dir) && fs.realpathSync.native(dir)===dir,'Instance folder missing or redirected.');
+    return server;
+  };
+  let writing=Promise.resolve(), closing=false, syncing=false, ticking=false, usage={};
+  const jobs=new Map(), players=new Map(), pending=new Set();
+  // Build each write from the last committed state, inside the queue. Never
+  // expose a pending edit to a concurrent writer or a failure notification.
+  function persist(server,{patch,entry,revision}){
+    const operation=writing.then(async()=>{
+      if(revision!==undefined && server.revision!==revision)return false;
+      const data=structuredClone(state);
+      const creating=entry?.action==='create' && entry.result==='ok';
+      if(patch){
+        if(creating || entry?.action==='edit'){
+          const others=data.servers.filter(x=>x.id!==server.id);
+          required(!others.some(x=>x.name.toLowerCase()===patch.name.toLowerCase()),'This name is already in use.');
+          required(!others.some(x=>Math.abs(x.port-patch.port)<2),'That port pair overlaps another instance. Choose a port at least two away.');
+        }
+        if(creating){
+          required(data.servers.length<200,'Instance limit reached.');
+          patch.slot=data.servers.length+1;
+          data.servers.push({...server,...patch});
+        }else Object.assign(data.servers.find(x=>x.id===server.id),patch);
+      }
+      if(entry)data.events=[entry,...data.events].slice(0,200);
+      const made=[];
+      try {
+        if(creating){
+          for(const folder of ['','game','data','backups']){
+            const dir=path.join(root(server),folder);
+            fs.mkdirSync(dir);
+            made.push(dir);
+          }
+        }
+        await write(data);
+      }catch(err){
+        // Only empty directories newly made for this failed creation qualify.
+        for(const dir of made.reverse()){
+          try{fs.rmdirSync(dir);}catch{logger.warn('Could not remove an incomplete instance directory.');}
+        }
+        throw err;
+      }
+      if(patch)Object.assign(server,patch);
+      if(creating)state.servers.push(server);
+      if(entry)state.events=data.events;
+      return true;
+    });
+    writing=operation.catch(()=>{});
+    return operation;
+  }
+  async function record(server, action, result, actor, note='',patch){
+    const entry={at:nowISO(),id:server.id,name:patch?.name??server.name,action,result,actor,note};
+    await persist(server,{entry,patch});
+    if (live && !practice(server) && discord.enabled) {
+      void discord.notify({name:server.name, action, result}).catch(()=>{});
+    }
+  }
+  const supervisor=createSupervisor({onExit(id,event){
+    players.delete(id);
+    const s=state.servers.find(x=>x.id===id);
+    if(s && !event.expected) void record(s,'exit','failed','Monitor','Unexpected exit. Check the console before starting again.').catch(()=>logger.error('Could not record exit.'));
+  }});
+  function status(s){
+    const running=supervisor.status(s.id,root(s));
+    const blocked=!!(running.blocked || !fs.existsSync(root(s)) || fs.realpathSync.native(root(s))!==root(s) || fs.existsSync(path.join(root(s),'.lwc-switch')));
+    const installed=practice(s)||(!blocked&&installer.ready(root(s)));
+    let reason='';
+    if (blocked) reason='Check the process lock or incomplete file operation.';
+    else if (!practice(s)) {
+      if(!live) reason='Native games are disabled in practice mode.';
+      else if(!installed) reason='Install the game files first.';
+      else if(['manual','unsupported'].includes(profile(s).shutdown)) reason='No verified graceful stop on this platform.';
+      else if(!password(s)) reason='Set a private server password before starting.';
+    }
+    return {...running,installed,blocked,reason,task:jobs.get(s.id)||null,responding:running.running&&(practice(s)||running.confirmed||Number.isInteger(players.get(s.id))),
+      players:running.running?(practice(s)?0:players.get(s.id)??null):null,
+      ...(running.running?usage[s.id]:{})};
+  }
+  function fleet(){
+    return {servers:state.servers.map(s=>({...s,...status(s)})),events:state.events.slice(0,50),games,
+      live,steam:!!(live&&steam),discord:discord.enabled,platform:process.platform,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,now:nowISO()};
+  }
+  const historyCache=new Map();
+  async function detail(id){
+    const s=get(id);
+    let h=historyCache.get(id);
+    if(!h || Date.now()-h.at>=30000){
+      const [backups,zips]=await Promise.all([storage.listBackups(root(s),s.game),listLegacy(path.join(root(s),'backups'))]);
+      h={at:Date.now(),backups,zips};
+      if(!jobs.has(id))historyCache.set(id,h);
+    }
+    return {logs:supervisor.logs(id),backups:h.backups,zips:h.zips,events:state.events.filter(e=>e.id===id).slice(0,35)};
+  }
+  async function launch(s){
+    const info=status(s);
+    required(!info.reason,info.reason);
+    required(!info.running,'Already running.');
+    let launch;
+    if(practice(s)) {
+      const data=path.join(root(s),'data');
+      required(fs.realpathSync.native(data)===data,'Check the practice data directory.');
+      launch={file:process.execPath,args:[path.join(__dirname,'practice.js')],cwd:data,
+        env:process.versions.electron?{ELECTRON_RUN_AS_NODE:'1'}:{},lockRoot:root(s),stopLine:'quit',timeoutMs:15000};
+    } else {
+
+      launch=await buildLaunch(root(s),s,password(s));
+      await checkPorts(s);
+    }
+    await supervisor.start(s.id,launch);
+    if(practice(s)) required(status(s).running,'The practice server exited unexpectedly.');
+  }
+  async function snapshot(s){
+    required(!status(s).running && !status(s).blocked,'Confirm a clean stop first.');
+    jobs.set(s.id,'Backing up world');
+    // Legacy ZIP names are precise only to the second. Reserve the next
+    // wall-clock second without losing either snapshot on fast restarts.
+    const last=Date.parse(s.latestZipTime || s.latest || '');
+    if(Math.floor(last/1000)===Math.floor(Date.now()/1000))
+      await new Promise(resolve=>setTimeout(resolve,1010-Date.now()%1000));
+    const snap=await storage.backup(root(s),s.game);
+    jobs.set(s.id,'Verifying ZIP');
+    const archive=await writeZip(root(s),snap,s.slot);
+    s.latest=snap.createdAt;
+    s.latestZip=archive.name; s.latestZipTime=snap.createdAt;
+    return snap;
+  }
+  function scheduleSafe(s) {
+    required(!s.archived,'Return the server to the active list first.');
+    required(live||practice(s),'Native operations are disabled in practice mode.');
+    required(!status(s).blocked,'Check the process or storage lock.');
+  }
+  async function run(body,actor,shutdownStop=false){
+    required(!closing || shutdownStop,'Manager is closing.');
+    required(body && typeof body==='object' && !Array.isArray(body),'Invalid request.');
+    const {action,id}=body;
+    if(action==='preview') return {next:nextTime(body.schedule)};
+    if(action==='branches'||action==='catalogBranches'){
+      const lookup=action==='catalogBranches';
+      const g=lookup?null:profile({game:body.game});
+      required(live && steam && (lookup||(g&&g.id!=='practice')),'Choose a game and configure SteamCMD first.');
+      required(!jobs.has('steam'),'SteamCMD is busy.');
+      jobs.set('steam','Checking branches');
+      try{
+        if(lookup)return await installer.catalogBranches({code:body.code,appId:body.appId,steam,verifySteam});
+        return await installer.listBranches({profile:g,steam,verifySteam});
+      }
+      catch(err){required(false,message(err));}finally{jobs.delete('steam');}
+    }
+    required(['create','edit','policy','archive','recover','start','stop','restart','backup','restore','distribute','install','update','command'].includes(action),'Unknown action.');
+    const s=action==='create'?{id:randomUUID(),revision:0}:get(id);
+    const source=action==='distribute'?get(body.source):null;
+    required(!source || (source!==s && source.game===s.game && !practice(s)),'Choose a different installation of this game.');
+    required(!source||(s.branch||'')===(source.branch||''),'Use a source on the same Steam branch.');
+    const scheduledUpdate=actor==='Schedule' && action==='restart' && s.updateOnRestart===true;
+    const keys=[s.id,...(source?[source.id]:[]),...((scheduledUpdate||['install','update'].includes(action))?['steam']:[])];
+    required(!keys.some(key=>jobs.has(key)),'A job is already working on this instance or installer.');
+    if(action!=='create' && body.revision!==undefined) required(body.revision===s.revision,'Settings changed. Refresh before continuing.');
+    if(action!=='create' && action!=='recover') required(!s.archived,'This server is archived.');
+    keys.forEach(key=>jobs.set(key,action));
+    let note='', patch;
+    try {
+      if(action==='policy'){
+        const v=settings({...s,schedule:body.schedule,backupSchedule:body.backupSchedule,
+          updateOnRestart:body.updateOnRestart,deferIfPlayers:body.deferIfPlayers,backupOnStop:body.backupOnStop},s);
+        patch={revision:s.revision+1};
+        for(const k of ['schedule','next','backupSchedule','nextBackup','updateOnRestart','deferIfPlayers','backupOnStop'])patch[k]=v[k];
+        note='Maintenance settings saved.';
+      }else if(action==='create'||action==='edit'){
+        required(action!=='edit'||(!status(s).running && !status(s).blocked),'Stop the server before editing.');
+        const values=settings(body,action==='edit'?s:null);
+        patch={...values,revision:s.revision+1};
+        note=values.schedule?'Next restart '+values.next:'Manual restarts';
+      } else if(action==='archive'||action==='recover'){
+        required(!status(s).running && !status(s).blocked,'Confirm a clean stop first.');
+        const archived=action==='archive';
+        patch={archived,revision:s.revision+1,next:archived?null:nextTime(s.schedule),
+          nextBackup:archived?null:nextTime(s.backupSchedule)};
+        note='All world and backup files retained.';
+      } else {
+        scheduleSafe(s);
+        const info=status(s);
+        if(action==='command'){
+          required(info.running && practice(s) && ['status','help','save'].includes(body.line),'Only practice commands are enabled.');
+          supervisor.send(id,body.line);
+          return {id};
+        }
+        if(action==='start') await launch(s);
+        else if(action==='restart'||action==='stop'){
+          required(info.running,'The server is already stopped.');
+          if(scheduledUpdate){
+            jobs.set(id,'Validating SteamCMD');
+            required(live && steam && verifySteam && await verifySteam(steam),'SteamCMD verification failed. The server was left running.');
+          }
+          if(actor==='Schedule'){
+            const count=!s.deferIfPlayers?0:practice(s)?0:await queryPlayers(s);
+            const latest=status(s);
+            if(paused()||closing||latest.blocked||!latest.running||info.pid!==latest.pid||count!==0){
+              const why=count!==0?'No confirmed empty server. Deferred to the next slot.':'Server state changed during maintenance.';
+              await record(s,action,'skipped',actor,why);return {id,note:why};
+            }
+          }
+          jobs.set(id,'Waiting for clean exit');
+          await supervisor.stop(id);
+          required(!status(s).running && !status(s).blocked,'Clean exit could not be confirmed.');
+          if(s.backupOnStop){
+            await snapshot(s);
+            note='Backup verified after stop.';
+          }
+          if(scheduledUpdate){
+            try{
+              await installer.install({root:root(s),profile:profile(s),steam,verifySteam,branch:s.branch,progress:text=>jobs.set(id,text)});
+              note='Backup and Steam update verified.';
+            }catch(err){
+              await record(s,'update','failed',actor,message(err));
+              required(false,'Scheduled update failed. The server remains stopped with a verified backup. Check Activity before retrying.');
+            }
+          }
+          if(action==='restart'){ jobs.set(id,'Starting'); await launch(s); }
+        } else {
+          required(!info.running,'Stop the server before modifying files.');
+          if(action==='backup'){
+            const snap=await snapshot(s);
+            note=snap.files+' files · '+snap.size+' bytes';
+          } else if(action==='restore'){
+            required(typeof body.name==='string' && (await storage.listBackups(root(s),s.game)).some(b=>!b.invalid && b.name===body.name),'Select an existing backup.');
+            const restored=await storage.restore(root(s),body.name,s.game);
+            if(restored.safety){s.latest=restored.safety.createdAt;}
+            note='Restored with a safety snapshot of the previous world.';
+          } else if(source) {
+            scheduleSafe(source);
+            required(!status(source).running && status(source).installed,'The source must be installed and stopped.');
+            installer.checkDistribution({sourceRoot:root(source),targetRoot:root(s),profile:profile(s),branch:s.branch});
+            const result=await storage.distribute(root(source),root(s));
+            note=result.files+' verified stock files copied.';
+          } else {
+            required(!practice(s) && steam,'Configure a dedicated SteamCMD path on the host first.');
+            required((action==='update')===info.installed,'Refresh the install status.');
+            if(verifySteam)required(await verifySteam(steam),'Valve signature check failed. Select a valid SteamCMD installation.');
+            await installer.install({root:root(s),profile:profile(s),steam,verifySteam,branch:s.branch,progress:text=>jobs.set(id,text)});
+            note='Game files staged separately from world data.';
+          }
+        }
+      }
+      await record(s,action,'ok',actor,note,patch);
+      return {id:s.id,note};
+    } catch(err) {
+      const note=message(err);
+      if(action!=='create') await record(s,action,'failed',actor,note);
+      required(false,note);
+    } finally { keys.forEach(key=>jobs.delete(key)); if(['stop','restart','restore','backup'].includes(action))historyCache.delete(id); }
+  }
+  function track(p){
+    pending.add(p);
+    p.then(()=>pending.delete(p),()=>pending.delete(p));
+    return p;
+  }
+  function act(body,actor='Owner') {return track(run(body,actor));}
+  function tick(at=new Date()) {return track(evaluate(at));}
+  async function evaluate(at) {
+    if(ticking||closing||paused())return;
+    ticking=true;
+    try {
+      for(const s of state.servers){
+        if(closing)return;
+        const isDue=(expr,next)=>expr && !(Date.parse(next)>at.getTime());
+        if(s.archived||(!isDue(s.schedule,s.next)&&!isDue(s.backupSchedule,s.nextBackup)))continue;
+        const revision=s.revision;
+        let info=status(s);
+        if(s.deferIfPlayers && info.running && !practice(s)){
+          const fresh=await queryPlayers(s);
+          if(s.revision!==revision||s.archived)continue;
+          info={...status(s),players:fresh};
+        }
+        const {patch,actions}=schedulePlan(s,info,at,{steamReady:!!(live&&steam),steamBusy:jobs.has('steam'),paused:paused()||closing});
+        if(!actions.length)continue;
+        try {
+          if(!await persist(s,{patch,revision}))continue;
+        }catch{
+          // No dispatch without durable cursors. Retry within this minute
+          // and still evaluate the rest of the fleet on this tick.
+          for(const job of actions){
+            await record(s,job.action,'failed','Schedule','Could not save the schedule. No job was dispatched.')
+              .catch(()=>logger.warn('Could not record schedule failure.'));
+          }
+          continue;
+        }
+        for(const job of actions){
+          if(!job.run){await record(s,job.action,'skipped','Schedule',job.reason);continue;}
+          const queuedAt=Date.now();
+          void enqueue(async()=>{
+            const current=status(s);
+            if(closing||paused()||s.revision!==revision||s.archived||current.pid!==info.pid||jobs.has(s.id)||
+                (job.update&&jobs.has('steam'))||Date.now()-queuedAt>=60000)
+              return record(s,job.action,'skipped','Schedule','Maintenance slot expired or the server changed.');
+            return act({action:job.action,id:s.id,revision},'Schedule');
+          }).catch(()=>{});
+        }
+      }
+    } finally {ticking=false;}
+  }
+  async function sample(){
+    if(syncing||closing)return;
+    syncing=true;
+    try {
+      const running=state.servers.filter(s=>status(s).running);
+      usage=running.length?await supervisor.sampleUsage():{};
+      await Promise.all(running.filter(s=>!practice(s)).map(async s=>players.set(s.id,await queryPlayers(s))));
+    } finally {syncing=false;}
+  }
+  const intervals=timers?[tick,sample].map(fn=>setInterval(()=>fn().catch(()=>logger.warn('LWC polling skipped.')),10000).unref()):[];
+  let closePromise;
+  async function drain(){
+    await Promise.allSettled([...pending]);
+    // Direct shutdown and desktop exit share stop, verification and backup.
+    const running=state.servers.filter(s=>supervisor.status(s.id).running);
+    const results=await Promise.allSettled(running.map(s=>run({action:'stop',id:s.id},'Exit',true)));
+    const failed=results.filter(r=>r.status==='rejected');
+    if(failed.length)throw new AggregateError(failed.map(r=>r.reason),'Could not finish shutdown. Check server activity.');
+    await writing;
+    await supervisor.shutdown();
+    intervals.forEach(clearInterval);
+  }
+  function close(){
+    if(closePromise)return closePromise;
+    closing=true;
+    closePromise=drain().catch(err=>{
+      closing=false;
+      closePromise=undefined;
+      throw err;
+    });
+    return closePromise;
+  }
+  function connectSteam(tool){
+    required(!closing && !jobs.has('steam') && typeof tool==='string' && !!tool,'Installer is busy or unavailable.');
+    live=true;steam=tool;
+  }
+  return {fleet,detail,act,tick,close,connectSteam};
+}
+module.exports={createManager,nextTime,settings};
