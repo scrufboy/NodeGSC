@@ -8,7 +8,7 @@ const approved=new Map();
 const definitions=[];
 // Other mods can mount inherited or packed maps. Restrict the loose BSP
 // requirement to layouts with known standalone copies of the chosen map.
-const looseMaps=new Set(['hldm','svencoop','l4d','mcv']);
+const looseMaps=new Set(['hldm','svencoop','l4d','mcv','dystopia']);
 const trustedFile = file => typeof file==='string' && file.split('/').every(part =>
   /^[a-z0-9_][a-z0-9_ .-]*$/i.test(part) && !/[ .]$/.test(part) && !/^(?:aux|prn|con|nul|com\d|lpt\d)(?:\.|$)/i.test(part));
 for(const p of plugins) {
@@ -28,8 +28,9 @@ for(const p of plugins) {
     'Stay at the console and use the game to save and exit. Back up external saves separately.',
     p.sourceDir?'Requests loopback, LAN mode and no master registration. Verify all listeners and check game settings for overrides.':'',
     p.sourceDir&&!looseMaps.has(p.code)?'Verify that '+p.sourceDir+' can load '+p.map+' from its maps or mounted content.':'',
+    p.code==='hldm'?'Use a separate Half-Life installation. A missing steam_appid.txt is created with ID 70 in the private copy on startup. Existing IDs must match.':'',
     p.code==='tf2_vr'?'Prepare the Team Fortress 2 base files first.':'',
-    p.code==='dystopia'?'Requires a legacy distribution with srcds.exe in the server root.':'',
+    p.code==='dystopia'?'Use the Win32 dedicated server with bin/win32 and the Dystopia content depot.':'',
     !args.includes('{port}')?'Match the configured server port to the reservation here.':'',
     p.query && !args.includes('{queryPort}')?'Check the query port in the game configuration.':'',
     needsWorld?'Enter the game map or world identifier in World.':'',
@@ -82,12 +83,34 @@ function machineType(file,dll=false) {
     return ((machine===0x8664 && magic===0x20b)||(machine===0x14c && magic===0x10b)) && machine;
   } finally { fs.closeSync(fd); }
 }
+// Other GoldSrc games also install the valve directory and crossfire.bsp.
+// Never accept or overwrite a sibling game's Steam identity.
+function halfLifeMarker(folder,create=false) {
+  const file=path.join(folder,'steam_appid.txt');
+  if(!fs.lstatSync(file,{throwIfNoEntry:false})){
+    if(!create)return true;
+    fs.writeFileSync(file,'70',{flag:'wx',flush:true,mode:0o600});
+  }
+  const marker=regular(folder,'steam_appid.txt');
+  return fs.statSync(marker).size<=4 && ['70','70\n','70\r\n'].includes(fs.readFileSync(marker,'latin1'));
+}
+function prepareHalfLife(folder,game) {
+  if(lookup(game)?.p.code!=='hldm'||!complete(folder,game)||!halfLifeMarker(folder,true))
+    throw Error('Check the private Half-Life installation and steam_appid.txt. Expected game ID 70.');
+}
 function checkMod(folder,p,machine) {
+  if(p.code==='hldm'&&!halfLifeMarker(folder))return false;
   const mod=p.sourceDir;
   const gold=p.code==='hldm'||p.code==='svencoop';
-  const library={hldm:'dlls/hl.dll',svencoop:'dlls/server.dll',mcv:'bin/win64/server.dll',
-    tf2_vr:'bin/x64/server.dll'}[p.code] || 'bin/server.dll';
-  if(machineType(regular(folder,mod+'/'+library),true)!==machine)return false;
+  if(p.code==='dystopia'){
+    if(machine!==0x14c)return false;
+    for(const dll of ['server.dll','engine.dll','dedicated.dll'])
+      if(machineType(regular(folder,'bin/win32/'+dll),true)!==machine)return false;
+  }else{
+    const library={hldm:'dlls/hl.dll',svencoop:'dlls/server.dll',mcv:'bin/win64/server.dll',
+      tf2_vr:'bin/x64/server.dll'}[p.code] || 'bin/server.dll';
+    if(machineType(regular(folder,mod+'/'+library),true)!==machine)return false;
+  }
   if(!looseMaps.has(p.code))return true;
   const file=regular(folder,mod+'/maps/'+p.map+'.bsp');
   const fd=fs.openSync(file,'r');
@@ -130,6 +153,6 @@ function launch({cwd,server},game) {
     map:needsWorld||p.code==='vrising'?world:p.map,ip:'127.0.0.1',
     param:[],serverFiles:cwd,dataDir:path.join(cwd,'NodeGSCData')};
   const args=require('./game-ports').plan(p.code,fields);
-  return {args,stopSignal:'OPERATOR_EXIT',programDirectory:p.code==='cryofall'};
+  return {args,stopSignal:'OPERATOR_EXIT',programDirectory:p.code==='cryofall'||p.code==='dystopia'};
 }
-module.exports={definitions,reservation,complete,launch};
+module.exports={definitions,reservation,complete,launch,prepareHalfLife};

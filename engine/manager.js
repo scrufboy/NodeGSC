@@ -231,6 +231,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     required(!closing,'Manager is closing. Launch cancelled.');
     if(profile(s).family==='goldsrc')require('./source-games').prepareGoldSrc(launch.cwd,profile(s));
     const def=profile(s);
+    if(def.pluginCode==='hldm')require('./plugin-games').prepareHalfLife(launch.cwd,def);
     if(def.nativeSourceConsole)require('./source-games').prepareSource(launch.cwd,def,s.name);
     const consoleGame={name:s.name,port:s.port,slots:s.slots,map:def.map};
     await supervisor.start(s.id,{...launch,zomboid:s.game==='zomboid',goldsrc:def.family==='goldsrc',

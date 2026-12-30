@@ -9,12 +9,12 @@ const {plan,inspect}=require('../engine/game-ports');
 const {createManager,settings}=require('../engine/manager');
 
 const modFiles={
-  bms:'bms/bin/server.dll',doi:'doi/bin/server.dll',dystopia:'dystopia/bin/server.dll',
+  bms:'bms/bin/server.dll',doi:'doi/bin/server.dll',dystopia:'bin/win32/server.dll',
   hldm:'valve/dlls/hl.dll',insmod:'insurgency/bin/server.dll',l4d:'left4dead/bin/server.dll',
   mcv:'vietnam/bin/win64/server.dll',pvkii:'pvkii/bin/server.dll',
   svencoop:'svencoop/dlls/server.dll',tf2_vr:'tfvr/bin/x64/server.dll',
 };
-const maps={hldm:'crossfire',svencoop:'_server_start',l4d:'l4d_hospital01_apartment',mcv:'mcv_camp'};
+const maps={hldm:'crossfire',svencoop:'_server_start',l4d:'l4d_hospital01_apartment',mcv:'mcv_camp',dystopia:'dys_vaccine'};
 
 function directory(t){
   const root=fs.mkdtempSync(path.join(fs.realpathSync.native(__dirname),'qa-plugin-'));
@@ -36,12 +36,17 @@ function fixture(root,p){
   header.write('MZ'); header.writeUInt32LE(128,60);
   header.write('PE',128); header.writeUInt16LE(0x8664,132);
   header.writeUInt16LE(2,150);header.writeUInt16LE(0x20b,152);
+  if(p.code==='dystopia'){
+    header.writeUInt16LE(0x14c,132);header.writeUInt16LE(0x10b,152);
+  }
   fs.writeFileSync(executable,header);
   if(modFiles[p.code]){
     const file=path.join(cwd,modFiles[p.code]);
     fs.mkdirSync(path.dirname(file),{recursive:true});
     header.writeUInt16LE(0x2002,150);
     fs.writeFileSync(file,header);
+    if(p.code==='dystopia')for(const dll of ['engine.dll','dedicated.dll'])
+      fs.writeFileSync(path.join(cwd,'bin','win32',dll),header);
     if(maps[p.code]){
       const map=path.join(cwd,p.sourceDir,'maps',maps[p.code]+'.bsp');
       fs.mkdirSync(path.dirname(map),{recursive:true});
@@ -63,13 +68,14 @@ test('only the ten reviewed attended mod directories get a fixed local plan and 
   for(const [code,library] of Object.entries(modFiles)){
     const p=plugins.find(p=>p.code===code);
     const g=definitions.find(g=>g.pluginCode===code);
-    assert.equal(p.sourceDir,library.split('/')[0]);
+    assert.equal(p.sourceDir,code==='dystopia'?'dystopia':library.split('/')[0]);
     const root=directory(t),dir=fixture(root,p);
     assert.ok(inspect(dir,code).ready,code);
     const fields={port:27300,name:'QA Instance',maxPlayers:g.defaultSlots};
     const args=plan(code,fields);
     assert.deepEqual(plan(code,{...fields,ip:'0.0.0.0',gslt:'test',map:'elsewhere',param:['+sv_lan','0']}),args);
-    for(const [flag,value] of [['-game',p.sourceDir],['+sv_lan','1'],['+map',p.map],
+    if(code==='dystopia')assert.equal(args.includes('-game'),false);
+    for(const [flag,value] of [...(code==='dystopia'?[]:[['-game',p.sourceDir]]),['+sv_lan','1'],['+map',p.map],
       [['hldm','svencoop'].includes(code)?'+ip':'-ip','127.0.0.1'],[code==='hldm'?'+port':'-port','27300']]){
       assert.equal(args.filter(a=>a===flag).length,1,code+' '+flag);
       assert.equal(args[args.indexOf(flag)+1],value,code+' '+flag);
@@ -97,9 +103,65 @@ test('only the ten reviewed attended mod directories get a fixed local plan and 
     assert.equal(inspect(dir,code).ready,false);
     fs.copyFileSync(path.join(dir,p.executable),lib);
     assert.equal(complete(dir,g),false);
-    bytes.writeUInt16LE(0x14c,132);bytes.writeUInt16LE(0x10b,152);
+    bytes.writeUInt16LE(code==='dystopia'?0x8664:0x14c,132);
+    bytes.writeUInt16LE(code==='dystopia'?0x20b:0x10b,152);
     fs.writeFileSync(lib,bytes);
     assert.equal(complete(dir,g),false);
+  }
+});
+test('Half-Life Deathmatch does not accept a sibling HLDS instance or write to the source during verification',t=>{
+  const {prepareHalfLife}=require('../engine/plugin-games');
+  const game=definitions.find(g=>g.pluginCode==='hldm');
+  const p=plugins.find(p=>p.code==='hldm');
+  const dir=fixture(directory(t),p);
+  const file=path.join(dir,'steam_appid.txt');
+  assert.ok(inspect(dir,p.code).ready);
+  assert.equal(fs.existsSync(file),false);
+  assert.throws(()=>prepareHalfLife(dir,{...game}));
+  assert.equal(fs.existsSync(file),false);
+  prepareHalfLife(dir,game);
+  assert.equal(fs.readFileSync(file,'utf8'),'70');
+  for(const bad of ['10','20','30','40','50','60','80','90','70 extra','70\r','']){
+    fs.writeFileSync(file,bad);
+    assert.equal(inspect(dir,p.code).ready,false);
+    assert.throws(()=>prepareHalfLife(dir,game));
+    assert.equal(fs.readFileSync(file,'utf8'),bad);
+  }
+  fs.writeFileSync(file,'70\r\n');
+  prepareHalfLife(dir,game);
+  assert.equal(fs.readFileSync(file,'utf8'),'70\r\n');
+  fs.linkSync(file,path.join(dir,'duplicate.txt'));
+  assert.throws(()=>prepareHalfLife(dir,game));
+});
+
+test('Dystopia uses the Win32 server directory, engine and content depots',async t=>{
+  const p=plugins.find(p=>p.code==='dystopia');
+  const g=definitions.find(g=>g.pluginCode==='dystopia');
+  const root=directory(t),cwd=fixture(root,p);
+  const bin=path.join(cwd,'bin','win32');
+  assert.equal(g.appId,17585);
+  assert.equal(p.executable,'bin/win32/srcds.exe');
+  assert.equal(p.map,'dys_vaccine');
+  const preview=plan(p.code);
+  assert.equal(preview[0],'-console');
+  assert.equal(preview.includes('-game'),false);
+  if(process.platform==='win32'){
+    const launch=await buildLaunch(root,settings(form(g)));
+    assert.equal(launch.file,path.join(bin,'srcds.exe'));
+    assert.equal(launch.cwd,bin);
+    assert.deepEqual(launch.args,preview);
+  }
+  for(const name of ['engine.dll','dedicated.dll','server.dll','srcds.exe']){
+    const file=path.join(bin,name);
+    const bytes=fs.readFileSync(file);
+    fs.renameSync(file,path.join(cwd,name));
+    assert.equal(complete(cwd,g),false);
+    const x64=Buffer.from(bytes);
+    x64.writeUInt16LE(0x8664,132);x64.writeUInt16LE(0x20b,152);
+    fs.writeFileSync(file,x64);
+    assert.equal(inspect(cwd,p.code).ready,false);
+    fs.writeFileSync(file,bytes);
+    assert.equal(complete(cwd,g),true);
   }
 });
 test('plugin profiles are distinct, attached to the host and have no inherited trial',()=>{
@@ -135,7 +197,7 @@ for(const game of definitions)test('Windows plugin launch plan • '+game.plugin
     const result=await buildLaunch(root,{...server,args:['-test-injection'],executable:'other.exe'},'NeverForward');
     assert.equal(result.stopSignal,'OPERATOR_EXIT');
     assert.equal(result.file,path.join(cwd,p.executable));
-    assert.equal(result.cwd,p.code==='cryofall'?path.dirname(result.file):cwd);
+    assert.equal(result.cwd,['cryofall','dystopia'].includes(p.code)?path.dirname(result.file):cwd);
     assert.ok(result.args.every(s=>typeof s==='string' && s && !/[{}\r\n]/.test(s)));
     assert.ok(!result.args.includes('-test-injection'));
     assert.ok(!result.args.includes('NeverForward'));
