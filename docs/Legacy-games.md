@@ -19,7 +19,9 @@ Run `node --test tests/legacy-games.test.js`. The fixtures use inert headers and
 
 For each authorized live trial, record the foreground PID and listeners, verify port conflicts, join with a matching client and check password rejection where applicable. Verify actual LAN reachability and backend visibility from a second machine. Check that persistent game data stays inside the instance. Request one private-console stop and verify normal exit, released sockets and saved state. Keep ownership on timeout. Restore a stopped backup into a separate instance and check the saved world or configuration before promotion.
 
-## Remaining blockers
+## Additional validation
+
+Separate launchers now handle these games through Windows window controls or an attended session. These notes describe the original limitations. See the [current compatibility table](Compatibility.md) for setup guides and live status.
 
 | Title | Evidence and next requirement |
 | --- | --- |

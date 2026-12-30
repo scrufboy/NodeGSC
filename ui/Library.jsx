@@ -16,7 +16,8 @@ function coverage(profile, games) {
   const p = profile;
   const runtime = games.get(p.adapter);
   const game = runtime && runtime.appId === p.appId ? runtime : null;
-  const tested = (game?.id==='gmod' && p.code==='GMOD' && p.appId===4020) ||
+  const tested = (game?.id==='dmc' && p.code==='DMC' && p.appId===90) ||
+    (game?.id==='gmod' && p.code==='GMOD' && p.appId===4020) ||
     (game?.id === 'valheim-crossplay' && p.code.toLowerCase() === 'valheimcrossplay' && p.appId === 896660) ||
     (game?.id === 'valheim' && p.code.toLowerCase() === 'valheim' &&
     p.appId === 896660 && p.steamAnonymous !== false) ||
@@ -38,6 +39,8 @@ function coverage(profile, games) {
     gaps.push('Game adapter');
   } else {
     if (!tested) gaps.push('Live server test');
+    if(game.shutdown==='operator')gaps.push('Operator required');
+    if(game.externalSaves)gaps.push('External saves');
     if (['manual','unsupported'].includes(game.shutdown)) gaps.push('Graceful shutdown');
   }
   return {p, game, stage, gaps};
@@ -109,6 +112,8 @@ function ProfileDetails({row, data, peers, open}) {
   return <div className="side">
     <h2>{p.name}</h2>
     <small>{p.code} · <span data-stage={stage}>{status[stage].label}</span></small>
+    {stage === 'tested' && game.id === 'dmc' &&
+      <p>Deathmatch Classic loaded dmc_dm2 on loopback and exited cleanly from its own Windows console. Player queries and multiplayer joins remain unverified.</p>}
     {stage === 'tested' && game.id === 'gmod' &&
       <p>Garry's Mod passed Windows startup, private console status, clean shutdown, full restore and relaunch. UDP queries and multiplayer joins remain unverified.</p>}
     {stage === 'tested' && game.id === 'unturned' &&
@@ -117,8 +122,8 @@ function ProfileDetails({row, data, peers, open}) {
       <p>PlayFab registered an unlisted lobby on Windows. Wait for Join details to get the active code. Client joins remain untested.</p>}
     {stage === 'tested' && game.id === 'valheim' &&
       <p>The Steam adapter passed start, stop, save, restore and relaunch tests on the development PC. Multiplayer remains untested.</p>}
-    {game?.family==='goldsrc' && <p>GoldSrc startup paused. The Windows console did not confirm a clean shutdown.</p>}
-    {stage === 'experimental' && game.family!=='goldsrc' &&
+    {game?.shutdown==='operator' && <p>Operator required. Start here, then save and exit in the server window. Automated restarts are disabled.</p>}
+    {stage === 'experimental' &&
       <p>This adapter still needs a live server test. Use an isolated world.</p>}
     {stage === 'metadata' &&
       <p>This profile has no matching server adapter. {audit.nextStep}</p>}

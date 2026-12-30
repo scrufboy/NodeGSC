@@ -116,7 +116,7 @@ function Modal({label,children,close}){
 }
 function Editor({s,data,preset,save,close,busy,error}){
  const spare=g=>{let port=g.defaultPort;while(port+(g.portSpan||2)<=65536&&data.servers.some(x=>x.port<port+(g.portSpan||2)&&port<x.port+(game(data,x)?.portSpan||2)))port+=2;return port;};
- const initial=g=>({game:g.id,branch:g.defaultBranch||'',backupSchedule:'',world:'World'+(data.servers.length+1),name:'',port:spare(g),slots:g.defaultSlots,schedule:'',backupOnStop:true});
+ const initial=g=>({game:g.id,branch:g.defaultBranch||'',backupSchedule:'',world:'World'+(data.servers.length+1),name:'',port:spare(g),slots:g.defaultSlots,schedule:'',backupOnStop:!g.externalSaves});
  const [v,set]=state(s||initial(preset||data.games[0])), [next,preview]=state('');
  const prop=k=>({value:v[k],onChange:e=>set({...v,[k]:e.target.value})});
  effect(()=>{let current=true;const timer=setTimeout(()=>api.act({action:'preview',schedule:v.schedule}).then(r=>{if(current)preview(r.next?'Next restart · '+stamp(r.next):'Manual restarts only')}).catch(e=>{if(current)preview(e.message)}),180);return()=>{clearTimeout(timer);current=false}},[v.schedule]);
@@ -129,11 +129,12 @@ function Editor({s,data,preset,save,close,busy,error}){
  {v.game!=='practice'&&!game(data,v).manual&&!game(data,v).defaultBranch&&<SteamBranch key={v.game} v={v} set={set} assigned={!!s} steam={data.steam}/>}
  <label>Server name<input autoFocus required maxLength={64} placeholder="Name this instance" {...prop('name')}/></label>
  <div className="fields"><label>World<input required disabled={!!s} {...prop('world')}/></label><label>Base port<input type="number" min="1024" max="65534" required {...prop('port')}/></label><label>Slots<input type="number" min="1" max={game(data,v).maxSlots||254} required {...prop('slots')}/></label></div>
- <label className="row"><input type="checkbox" checked={v.backupOnStop} onChange={e=>set({...v,backupOnStop:e.target.checked})}/>Back up the world after a clean stop</label>
+ {game(data,v).externalSaves?<small>This game stores saves outside the installation. Use its own backup tools.</small>:<label className="row"><input type="checkbox" checked={v.backupOnStop} onChange={e=>set({...v,backupOnStop:e.target.checked})}/>Back up the world after a clean stop</label>}
+ {game(data,v).shutdown==='operator'?<small>Save and exit in the game window before closing Node GSC. Automatic starts and schedules are disabled.</small>:<>
  <label className="row"><input type="checkbox" checked={!!v.autoStart} onChange={e=>set({...v,autoStart:e.target.checked})}/>Start when Node GSC opens</label>
  <label>Restart schedule · {data.zone}<input placeholder="Optional cron, e.g. 0 6 * * *" {...prop('schedule')}/></label>
  <div className="row">{[['Off',''],['Daily at 6 am','0 6 * * *'],['Every 6 hours','0 */6 * * *'],['Sundays','0 6 * * 0']].map(([l,a])=><button type="button" key={l} className={'compact '+(a===v.schedule?'on':'')} onClick={()=>set({...v,schedule:a,backupOnStop:a?true:v.backupOnStop})}>{l}</button>)}</div>
- <small>{next}</small>
+ <small>{next}</small></>}
  {error&&<div className="error">{error}</div>}
  <footer><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy}><Check/>{s?'Save settings':'Create server'}</button></footer>
  </form></Modal>
@@ -208,17 +209,17 @@ function App(){
  </div></>;
  const nav=(p,I)=><button key={p} className={page===p?'selected':''} onClick={()=>go(p)}><I/>{p}</button>;
  const backups=s&&<div className="card"><div className="strip"><b><HardDrive/>World backups</b><button onClick={()=>api.folder(s.id)}>Open folder</button>
- <button disabled={busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} onClick={()=>run('backup')}><Plus/>Back up now</button></div>
+ <button disabled={game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} onClick={()=>run('backup')}><Plus/>Back up now</button></div>
  <p className="pad">{s.running?'Stop this server before taking or restoring a backup. ':''}Restore checks every file and saves the current world first.</p>
  {!!d.zips?.length&&<div className="zip"><ShieldCheck/> {d.zips.length} ZIP archives · {d.zips[0].name}</div>}
- {d.backups?.length?d.backups.map(x=>x.invalid?<div key={x.name} className="warning"><LockKeyhole/>Unreadable snapshot · {x.name} · Restore unavailable</div>:<div className="entry backup" key={x.name}><ShieldCheck/><div><strong>{stamp(x.createdAt)}</strong><small>{x.files} files · {x.size.toLocaleString()} bytes</small></div><button disabled={s.running||s.blocked||!!s.task||busy||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} onClick={()=>confirm('restore',{name:x.name},'Restore the world from '+stamp(x.createdAt)+'? A safety snapshot will preserve the current world first.')}>Restore</button></div>):<small className="pad">No backups recorded for this world.</small>}</div>;
+ {d.backups?.length?d.backups.map(x=>x.invalid?<div key={x.name} className="warning"><LockKeyhole/>Unreadable snapshot · {x.name} · Restore unavailable</div>:<div className="entry backup" key={x.name}><ShieldCheck/><div><strong>{stamp(x.createdAt)}</strong><small>{x.files} files · {x.size.toLocaleString()} bytes</small></div><button disabled={game(data,s).externalSaves||s.running||s.blocked||!!s.task||busy||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} onClick={()=>confirm('restore',{name:x.name},'Restore the world from '+stamp(x.createdAt)+'? A safety snapshot will preserve the current world first.')}>Restore</button></div>):<small className="pad">No backups recorded for this world.</small>}</div>;
  const statusPanel=s&&<section className="card serverDetail">
  <div className="strip actions"><div><h2>{s.name}</h2><small>{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(game(data,s).manual?'Local':s.branch||'public')+' · '+(game(data,s).transport==='both'?'TCP/UDP':(game(data,s).transport||'udp').toUpperCase())+' '+s.port+'–'+(s.port+(game(data,s).portSpan||2)-1)}</small></div>
  <div className="row">
  {archived?<button onClick={()=>run('recover')}>Return to servers</button>:<>
  {s.running&&['valheim','valheim-crossplay'].includes(s.game)&&<button disabled={busy||s.blocked||(s.game==='valheim-crossplay'&&!s.confirmed)} onClick={()=>api.join(s.id).then(ok=>{if(ok)say(ok)}).catch(e=>fail(e.message))}><Users/>{s.game==='valheim-crossplay'&&!s.confirmed?'Waiting for PlayFab':'Join details'}</button>}
  {['valheim','valheim-crossplay'].includes(s.game)&&<button onClick={()=>go('Mods')}><Puzzle/>Manage mods</button>}
- {s.running?<><button onClick={()=>confirm('restart',{},s.backupOnStop?'Wait for a clean exit, back up the world, then start a new process. A failed backup pauses the restart.':'Restart without a backup? Backup on stop is disabled.')} disabled={busy}><RotateCw/>Restart</button><button className="stop" disabled={busy} onClick={()=>run('stop')}><Square/>Stop</button></>:<button className="primary" disabled={busy||!!s.reason} onClick={()=>run('start')}><Play/>Start</button>}
+ {s.running&&game(data,s).shutdown==='operator'?<strong>Save and exit in the game window</strong>:s.running?<><button onClick={()=>confirm('restart',{},s.backupOnStop?'Wait for a clean exit, back up the world, then start a new process. A failed backup pauses the restart.':'Restart without a backup? Backup on stop is disabled.')} disabled={busy}><RotateCw/>Restart</button><button className="stop" disabled={busy} onClick={()=>run('stop')}><Square/>Stop</button></>:<button className="primary" disabled={busy||!!s.reason} onClick={()=>run('start')}><Play/>Start</button>}
  {(data.live||game(data,s).manual)&&s.game!=='practice'&&!s.running&&<>
  {game(data,s).requiresPassword!==false&&<button disabled={busy||s.blocked} onClick={()=>open({type:'password',s})}>Password</button>}
  {game(data,s).manual&&!s.installed&&<button disabled={busy||s.blocked||!!s.task||!data.portable} onClick={()=>run('importFolder')}>Import server folder</button>}
@@ -227,12 +228,13 @@ function App(){
  <button className="bare" title={expanded?'Show all servers':'Expand details'} onClick={()=>expand(!expanded)}>{expanded?<Minimize2/>:<Maximize2/>}</button></div></div>
  <div className="tabs">{['Console','Backups','Schedule','History'].map(p=><button className={p===tab?'sel':''} key={p} onClick={()=>choose(p)}>{p}</button>)}</div>
  {s.game!=='practice'&&game(data,s).storage!=='installation'&&!s.running&&s.installed&&data.servers.filter(x=>x.id!==s.id&&!x.running&&!x.archived&&x.game===s.game&&(x.branch||'')===(s.branch||'')&&x.installed).map(x=><button key={x.id} className="bare" onClick={()=>confirm('distribute',{source:x.id},'Copy verified stock files from '+x.name+' to '+s.name+'? Local configuration and world data are preserved.')}>Sync game files from {x.name}</button>)}
+ {game(data,s).shutdown==='operator'&&<div className="warning">Save and exit from the server's own window before closing Node GSC. Automatic restarts are disabled.{game(data,s).externalSaves?' Use the game backup tools for external saves.':''}</div>}
  {s.reason&&<div className="warning"><LockKeyhole/>{s.reason} {data.portable&&!data.steam&&!game(data,s).manual&&s.game!=='practice'&&<button onClick={()=>go('Preferences')}>Set up SteamCMD</button>}</div>}
  {tab==='Console'?<div className="split"><Console key={s.id} s={s} logs={d.logs||[]} run={run}/>
- <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Last backup" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt||s.latest)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
+ <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Last backup" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt||s.latest)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
  :tab==='Backups'?backups:tab==='History'?<EventLog rows={d.events||[]}/>:<div className="pad"><Row k="Local time zone" v={data.zone}/><Row k="Restart schedule" v={s.schedule||'Manual only'}/><Row k="Next run" v={stamp(s.next)}/><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Offline backup" v={s.nextBackup?stamp(s.nextBackup):'Off'}/><Row k="Scheduled update" v={s.updateOnRestart?'Enabled':'Off'}/><Row k="Restart when empty only" v={s.deferIfPlayers?'Yes':'No'}/>
  <p>Schedules run while Node GSC is open. Missed jobs are recorded and skipped. Offline backups never stop a running game.</p>
- <div className="row"><button onClick={()=>open({type:'policy',s})} disabled={busy||archived||s.blocked}><CalendarClock/>Edit schedule</button>{!archived&&<button disabled={s.running} onClick={()=>confirm('archive',{},'Hide this server and suspend its schedule? All files stay in place.')}><Archive/>Archive</button>}</div></div>}
+ <div className="row"><button onClick={()=>open({type:'policy',s})} disabled={busy||archived||s.blocked||game(data,s).shutdown==='operator'}><CalendarClock/>Edit schedule</button>{!archived&&<button disabled={s.running} onClick={()=>confirm('archive',{},'Hide this server and suspend its schedule? All files stay in place.')}><Archive/>Archive</button>}</div></div>}
  </section>;
  return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>Node GSC</strong><label>BETA</label><span>Game Server Control</span><button className="bare" onClick={()=>api.tray()} title="Minimize to tray"><PanelBottomClose/>Tray</button></header>
  <aside><h4>Workspace</h4>{pages.map(([p,I])=>nav(p,I))}

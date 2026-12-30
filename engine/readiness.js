@@ -89,6 +89,10 @@ async function readiness({ home, fleet, steam, verifySteam, encryption } = {}) {
   const games = new Map((Array.isArray(fleet.games) ? fleet.games : []).filter(Boolean).map(g => [g.id, g]));
   const methods = new Set(['stdin', process.platform === 'win32' ? 'conpty' : 'sigint']);
   if(process.platform==='win32')methods.add('window');
+  if(process.platform==='win32' && dedicated.some(s=>games.get(s.game)?.shutdown==='operator')){
+    methods.add('operator');
+    add('warn','Attended servers','Save and exit in the native server window. Games with external saves require their own backup.');
+  }
   const unsupported = dedicated.filter(s => !methods.has(games.get(s.game)?.shutdown));
   const incomplete = dedicated.filter(s => !s.installed || s.reason);
   if (unsupported.length) {

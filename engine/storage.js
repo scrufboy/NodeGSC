@@ -250,6 +250,33 @@ async function listBackups(root, game) {
   return list;
 }
 
+// Windows file scanners can briefly hold a just-read tree open. Only retry
+// a sharing error while ownership and both directory identities still match.
+async function renameTree(base,src,dst){
+  const work=path.join(base,SWITCH);
+  const original=await inspect(src);
+  const marker=await inspect(work);
+  const sameDir=(a,b)=>a.isDirectory()&&b.isDirectory()&&a.dev===b.dev&&a.ino===b.ino;
+  const pauses=[125,250,500,1000,2000,3000];
+  for(let attempt=0;;attempt++){
+    if(attempt){
+      await new Promise(resolve=>setTimeout(resolve,pauses[attempt-1]));
+      await rootPath(base);
+      check(sameDir(marker,await inspect(work))&&sameDir(original,await inspect(src)),
+        'Storage switch identity changed.');
+      for(const item of [dst,path.join(base,'.lwc-process.lock')]){
+        try{await fs.lstat(item);}catch(e){if(e.code==='ENOENT')continue;throw e;}
+        throw Error('Storage switch blocked by a new target or process lock.');
+      }
+    }
+    try{await fs.rename(src,dst);return;}
+    catch(e){
+      if(process.platform!=='win32'||!['EBUSY','EACCES','EPERM'].includes(e.code))throw e;
+      if(attempt===pauses.length)throw Error('Storage switch blocked by a persistent file lock.',{cause:e});
+    }
+  }
+}
+
 // Windows cannot atomically replace a nonempty directory in one rename.
 // Each rename is atomic. Roll back on a failed second rename. Leave the
 // switch marker and trees intact if recovery itself fails or power is lost.
@@ -264,11 +291,11 @@ async function replaceTree(base, kind, prepare) {
   try {
     await fs.mkdir(next, PRIVATE);
     const result = await prepare(target, next);
-    await fs.rename(target, previous);
+    await renameTree(base, target, previous);
     safeToClean = false;
-    try { await fs.rename(next, target); }
+    try { await renameTree(base, next, target); }
     catch (error) {
-      await fs.rename(previous, target);
+      await renameTree(base, previous, target);
       safeToClean = true;
       throw error;
     }

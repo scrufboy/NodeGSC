@@ -26,6 +26,9 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 
 ## Included in this beta
 
+- 99 profiles use 98 launch adapters. Five passed isolated Windows server checks. 94 are experimental. The two Project Zomboid entries share one runtime.
+- [Seven attended profiles](docs/Attended-games.md) need a person at the game console. ASKA, Dragonhold and The Riftbreaker require separate backups of external saves.
+- [GoldSrc shutdown](docs/HLDS.md) now verifies the native console before sending quit. Garry’s Mod has a private player-count fallback. The fallback cannot authorize scheduled restarts.
 - New experimental Windows profiles include [Source and GoldSrc](docs/Source-games.md), [Minecraft](docs/Minecraft-games.md), [ARK, Conan and Space Engineers](docs/Hosting-games.md) and [eight other dedicated servers](docs/Dedicated-games.md). Check each profile for installer, port and shutdown requirements.
 - [Jedi Academy, FiveM, RedM and Hytale](docs/Sandbox-games.md) use prepared local server folders.
 - Local imports use a native folder picker. Import only trusted, licensed software. A full installation backup includes the running software, mods, state and possibly private configuration. Keep archives private. New full-install profiles require a fresh instance for version changes.
@@ -71,7 +74,7 @@ The manager keeps its own snapshots and ZIPs inside the instance storage. Test a
 
 ## Scope
 
-Valheim Steam, Valheim Crossplay, Garry’s Mod and Unturned LAN passed isolated Windows server tests. Multiplayer joins remain untested. Project Zomboid Build 42 is experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
+Valheim Steam, Valheim Crossplay, Garry’s Mod, Deathmatch Classic and Unturned LAN passed isolated Windows server tests. Multiplayer joins remain untested. Project Zomboid Build 42 is experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
 
 This source package contains no game depots, SteamCMD, game saves, credentials, third-party plugin source, desktop runtime or installed application binaries. Obtain games and tools separately under their respective terms.
 

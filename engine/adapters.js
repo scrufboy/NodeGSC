@@ -3,7 +3,7 @@
 // Declarative catalogue records can select a reviewed implementation by exact
 // code and app ID only. No plugin source, paths or caller arguments execute.
 const catalogue = require('./builtins.json');
-const providers = [require('./source-games'),require('./minecraft-games'),require('./dedicated-games'),require('./hosting-games'),require('./sandbox-games'),require('./legacy-games'),require('./survival-games'),require('./licensed-games'),require('./tactical-games'),require('./frontier-games'),require('./strategy-games'),require('./arena-games')];
+const providers = [require('./source-games'),require('./minecraft-games'),require('./dedicated-games'),require('./hosting-games'),require('./sandbox-games'),require('./world-games'),require('./classic-games'),require('./attended-games'),require('./legacy-games'),require('./survival-games'),require('./licensed-games'),require('./tactical-games'),require('./frontier-games'),require('./strategy-games'),require('./arena-games')];
 const implementations = new Map();
 const definitions = [];
 for (const provider of providers) {
@@ -12,7 +12,7 @@ for (const provider of providers) {
     if (!identity || identity.appId !== item.appId || implementations.has(item.id) ||
         item.id !== item.code.toLowerCase() || !/^[a-z0-9_-]+$/.test(item.id) ||
         (!Number.isSafeInteger(item.appId) && !item.manual) ||
-        !['conpty','stdin','window'].includes(item.shutdown?.win32) ||
+        !['conpty','stdin','window','operator'].includes(item.shutdown?.win32) ||
         !item.executable?.win32?.split('/').every(p=>/^[a-z0-9_][a-z0-9_ .-]*$/i.test(p)&&!/[ .]$/.test(p))) {
       throw Error('Check the Windows adapter for ' + item.code);
     }

@@ -318,6 +318,36 @@ test('Zomboid vendor definitions, translations and map assets travel only throug
   assert.equal(await text(join(dst, vendor[0])), 'local edit');
 });
 
+if(process.platform==='win32')for(const phase of ['data','next','interrupted']){
+  test('Windows restore handles temporary directory contention at '+phase,async t=>{
+    const [root]=await fixture(t);
+    const file=join(root,'data','world.db');
+    await fs.writeFile(file,'old');
+    const {name}=await backup(root);
+    await fs.writeFile(file,'current');
+    const target=phase==='next'?join(root,'.lwc-switch','next'):join(root,'data');
+    const rename=fs.rename;
+    let attempts=0;
+    t.mock.method(fs,'rename',async(src,dst)=>{
+      if(src===target&&++attempts===1){
+        if(phase==='interrupted')await fs.writeFile(join(root,'.lwc-process.lock'),'test');
+        throw Object.assign(Error('transient'),{code:phase==='next'?'EPERM':'EBUSY'});
+      }
+      return rename(src,dst);
+    });
+    if(phase==='interrupted'){
+      await assert.rejects(restore(root,name),/process lock/);
+      assert.equal(await text(file),'current');
+      assert.equal(attempts,1);
+    }else{
+      const restored=await restore(root,name);
+      assert.equal(await text(file),'old');
+      assert.equal(await text(join(root,'backups',restored.safety.name,'data','world.db')),'current');
+      assert.equal(attempts,2);
+    }
+  });
+}
+
 test('failed second rename rolls back the data directory', async t => {
   const [root] = await fixture(t);
   const save = join(root, 'data', 'world.db');

@@ -28,7 +28,9 @@ Run `node --test tests/tactical-games.test.js` for inert fixtures. No server pro
 3. Request `quit` for SRCDS or Ctrl+C in the private console for Unreal. [Squad 44 instructions](https://steamcommunity.com/app/736220/discussions/0/2967271684632425013/), [Sandstorm operator notes](https://steamcommunity.com/sharedfiles/filedetails/?id=2045873833) and [Funcom support](https://forums.funcom.com/t/conan-exiles-dedicated-server-launcher-official-version-1-10-0-beta/21699?page=100) describe console interruption. Other Unreal profiles rely on [engine console behavior](https://forums.unrealengine.com/t/shut-down-dedicated-server-properly/413517), which [can vary by build](https://forums.unrealengine.com/t/ctrl-c-ctrl-break-doesnt-shut-the-dedicated-server-down-on-windows-as-of-4-15-0/386618). Verify save completion, exit and released ports. Keep ownership on timeout and investigate without forcing termination.
 4. Back up the stopped installation. Restore separately and verify configuration, rotation and persistent game state while leaving the original intact.
 
-## Titles still blocked
+## Additional validation
+
+Farming Simulator, ARK Server API and Over The Top have separate, experimental profiles. See the [current compatibility table](Compatibility.md) for setup guides and live status.
 
 - **Farming Simulator 22 and 25** need verification of [dedicated licensing](https://forum.giants-software.com/viewtopic.php?t=181694), the [server control workflow](https://forum.giants-software.com/viewtopic.php?t=202119), isolated profiles and graceful shutdown of the actual game process for each edition.
 - **ARK Survival Ascended with Server API** needs a trusted operator-supplied [API installation](https://forum.ark-server-api.com/resources/asa-server-api.31/), compatible plugins and proof of process ownership and shutdown through the loader. The stock game cannot establish API readiness.

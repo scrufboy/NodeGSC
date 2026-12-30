@@ -32,7 +32,13 @@ test('code is bound to the owned PID and excluded from history on split writes',
     "process.stdout.write("+JSON.stringify(active.slice(0,49))+");setTimeout(()=>console.log("+JSON.stringify(active.slice(49))+"),25)";
   const {pid}=await supervisor.start('fixture',{cwd,file:process.execPath,args:['-e',source],crossplay:'Island',stopLine:'quit'});
   try{
-    for(let i=0;i<100&&!supervisor.status('fixture').confirmed;i++)await new Promise(r=>setTimeout(r,40));
+    // Starting a real child can exceed four seconds under heavy disk load.
+    // Bound the wait and still require a complete relay line from the exact PID.
+    const deadline=Date.now()+30000;
+    while(!supervisor.status('fixture').confirmed && Date.now()<deadline){
+      assert.equal(supervisor.status('fixture').running,true,'Fixture exited before reporting its relay code.');
+      await new Promise(r=>setTimeout(r,40));
+    }
     assert.equal(supervisor.joinCode('fixture',pid),'012345');
     assert.equal(supervisor.joinCode('fixture',pid+1),null);
     assert.doesNotMatch(JSON.stringify([supervisor.logs('fixture'),supervisor.status('fixture')]),/hiddenLobby|hiddenToken|012345|192\.0\.2\.1/);

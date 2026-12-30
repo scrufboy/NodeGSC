@@ -1,10 +1,10 @@
 # Windows Source and GoldSrc servers
 
-**Launch hold for GoldSrc**. A Deathmatch Classic validation exposed a Windows HLDS console ownership problem. These seven profiles support configuration and installation. Starting them is disabled until a reliable shutdown is verified.
+[GoldSrc on Windows](HLDS.md) uses a separate console close request. The Deathmatch Classic trial confirmed a local map load and clean shutdown. Six other GoldSrc profiles await live checks.
 
 Node GSC has experimental launch definitions for 18 games and variants. Each selects a Windows executable, game directory and stock map. The manager requests loopback hosting. Use a separate instance per game and architecture, and a distinct port and password for each instance.
 
-**Verification status** · All 18 definitions passed offline tests with inert files. The Garry’s Mod profile also passed a local Windows launch, stop, backup, restore and relaunch. The other 17 profiles need individual Windows runs. A valid file layout cannot establish playable content, successful networking or reliable shutdown.
+**Verification status** · All 18 definitions passed offline tests with inert files. The Garry’s Mod profile also passed a local Windows launch, stop, backup, restore and relaunch. Deathmatch Classic also passed a [Windows launch and shutdown](HLDS.md). The other 16 profiles still need individual Windows runs. A valid file layout cannot establish playable content, successful networking or reliable shutdown.
 
 ## Garry’s Mod recovery test
 

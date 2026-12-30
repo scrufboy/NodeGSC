@@ -43,13 +43,19 @@ test('only active, known server windows receive the literal close request', { sk
   const { calls, file, other, game } = fixture(t);
   await requestWindowClose(fakePid, file);
   await requestWindowClose(fakePid, other);
-  for (const key of ['Over_The_Top_WWI.exe', 'TABG.exe']) {
+  for (const key of ['Over_The_Top_WWI.exe', 'TABG.exe', 'CoreKeeperServer.exe']) {
     const target = path.join(game, key);
     fs.copyFileSync(file, target);
     await requestWindowClose(fakePid, target);
     assert.equal(calls.at(-1).options.env.NODEGSC_WINDOW_EXE, target);
   }
-  assert.equal(calls.length, 4);
+  const core = path.join(game, 'CoreKeeperServer.exe');
+  const x86 = fs.readFileSync(core);
+  x86.writeUInt16LE(0x14c, 68);
+  x86.writeUInt16LE(0x10b, 88);
+  fs.writeFileSync(core, x86);
+  await assert.rejects(requestWindowClose(fakePid, core), /No forced/);
+  assert.equal(calls.length, 5);
   assert.deepEqual(calls[0].args, calls[1].args);
   assert.equal(calls[1].options.env.NODEGSC_WINDOW_EXE, other);
   const { file: shell, args, options } = calls[0];

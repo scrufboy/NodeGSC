@@ -1,17 +1,18 @@
 # Game compatibility
 
-The catalogue contains **99 profiles**, including editions and variants. **87** have game-specific controls. The remaining **12** have catalogue information only. A working launch definition does not prove that a client can join or a specific game build can save and restart.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **Five profiles have passed isolated Windows server tests.** The remaining 94 are experimental. Multiplayer joins have not been verified. There are 52 prepared-folder imports and 47 SteamCMD profiles, counting editions separately.
 
 ## What the tests cover
 
-- **Tested locally** covers Valheim Steam, Valheim Crossplay and Unturned LAN on Windows. An unlisted Valheim world started, saved, shut down cleanly and relaunched after backup and restore. Unturned loaded PEI, answered a query with zero players, accepted Shutdown through a private Windows console and produced a verified backup and restore. The test used a loopback bind for gameplay. Its query port listened on all interfaces. Valheim Crossplay registered a PlayFab lobby and received an active session code on Windows. Open **Join details** in the running manager to see it. Use the code and password from a client with crossplay enabled. No multiplayer client has joined during these tests.
-- [Garry’s Mod](Source-games.md) passed two launches, shutdown, full installation backup and restore, and a separate private console status test on Windows. Its UDP player query did not answer.
+- **Tested locally** covers Valheim Steam, Valheim Crossplay, Unturned LAN, Garry’s Mod and Deathmatch Classic on Windows. An unlisted Valheim world started, saved, shut down cleanly and relaunched after backup and restore. Unturned loaded PEI, answered a query with zero players, accepted Shutdown through a private Windows console and produced a verified backup and restore. The test used a loopback bind for gameplay. Its query port listened on all interfaces. Valheim Crossplay registered a PlayFab lobby and received an active session code on Windows. Open **Join details** in the running manager to see it. Use the code and password from a client with crossplay enabled. No multiplayer client has joined during these tests.
+- [Garry’s Mod](Source-games.md) passed two launches, shutdown, a 2,382-file backup and restore, and a separate console player-count test. Its UDP query did not answer.
 - **Experimental** means that live testing is incomplete. This includes two Project Zomboid profiles that share the Build 42 adapter. [An isolated 42.23.0 server](Zomboid-verification.md) passed startup, save, clean shutdown and a 74-file backup and restore on Windows using a loopback-only test configuration. The Steam-enabled launch, multiplayer joins and production installer still need separate verification.
-- **Metadata only** means the catalogue can identify the profile. A listing alone does not establish installation, access or compatibility.
+- [Deathmatch Classic](HLDS.md) loaded dmc_dm2 and exited cleanly from its native Windows console. The UDP player query did not respond. The six other GoldSrc profiles still require live tests.
+- [Seven profiles require an operator](Attended-games.md). Save and exit in the game window. These profiles have no scheduled restart or unattended startup. Three have external saves and require independent backups.
 
 ## Installation and data
 
-- More setup guides include [Arena](Arena-games.md), [Frontier](Frontier-games.md), [Legacy](Legacy-games.md), [Licensed](Licensed-games.md), [Strategy](Strategy-games.md), [Survival](Survival-games.md), [Tactical](Tactical-games.md).
+- Setup guides cover [additional dedicated games](Arena-games.md), [classic games](Classic-games.md), [frontier games](Frontier-games.md), [legacy games](Legacy-games.md), [licensed installations](Licensed-games.md), [strategy games](Strategy-games.md), [survival games](Survival-games.md), [tactical games](Tactical-games.md) and [world servers](World-games.md).
 - [Source and GoldSrc](Source-games.md) use fixed Windows launchers and maps.
 - [Minecraft variants](Minecraft-games.md) require prepared, trusted server folders and applicable license acceptance by the operator.
 - [ARK, Conan and Space Engineers](Hosting-games.md), [additional dedicated games](Dedicated-games.md) and [OpenJK, FXServer and Hytale](Sandbox-games.md) have separate setup and shutdown requirements.
@@ -34,18 +35,18 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | ARK: Survival Evolved | `ARKSE` | SteamCMD | Experimental |
 | Arma 3 | `ARMA3` | Local import | Experimental |
 | Arma Reforger | `ArmaReforger` | SteamCMD | Experimental |
-| ASKA | `ASKA` | — | Metadata only |
+| ASKA | `ASKA` | Local import | Experimental, operator, external saves |
 | Astro Colony | `AstroColony` | SteamCMD | Experimental |
 | Automobilista 2 | `Automobilista2` | Local import | Experimental |
 | Avorion | `AVORION` | SteamCMD | Experimental |
 | Barotrauma | `BT` | Local import | Experimental |
 | Beasts of Bermuda | `BoB` | SteamCMD | Experimental |
-| Blackwake | `BW` | — | Metadata only |
-| Brink | `Brink` | — | Metadata only |
-| Call of Duty: Black Ops III | `CodBo3` | — | Metadata only |
+| Blackwake | `BW` | Local import | Experimental |
+| Brink | `Brink` | Local import | Experimental |
+| Call of Duty: Black Ops III | `CodBo3` | Local import | Experimental |
 | Conan Exiles | `CE` | SteamCMD | Experimental |
 | Conan Exiles (Legacy) | `ConanExilesLegacy` | Local import | Experimental |
-| Core Keeper | `CoreKeeper` | — | Metadata only |
+| Core Keeper | `CoreKeeper` | Local import | Experimental |
 | Counter-Strike 1.6 | `CS` | SteamCMD | Experimental |
 | Counter-Strike: Condition Zero | `CSCZ` | SteamCMD | Experimental |
 | Counter-Strike: Global Offensive | `CSGO` | Local import | Experimental |
@@ -54,9 +55,9 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Day of Defeat | `DOD` | SteamCMD | Experimental |
 | Day of Defeat: Source | `DODS` | SteamCMD | Experimental |
 | DayZ | `DAYZ` | Local import | Experimental |
-| Deathmatch Classic | `DMC` | SteamCMD | Experimental |
-| Dragonhold | `Dragonhold` | — | Metadata only |
-| Echoes of Elysium | `EchoesofElysium` | — | Metadata only |
+| Deathmatch Classic | `DMC` | SteamCMD | Tested locally |
+| Dragonhold | `Dragonhold` | Local import | Experimental, operator, external saves |
+| Echoes of Elysium | `EchoesofElysium` | Local import | Experimental, operator |
 | Eco | `ECO` | SteamCMD | Experimental |
 | Empyrion – Galactic Survival | `EGS` | Local import | Experimental |
 | Enshrouded | `Enshrouded` | SteamCMD | Experimental |
@@ -68,7 +69,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Ground Branch | `GroundBranch` | SteamCMD | Experimental |
 | Half-Life 2: Deathmatch | `HL2DM` | SteamCMD | Experimental |
 | Half-Life: Opposing Force | `HLOF` | SteamCMD | Experimental |
-| Heat | `HEAT` | — | Metadata only |
+| Heat | `HEAT` | Local import | Experimental, operator |
 | HumanitZ | `HumanitZ` | Local import | Experimental |
 | Hurtworld | `Hurtworld` | Local import | Experimental |
 | Hytale | `Hytale` | Local import | Experimental |
@@ -96,11 +97,11 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Project Zomboid | `ProjectZomboid` | Project Zomboid Build 42 | Experimental |
 | Project Zomboid (Build 42) | `ProjectZomboid42` | Project Zomboid Build 42 | Experimental |
 | Red Dead Redemption 2 (RedM) | `REDM` | Local import | Experimental |
-| Reign of Kings | `ROK` | — | Metadata only |
+| Reign of Kings | `ROK` | Local import | Experimental, operator |
 | Ricochet | `RCC` | SteamCMD | Experimental |
 | Rising World | `RisingWorld` | SteamCMD | Experimental |
 | Risk of Rain 2 | `ROR2` | SteamCMD | Experimental |
-| RuneScape: Dragonwilds | `RunescapeDragonwilds` | — | Metadata only |
+| RuneScape: Dragonwilds | `RunescapeDragonwilds` | Local import | Experimental, operator |
 | Rust | `RUST` | SteamCMD | Experimental |
 | SCP: Secret Laboratory | `SCPSL` | Local import | Experimental |
 | SCUM | `SCUM` | Local import | Experimental |
@@ -115,8 +116,8 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Team Fortress 2 (64-bit) | `TF2_64bit` | SteamCMD | Experimental |
 | Team Fortress Classic | `TFC` | SteamCMD | Experimental |
 | Terraria | `Terraria` | Local import | Experimental |
-| The Forest | `TF` | — | Metadata only |
-| The Riftbreaker | `Riftbreaker` | — | Metadata only |
+| The Forest | `TF` | Local import | Experimental |
+| The Riftbreaker | `Riftbreaker` | Local import | Experimental, operator, external saves |
 | Totally Accurate Battlegrounds | `TABG` | Local import | Experimental |
 | Unreal Tournament 2004 | `UT2004` | Local import | Experimental |
 | Unturned | `UNT` | Unturned LAN | Tested locally |

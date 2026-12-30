@@ -126,7 +126,7 @@ async function buildLaunch(instanceRoot, server, password) {
     const options={cwd,data,server,password:game.requiresPassword===false?undefined:password};
     const spec=await additional.launch(options,game);
     if (fs.lstatSync(path.join(root,'.lwc-process.lock'),{throwIfNoEntry:false}))throw Error('Process ownership changed.');
-    return {...spec,cwd,file,lockRoot:root,timeoutMs:spec.timeoutMs||120000,
+    return {...spec,cwd:spec.programDirectory?path.dirname(file):cwd,file,lockRoot:root,timeoutMs:spec.timeoutMs||120000,
       redact:[...new Set([options.password,...(spec.redact||[])].filter(Boolean))]};
   }
   if (game.id === 'unturned') {

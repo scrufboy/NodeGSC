@@ -32,7 +32,9 @@ function settings(input, previous) {
   required(game!=='unturned' || slots<=24,'Unturned supports up to 24 slots.');
   const def = profile({game});
   required(!def.maxSlots||slots<=def.maxSlots,'Match slots to the game limit of '+def.maxSlots+'.');
-  const backupOnStop = input.backupOnStop !== false;
+  const operator=def.shutdown==='operator';
+  if(operator)required(!schedule&&!input.autoStart&&!input.backupSchedule,'This server needs an operator to save and exit. Leave schedules and automatic startup off.');
+  const backupOnStop = !def.externalSaves && input.backupOnStop !== false;
   required(!schedule || backupOnStop,'Scheduled restarts require a backup on stop.');
   let branch;
   try {branch=normalizeBranch(input.branch??previous?.branch??def.defaultBranch??'');}
@@ -145,6 +147,13 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     announced.delete(id);
     players.delete(id);
     const s=state.servers.find(x=>x.id===id);
+    if(s&&profile(s).shutdown==='operator'&&event.expected){
+      const idle= !jobs.has(id);
+      const backup=s.backupOnStop&&idle&&!status(s).blocked;
+      const task=backup?run({action:'backup',id},'Monitor',true):Promise.resolve();
+      void track(task.then(()=>record(s,'stop','ok','Monitor',backup?'Operator exit and backup confirmed.':'Operator exit confirmed. Check saved data.'),
+        ()=>record(s,'stop','failed','Monitor','Exited, but backup failed. Check storage.'))).catch(()=>logger.error('Could not record operator exit.'));
+    }
     if(s && !event.expected) void record(s,'exit','failed','Monitor','Unexpected exit. Check the console before starting again.').catch(()=>logger.error('Could not record exit.'));
   }});
   function status(s){
@@ -155,7 +164,6 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     if (blocked) reason='Check the process lock or incomplete file operation.';
     else if (!practice(s)) {
       if(!live&&!(profile(s).manual&&chooseFolder)) reason='Native games are disabled in practice mode.';
-      else if(profile(s).family==='goldsrc') reason='GoldSrc startup paused until Windows shutdown is verified.';
       else if(!installed&&profile(s).manual) reason='Import a trusted Windows dedicated server folder before starting.';
       else if(!installed) reason='Install the game files first.';
       else if(['manual','unsupported'].includes(profile(s).shutdown)) reason='No verified graceful stop on this platform.';
@@ -184,6 +192,8 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     const info=status(s);
     required(!info.reason,info.reason);
     required(!info.running,'Already running.');
+    if(profile(s).externalSaves)required(!state.servers.some(other=>other.id!==s.id&&other.game===s.game&&
+      (jobs.has(other.id)||status(other).running||status(other).blocked)),'Another instance may be using this external game profile.');
     let launch;
     if(practice(s)) {
       const data=path.join(root(s),'data');
@@ -242,6 +252,11 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     const source=action==='distribute'?get(body.source):null;
     required(!source || (source!==s && source.game===s.game && !practice(s)),'Choose a different installation of this game.');
     required(!source||(s.branch||'')===(source.branch||''),'Use a source on the same Steam branch.');
+    if(action!=='create' && profile(s).shutdown==='operator'){
+      required(!['restart','stop'].includes(action),'Save and exit in the game server window. The manager will keep monitoring until it closes.');
+      if(action==='start')required(actor==='Desktop'||actor==='Owner','Start this game from the desktop with an operator present.');
+      if(profile(s).externalSaves)required(!['backup','restore'].includes(action),'The game saves outside this installation. Use the game backup tools.');
+    }
     if(action==='install'||action==='update')required(steamManaged(s),'This profile requires a prepared local folder.');
     if(action==='update'||action==='distribute')required(profile(s).storage!=='installation','Updates and stock sharing require a fresh instance for this game.');
     const scheduledUpdate=actor==='Schedule' && action==='restart' && s.updateOnRestart===true;

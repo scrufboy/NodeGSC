@@ -32,7 +32,9 @@ The catalog code retains its original spelling. Import [PlainsOfPain.exe and Uni
 
 The [hosted JSON launch profile](https://eggs.pterodactyl.io/egg/games-plains-of-pain) documents an interrupt for Linux. That evidence does not establish Windows shutdown. The [Windows launch target](https://steamdb.info/app/2227360/config/) receives a private Ctrl+C request. Test only after a confirmed save with an operator in attendance. Verify the selected directory and a successful reload before using an existing world.
 
-## Remaining candidates
+## Additional validation
+
+The current Windows profiles include attended servers and operator-supplied installations. These findings describe outstanding live checks. See the [current compatibility table](Compatibility.md) for setup guides and live status.
 
 | Game | Why it remains outside this provider |
 | --- | --- |

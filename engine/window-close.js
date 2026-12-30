@@ -28,7 +28,8 @@ const command = [
 function verified(file) {
   if (typeof file !== 'string' || !/^[a-z]:\\/i.test(file) || file !== path.resolve(file) ||
       path.basename(path.dirname(file)).toLowerCase() !== 'game' ||
-      !/^(?:DayZServer_x64|arma3server_x64|Over_The_Top_WWI|TABG)\.exe$/i.test(path.basename(file))) return false;
+      !/^(?:DayZServer_x64|arma3server_x64|Over_The_Top_WWI|TABG|BlackwakeServer|BlackOps3_UnrankedDedicatedServer|TheForestDedicatedServer|CoreKeeperServer|brink)\.exe$/i.test(path.basename(file))) return false;
+  const x86 = path.basename(file).toLowerCase() === 'brink.exe';
   let here = path.parse(file).root;
   for (const part of path.dirname(file).slice(here.length).split(path.sep)) {
     if (/[.: ]$|:/.test(part)) return false;
@@ -47,8 +48,8 @@ function verified(file) {
     if (fs.readSync(fd, header, 0, 64, 0) !== 64 || header.readUInt16LE(0) !== 0x5a4d) return false;
     const offset = header.readUInt32LE(60);
     return offset >= 64 && fs.readSync(fd, header, 0, 26, offset) === 26 &&
-      header.readUInt32LE(0) === 0x4550 && header.readUInt16LE(4) === 0x8664 &&
-      !(header.readUInt16LE(22) & 0x2000) && header.readUInt16LE(24) === 0x20b;
+      header.readUInt32LE(0) === 0x4550 && header.readUInt16LE(4) === (x86 ? 0x14c : 0x8664) &&
+      !(header.readUInt16LE(22) & 0x2000) && header.readUInt16LE(24) === (x86 ? 0x10b : 0x20b);
   } finally { fs.closeSync(fd); }
 }
 

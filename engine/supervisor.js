@@ -156,10 +156,17 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   async function start(id, {
     file, args = [], cwd, lockRoot = cwd, env = {}, stopLine, stopSignal,
-    timeoutMs = 30000, redact = [], crossplay = false, requestStop, gmod, goldsrc,
+    timeoutMs = 30000, redact = [], crossplay = false, requestStop, gmod, goldsrc, launcherJob,
   }) {
     if (closing) throw new Error('The supervisor is shutting down.');
     if (active.has(id)) throw new Error('Server already running.');
+    const operator = process.platform==='win32' && stopSignal==='OPERATOR_EXIT';
+    if(launcherJob&&(!operator||args.length||path.basename(file)!=='Server.exe'||path.dirname(file)!==cwd))
+      throw Error('Invalid launch settings.');
+    if(operator){
+      if(requestStop!=null||stopLine)throw Error('Invalid launch settings.');
+      stopSignal=undefined;
+    }
     const windowClose = process.platform==='win32' && stopSignal==='WINDOW_CLOSE';
     if(windowClose){
       if(requestStop!=null||stopLine)throw Error('Invalid launch settings.');
@@ -189,14 +196,23 @@ function createSupervisor({ onExit = () => {} } = {}) {
     const lock = acquire(lockRoot, id);
     let child;
     try {
-      child = useTerminal
+      child = launcherJob ? require('./launcher-job').spawnLauncher(file,cwd,childEnv) : useTerminal
         ? require('./terminal').spawnTerminal(file, args, { cwd, env: childEnv, gmod:privateQuit?gmod:null, goldsrc:privateQuit&&goldsrc===true })
         : spawn(file, args, {
-          cwd, env: childEnv, stdio: 'pipe', shell: false, detached: false, windowsHide: !windowClose,
+          cwd, env: childEnv, stdio: operator ? 'inherit' : 'pipe', shell: false, detached: false, windowsHide: !(windowClose || operator),
         });
     } catch {
       lock.release();
       throw new Error('Unable to launch the server executable.');
+    }
+    // HLDS detaches its console after initialization. Never route its stop
+    // through generic keyboard input, a title match or the desktop.
+    if(privateQuit && goldsrc===true){
+      requestStop=pid=>{
+        const current=active.get(id);
+        if(current?.child!==child||pid!==child.pid||!lock.owns())throw Error('Server process changed.');
+        return require('./hlds-close').requestHldsClose(pid,file,lockRoot,id);
+      };
     }
     const previous = history.get(id);
     const record = { cwd: lockRoot, lines: previous?.lines ?? [], lastExit: previous?.lastExit };
@@ -206,9 +222,14 @@ function createSupervisor({ onExit = () => {} } = {}) {
     const entry = { child, crossplay:crossplay ? createCrossplay(crossplay) : null, startedAt: now(), lines: record.lines, stopLine, stopSignal, requestStop, timeoutMs, done };
     active.set(id, entry);
     let spawned = false;
-    capture(child.stdout, entry, 'out', secrets);
-    capture(child.stderr, entry, 'err', secrets);
-    child.stdin.on('error', () => log(entry, 'manager', 'Console input unavailable.'));
+    if(launcherJob){
+      // Drain watcher diagnostics without exposing configuration or secrets.
+      child.stdout.on('error',()=>{}).resume();
+      child.stderr.on('error',()=>{}).resume();
+    }
+    if(!operator)capture(child.stdout, entry, 'out', secrets);
+    if(!operator)capture(child.stderr, entry, 'err', secrets);
+    child.stdin?.on('error', () => log(entry, 'manager', 'Console input unavailable.'));
 
     return new Promise((resolve, reject) => {
       child.once('spawn', () => {
@@ -228,10 +249,11 @@ function createSupervisor({ onExit = () => {} } = {}) {
       });
       child.once('close', (code, signal) => {
         active.delete(id);
-        const released = lock.release();
+        // A failed launcher monitor is not evidence that its descendants stopped.
+        const released = launcherJob && spawned && (code!==0||signal) ? false : lock.release();
         if (!released) log(entry, 'manager', 'Ownership lock changed or unavailable.');
         // A timed-out request no longer accounts for a subsequent exit.
-        const exit = { expected: Boolean(entry.stopping), code, signal };
+        const exit = { expected: Boolean(entry.stopping)||(operator&&released&&code===0&&!signal), code, signal };
         record.lastExit = { ...exit, at: now() };
         log(entry, 'manager', 'Process closed.');
         finish({ released, clean: code === 0 && !signal });
@@ -252,7 +274,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
     if (entry.stopping) throw new Error('Server is stopping.');
     if (!validLine(line)) throw new Error('A single console line is required.');
     const input = entry.child.stdin;
-    if (!input.writable || input.writableNeedDrain) throw new Error('Console input unavailable.');
+    if (!input?.writable || input.writableNeedDrain) throw new Error('Console input unavailable.');
     input.write(line + '\n');
     return true;
   }

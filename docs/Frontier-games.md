@@ -16,7 +16,9 @@ These seven experimental profiles use a foreground executable, a private Windows
 
 The three prepared imports require an existing game password of 8–64 letters, digits, underscores, dots or hyphens. The adapter does not write it, pass it in arguments or return it. Installation snapshots include private settings. The profile limits are conservative adapter limits. Passwords, hidden listings and loopback arguments cannot establish actual network isolation. Confirm bindings and public visibility separately.
 
-## Findings for other candidates
+## Additional validation
+
+Other providers now include experimental controls for these titles. The issues below remain live test targets. See the [current compatibility table](Compatibility.md) for setup guides and live status.
 
 | Candidate | Remaining evidence needed |
 | --- | --- |
