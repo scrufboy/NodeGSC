@@ -211,3 +211,32 @@ test('reserved namespace families and custom DLLs stay pinned across variant nam
   await assert.rejects(f.install(ids,p.revision));
   assert.equal(await exists(f.dst),false);
 });
+
+test('JSON in mods.yml respects enabled flags, empty lists, duplicates and unlisted folders',async t=>{
+  const f=await fixture(t);
+  const names=['Team-Allowed','Team-Disabled','Team-Unlisted','Team-Duplicate','Team-Unclear'];
+  for(const id of names)await f.pkg(id);
+  const target=path.join(f.profile,'mods.yml');
+  await file(target,JSON.stringify([{name:names[0],enabled:true},{name:names[1],enabled:false},
+    {name:names[3],enabled:true},{name:names[3],enabled:true},{name:names[4],enabled:'true'}]));
+  const p=await f.scan();
+  assert.deepEqual(p.items.filter(x=>x.status==='install').map(x=>x.id),[names[0]]);
+  assert.deepEqual((await versions(f.opts)).map(x=>x.id),[names[0]]);
+  await file(target,'[]');assert.equal((await versions(f.opts)).length,0);
+  assert.ok((await f.scan()).items.every(x=>x.status==='disabled'));
+  await file(target,'[{');await assert.rejects(f.scan(),/could not be verified/);
+});
+test('large assets stream across the old size limit and changed approvals never write',async t=>{
+  const f=await fixture(t),id='Team-Large';
+  const folder=await f.pkg(id);
+  const dll=path.join(folder,'Large.dll'),size=129*1024*1024+27;
+  await fs.truncate(dll,size);
+  const initial=await f.scan();
+  assert.equal(initial.items[0].status,'install');
+  await fs.appendFile(dll,'fixture');
+  await assert.rejects(f.install([id],initial.revision),/changed/);
+  assert.equal(await exists(path.join(f.dst,id)),false);
+  await f.install([id]);assert.equal((await f.scan()).items[0].status,'current');
+  assert.equal((await fs.stat(path.join(f.dst,id,'Large.dll'))).size,size+7);
+  await fs.truncate(dll,513*1024*1024);await assert.rejects(f.scan(),/size limit/);
+});

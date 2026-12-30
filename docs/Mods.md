@@ -6,6 +6,8 @@
 4. Stop the instance. Confirm that the selected packages are trusted and compatible with a dedicated server, then choose **Apply approved**. Add-ons are executable code. Installing them copies bytes without loading assemblies. A subsequent server launch can run that code with server permissions.
 5. Check the BepInEx loader and enable it separately before launch. A detected core file alone does not verify that the loader is active, compatible or current. The package operation does not install a loader, change its bootstrap settings or restart a server.
 
+The profile reader accepts both YAML and JSON lists in r2modman’s `mods.yml`. A package must be explicitly enabled when a list is present. Large mod files stream in blocks of at most 1 MiB. Each file is limited to 512 MiB and the combined source and installed review is limited to 4 GiB.
+
 ## Scope and safeguards
 
 [Gale documents the same extraction layout as r2modman](https://github.com/Kesomannen/gale/wiki/Making-mods-for-Gale) and shares cached files through hard links. The importer reads source files through checked handles and writes new, independent server files. It rejects symbolic links, junctions and shared destination package files. Profile metadata comes from [Thunderstore package manifests](https://wiki.thunderstore.io/mods/creating-a-package). The importer checks package identity and numeric versions, honors r2modman enabled flags and recognizes disabled file suffixes. It skips ambiguous or absent manifests. Some manually installed, repackaged and nonstandard packages need separate review.

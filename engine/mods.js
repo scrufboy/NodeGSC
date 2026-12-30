@@ -110,14 +110,25 @@ async function profileState(profile) {
   if (await stat(yml,true)) {
     manager='r2modman';
     const text=(await read(yml,true,8*MB)).toString('utf8').replace(/^\uFEFF/,'');
-    // Only two scalar keys from r2modman's serialized list. Other YAML
-    // fields (including local icon paths) never enter the preview.
-    for (const block of text.split(/^- /m)) {
-      const name=/^(?:  )?name:[ \t]*["']?([\w]+-[\w]+)["']?[ \t]*\r?$/m.exec(block)?.[1];
-      if (!name || !valid(name)) continue;
+    // Older r2modman profiles serialize the same list as a JSON array
+    // in mods.yml. Keep only the package name and exact enabled flag.
+    function remember(name,enabled){
+      if(!valid(name))return;
       const key=lower(name);
-      if (listed.has(key) || !/^  enabled:[ \t]*true[ \t]*\r?$/m.test(block)) disabled.add(key);
+      if(listed.has(key)||enabled!==true)disabled.add(key);
       listed.add(key);
+    }
+    if(text.trimStart().startsWith('[')){
+      let items;
+      try{items=JSON.parse(text);}catch{check(false,'The r2modman package list could not be verified.');}
+      check(Array.isArray(items)&&items.length<=4096,'The r2modman package list could not be verified.');
+      for(const item of items)remember(item?.name,item?.enabled);
+      if(!items.length)listed.add(''); // Explicitly empty means no eligible items.
+    }else{
+      for (const block of text.split(/^- /m)) {
+        const name=/^(?:  )?name:[ \t]*["']?([\w]+-[\w]+)["']?[ \t]*\r?$/m.exec(block)?.[1];
+        remember(name,/^  enabled:[ \t]*true[ \t]*\r?$/m.test(block));
+      }
     }
     check(listed.size>0,'The r2modman package list could not be verified.');
   } else if (await stat(gale,true)) {
@@ -145,6 +156,45 @@ function dependencies(raw) {
   return result;
 }
 
+// Stream server assets instead of allocating an entire large DLL. The
+// pre/post identity checks match the manifest reader, including hard links.
+const maxAsset=512*MB;
+async function streamAsset(file,source,target=null) {
+  const before=await stat(file);
+  check(before.isFile() && (source || before.nlink===1n) && before.size<=BigInt(maxAsset),
+    'Refusing a shared server file or an oversized file.');
+  const same=s=>s.ino===before.ino && s.dev===before.dev && s.size===before.size &&
+    s.mtimeNs===before.mtimeNs && s.ctimeNs===before.ctimeNs && s.nlink===before.nlink;
+  const input=await fs.open(file,constants.O_RDONLY | (constants.O_NOFOLLOW||0));
+  let output;
+  try {
+    check(same(await input.stat({bigint:true})));
+    if(target)output=await fs.open(target,'wx',0o600);
+    const len=Number(before.size),hash=createHash('sha256');
+    const buffer=Buffer.allocUnsafe(Math.min(len,MB));
+    let offset=0;
+    while(offset<len){
+      const {bytesRead:n}=await input.read(buffer,0,Math.min(buffer.length,len-offset),offset);
+      check(n>0);
+      hash.update(buffer.subarray(0,n));
+      if(output){
+        let done=0;
+        while(done<n){
+          const {bytesWritten}=await output.write(buffer,done,n-done,offset+done);
+          check(bytesWritten>0);
+          done+=bytesWritten;
+        }
+      }
+      offset+=n;
+    }
+    if(output)await output.sync();
+    check(same(await input.stat({bigint:true})) && same(await stat(file)));
+    return {size:offset,sha:hash.digest('hex')};
+  } finally {
+    try{if(output)await output.close();} finally{await input.close();}
+  }
+}
+
 async function inventory(dir,source,budget) {
   const files=[];
   let disabled=false, protectedFile=false, ignored=0;
@@ -169,9 +219,8 @@ async function inventory(dir,source,budget) {
           continue;
         }
         budget.bytes+=Number(s.size);
-        check(budget.bytes<=1024*MB && s.size<=128n*1024n*1024n,'Plugin review exceeds the file size limit.');
-        const bytes=await read(file,source,128*MB);
-        files.push({rel,sha:digest(bytes),size:bytes.length});
+        check(budget.bytes<=4096*MB && s.size<=BigInt(maxAsset),'Plugin review exceeds the file size limit.');
+        files.push({rel,...await streamAsset(file,source)});
       }
     }
   }
@@ -372,9 +421,8 @@ async function stage(d,dir) {
       await directory(src);
       if(!await directory(dst,true)) await fs.mkdir(dst,PRIVATE);
     }
-    const bytes=await read(path.join(src,file),true,128*MB);
-    check(bytes.length===f.size && digest(bytes)===f.sha,'A profile file changed. Refresh before applying.');
-    await write(path.join(dst,file),bytes);
+    const copied=await streamAsset(path.join(src,file),true,path.join(dst,file));
+    check(copied.size===f.size && copied.sha===f.sha,'A profile file changed. Refresh before applying.');
   }
   await verifyTree(dir,d.hash);
 }

@@ -1,7 +1,7 @@
 {
   "name": "serves-u-right",
   "productName": "Serves-U-Right",
-  "version": "0.1.0-dev.5",
+  "version": "0.1.0-dev.6",
   "description": "Desktop manager for isolated dedicated game servers",
   "private": true,
   "license": "UNLICENSED",
