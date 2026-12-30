@@ -102,19 +102,22 @@ function SteamBuilds({profile, enabled}) {
   </section>;
 }
 
-const pluginStatus = {mapped:'Mapped', preview:'Preview only'};
+const pluginStatus = {mapped:'Mapped', attended:'Experimental · attended', preview:'Preview only'};
 function pluginRow(p, games) {
   // A reviewed link comes from the bundled conversion, never from matching
   // a title, a Steam ID, a similar installed plugin or a variant code.
-  const linked = p.source === 'port' && p.adapter ? games.get(p.adapter) : null;
-  const game = linked && (!p.appId || linked.appId === p.appId) ? linked : null;
+  const linked = p.source === 'port' ? games.get(p.adapter || p.id) : null;
+  const attended = linked?.pluginCode === p.code && linked.id === 'port-' + p.code &&
+    linked.id === p.id && linked.shutdown === 'operator';
+  const game = linked && (attended || (p.adapter && !linked.pluginCode)) &&
+    (linked.appId ?? null) === (p.appId ?? null) ? linked : null;
   const gaps = [];
   if (p.issues?.length) gaps.push('Needs review');
   if (p.variants?.length) gaps.push('Bundled editions');
   if (p.steamLookup) gaps.push('Steam builds');
   if (p.configs?.length) gaps.push('Configuration files');
   if (p.preview?.length) gaps.push('Argument preview');
-  return {p, game, stage:game ? 'mapped' : 'preview', gaps};
+  return {p, game, stage:game ? attended ? 'attended' : 'mapped' : 'preview', gaps};
 }
 
 function PluginFilters({rows, stage, gap, filter}) {
@@ -160,7 +163,10 @@ function PluginDetails({row, data, bundled, open, viewBundled}) {
     {p.migration && <p>{p.migration}</p>}
     {game ? <>
       <button className="primary" onClick={() => open({type:'create', preset:game})}><Plus/>Configure server</button>
-      <small>Uses the built-in settings for {game.name}.</small>
+      {stage === 'attended' ? <div className="warning">
+        <strong>Unverified on a live server.</strong> Prepare a trusted server installation and isolate it from the network.
+        Back up external saves separately. Stay present to save and shut down manually in the game window.
+      </div> : <small>Uses the built-in settings for {game.name}.</small>}
     </> : <p>Review the files and arguments here. This plugin has no direct launch action.</p>}
     <button disabled={!!check?.busy} onClick={inspect}><ShieldCheck/>{check?.busy ? 'Verifying…' : 'Verify files'}</button>
     <div role="status" aria-live="polite">
@@ -173,7 +179,7 @@ function PluginDetails({row, data, bundled, open, viewBundled}) {
       {editions.map(({p:edition}) => <button key={edition.id} className="compact"
         onClick={() => viewBundled(edition)}>{edition.name} · {edition.code}</button>)}
     </section>}
-    {game && <section className="checks plugin-trial">
+    {stage === 'mapped' && <section className="checks plugin-trial">
       <b>Built-in Windows trial</b>
       <p>{game.trial?.note || 'No Windows trial recorded for this built-in server.'}</p>
       <small>The trial covers {game.name} only. The plugin needs its own live check.</small>
@@ -324,7 +330,7 @@ export function Library({catalog, data, open}) {
           </table>
           {matches.length > limit && <button className="more" onClick={() => setLimit(limit + 40)}>Show more · {matches.length-limit} remaining</button>}
           {!matches.length && <div className="pad">
-            <p>No profiles match these filters.</p>
+            <p>No {isPort ? 'plugins' : 'profiles'} match these filters.</p>
             <button className="compact" onClick={() => tab(view)}>Reset filters</button>
           </div>}
         </div>

@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { renderArgs } = require('./plugin-manifest');
+const { definitions,complete } = require('./plugin-games');
 const { plugins } = require('./game-ports.json');
 const byCode = new Map(plugins.map(p => [p.code, p]));
 const byProfile = new Map(plugins.filter(p => p.target).map(p => [p.target,p]));
@@ -12,7 +13,7 @@ function plan(code, fields = {}) {
   const p = byCode.get(code);
   if (!p) throw Error('Unknown game plugin.');
   const values = {port:p.port, queryPort:p.query, maxPlayers:p.slots, map:p.map, appId:p.steam,
-    name:'Local server', serverFiles:'game', ip:'127.0.0.1', param:[], ...fields};
+    name:'Local server', serverFiles:'game', dataDir:'data', ip:'127.0.0.1', param:[], ...fields};
   return renderArgs({run:{args:p.recipe}}, values);
 }
 
@@ -22,20 +23,22 @@ function catalogue(bundled) {
   return plugins.map(p => {
     const base = bundled.find(b => b.code === p.target && b.appId === p.steam);
     if (p.target && !base?.adapter) throw Error('Profile mismatch for ' + p.code);
+    const attended = definitions.find(d=>d.pluginCode===p.code);
     const issues = [];
+    if (p.code==='hivepzbeta') issues.push('Uses the managed Build 42 runtime. Select the appropriate Steam branch when creating the server.');
     if (p.needsWork) issues.push('Upstream flagged this plugin for review.');
     if (p.platform !== 'win32') issues.push('Linux server only.');
     if (!p.executable) issues.push('The original executable was a placeholder.');
     if (p.hook) issues.push('Prepare the files locally. Third-party installation scripts are disabled.');
     if (p.sourceSteam && p.sourceSteam !== p.steam) issues.push('Using the local profile instead of the published app ID ' + p.sourceSteam + '.');
     if (!p.recipe.length) issues.push('No command-line template supplied. Check the server configuration.');
-    if (!base) issues.push('No managed launch yet. Verify files and review the launch plan.');
+    if (!base && !attended) issues.push('No managed launch yet. Verify files and review the launch plan.');
     return {
       id:'port-'+p.code, source:'port', code:p.code, name:p.name, appId:p.steam,
-      adapter:base?.adapter ?? null, executableHint:p.executable, steamLookup:!!p.steam,
+      adapter:base?.adapter ?? attended?.id ?? null, executableHint:p.executable, steamLookup:!!p.steam,
       defaultPort:p.port, queryPort:p.query, defaultSlots:p.slots, version:p.version,
       author:p.author, install:p.install==='steam'?'SteamCMD':'Prepared folder', issues,
-      migration:base?'Managed profile':'File checks and preview', variants:[...p.variants],
+      migration:base?'Managed profile':attended?'Attended Windows server':'File checks and preview', variants:[...p.variants],
       preview:plan(p.code), configs:[...p.configs], stop:p.stop || 'Check server instructions',
     };
   }).sort((a,b) => a.name.localeCompare(b.name));
@@ -72,6 +75,8 @@ function inspect(folder, code) {
     if (!regular(p.executable)) return failed('Missing, empty or linked file · ' + p.executable);
     const missing = p.configs.filter(f => !regular(f));
     const note = missing.length ? ' Config files absent or linked · ' + missing.join(', ') : '';
+    const attended=definitions.find(d=>d.pluginCode===p.code);
+    if (attended && !complete(folder,attended)) return failed('Check the Windows executable, runtime and game requirements.'+note);
     if (p.target) {
       const {profiles}=require('./games');
       const game=profiles.find(g=>g.code===p.target && g.appId===p.steam);

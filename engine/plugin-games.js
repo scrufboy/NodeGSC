@@ -1,0 +1,108 @@
+'use strict';
+// Additional catalogue games are attended Windows sessions. A packaged
+// recipe can select a relative file, never a shell or a user-supplied path.
+// No background starts, API commands, scripts, inferred saves or remote stop.
+const path=require('node:path'), fs=require('node:fs');
+const {plugins}=require('./game-ports.json');
+const approved=new Map();
+const definitions=[];
+const trustedFile = file => typeof file==='string' && file.split('/').every(part =>
+  /^[a-z0-9_][a-z0-9_ .-]*$/i.test(part) && !/[ .]$/.test(part) && !/^(?:aux|prn|con|nul|com\d|lpt\d)(?:\.|$)/i.test(part));
+for(const p of plugins) {
+  if (p.target || p.platform!=='win32') continue;
+  if (!trustedFile(p.executable) || !/\.exe$/i.test(p.executable) ||
+      !/^[a-z0-9_-]+$/.test(p.code) || (p.runtime && !trustedFile(p.runtime)) ||
+      !Number.isInteger(p.port) || p.port<1024 || p.port>65534) throw Error('Invalid Windows plugin '+p.code);
+  const id='port-'+p.code;
+  const args=JSON.stringify(p.recipe);
+  const mode=args.includes('{maxPlayers}')?'launch':'display';
+  const offset=(p.query || p.port)-p.port;
+  const needsWorld=args.includes('{map}') && !p.map;
+  const instructions=[
+    'Experimental Windows plugin. Use an isolated test environment. Set passwords and access controls in the server configuration before starting. A game may advertise publicly or listen on every interface.',
+    'Stay at the console and use the game to save and exit. Back up external saves separately.',
+    !args.includes('{port}')?'Match the configured server port to the reservation here.':'',
+    p.query && !args.includes('{queryPort}')?'Check the query port in the game configuration.':'',
+    needsWorld?'Enter the game map or world identifier in World.':'',
+    p.runtime?'Prepare '+p.executable+' and '+p.runtime+' in the server folder.':'',
+    p.needsWork?'The original author marked this plugin for review.':'',
+  ].filter(Boolean);
+  const def=Object.freeze({id,code:id,pluginCode:p.code,family:'plugin',name:p.name,appId:p.steam,
+    executable:Object.freeze({win32:p.executable,linux:'unsupported'}),defaultPort:p.port,queryOffset:offset,
+    portSpan:2,extraPorts:Object.freeze(p.code==='ancestorslegacy'?[4610]:[]),transport:'both',defaultSlots:p.slots||8,
+    shutdown:process.platform==='win32'?'operator':'unsupported',manual:p.install!=='steam',
+    storage:'installation',externalSaves:true,experimental:true,trial:null,slotMode:mode,requiresPassword:false,
+    description:instructions.join(' '),passwordLabel:'Set in game settings'});
+  approved.set(id,{p,def,needsWorld});
+  definitions.push(def);
+}
+Object.freeze(definitions);
+
+function lookup(game) {
+  const item=approved.get(game?.id);
+  return item && item.def===game ? item : null;
+}
+function reservation(game,port) {
+  const offsets=Array.from({length:game.portSpan||2},(_,i)=>port+i);
+  if (game.pluginCode) offsets.push(port+game.queryOffset,...game.extraPorts);
+  return [...new Set(offsets)];
+}
+
+function regular(root,rel) {
+  const parts=rel.split('/');
+  let item=root;
+  for(const [i,part] of parts.entries()) {
+    item=path.join(item,part);
+    const stat=fs.lstatSync(item);
+    if (i<parts.length-1) {
+      if (!stat.isDirectory()) throw Error('Game files missing or linked.');
+    } else if (!stat.isFile() || stat.nlink!==1 || !stat.size) throw Error('Game files missing or linked.');
+  }
+  return item;
+}
+// Inspect the PE signature and image type without loading the image.
+function program(file) {
+  const fd=fs.openSync(file,'r');
+  try {
+    const head=Buffer.alloc(64);
+    if (fs.readSync(fd,head,0,64,0)!==64 || head.readUInt16LE()!==0x5a4d) return false;
+    const offset=head.readUInt32LE(60);
+    if (offset<64 || fs.readSync(fd,head,0,64,offset)!==64 || head.readUInt32LE()!==0x4550) return false;
+    const flags=head.readUInt16LE(22), machine=head.readUInt16LE(4), magic=head.readUInt16LE(24);
+    return !!(flags&2) && !(flags&0x2000) &&
+      ((machine===0x8664 && magic===0x20b)||(machine===0x14c && magic===0x10b));
+  } finally { fs.closeSync(fd); }
+}
+function complete(folder,game) {
+  const row=lookup(game);
+  if(!row) return false;
+  try {
+    if(!path.isAbsolute(folder)||path.relative(folder,fs.realpathSync.native(folder))||
+        !fs.lstatSync(folder).isDirectory()||!program(regular(folder,row.p.executable)))return false;
+    const {runtime,code}=row.p;
+    if(runtime)regular(folder,code==='cryofall'?'Binaries/Server/'+runtime:runtime);
+    if(['fabricmc','spigot'].includes(code)){
+      const eula=regular(folder,'eula.txt');
+      if(fs.statSync(eula).size>16384)return false;
+      const declarations=fs.readFileSync(eula,'utf8').split(/\r?\n/).filter(l=>/^\s*eula\s*=/i.test(l));
+      if(declarations.length!==1||!/^eula=true$/i.test(declarations[0].trim()))return false;
+    }
+    return true;
+  }catch{return false;}
+}
+
+function launch({cwd,server},game) {
+  const row=lookup(game);
+  if (!row||server.game!==game.id||!complete(cwd,game))throw Error('Game files missing or incompatible with this plugin.');
+  const {p,needsWorld}=row;
+  const {name,port,slots,world}=server;
+  if(!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,63}$/u.test(name)||!/^[a-z0-9][a-z0-9_-]{0,47}$/i.test(world)||
+      !Number.isSafeInteger(slots)||slots<1||slots>254||
+      reservation(game,port).some(n=>!Number.isInteger(n)||n<1024||n>65535))throw Error('Check the server INI, name, slots and plugin ports.');
+  const fields={name,port,maxPlayers:slots,queryPort:port+game.queryOffset,
+    map:needsWorld||p.code==='vrising'?world:p.map,ip:'127.0.0.1',
+    param:[],serverFiles:cwd,dataDir:path.join(cwd,'NodeGSCData')};
+  const args=require('./game-ports').plan(p.code,fields);
+  return {args,stopSignal:'OPERATOR_EXIT',programDirectory:p.code==='cryofall'};
+}
+module.exports={definitions,reservation,complete,launch};

@@ -6,6 +6,7 @@ const dgram = require('node:dgram');
 const { networkInterfaces } = require('node:os');
 const conpty = require('./terminal');
 const additional = require('./adapters');
+const { plan } = require('./game-ports');
 const { trial } = require('./verification');
 const { goldsrcCount, sourceCount } = require('./goldsrc-status');
 const net = require('node:net');
@@ -47,12 +48,14 @@ const profiles = Object.freeze([...baseProfiles,...additional.definitions.map(de
   return Object.freeze({...def,...evidence(def),executable:Object.freeze(def.executable),
     shutdown:method==='conpty'&&!conpty.enabled()?'manual':method});
 })]);
-if (new Set(profiles.map(p => p.id)).size !== profiles.length) throw new Error('Duplicate game ID.');
+const {definitions:pluginProfiles,reservation}=require('./plugin-games');
+const hostProfiles=Object.freeze([...profiles,...pluginProfiles]);
+if (new Set(hostProfiles.map(p => p.id)).size !== hostProfiles.length) throw new Error('Duplicate game ID.');
 
 function profile(server) {
-  const game = profiles.find(p => p.id === server?.game);
+  const game = hostProfiles.find(p => p.id === server?.game);
   if (!game) throw new Error('Unknown game profile.');
-  if (!isPort(server.port)||server.port+(game.portSpan||2)>65536) throw new Error('Select a game port from 1024 through 65534.');
+  if (!isPort(server.port)||reservation(game,server.port).some(n=>n<1024||n>65535)) throw new Error('Select a game port from 1024 through 65534.');
   return game;
 }
 
@@ -170,11 +173,8 @@ function unturned({ cwd, server, password }) {
   return {
     env, stopLine: 'Shutdown',
     ...(windows ? { stopSignal: 'CONPTY_SHUTDOWN' } : {}),
-    args: [
-      '-batchmode', '-nographics', '-ThreadedConsole', '-OfflineOnly', '-NoDefaultLog', '-logFile', '-',
-      '-Port', String(server.port), '-MaxPlayers', String(server.slots), '-Map', 'PEI',
-      '-Name', server.name, '-Password', password, '+LanServer/' + server.world,
-    ],
+    args: plan('unt', {name:server.name, map:server.world, port:server.port,
+      maxPlayers:server.slots, param:['-Password',password]}),
   };
 }
 
@@ -200,11 +200,8 @@ function valheim({ cwd, data, server, password }) {
   if (process.platform === 'linux') env.LD_LIBRARY_PATH = path.join(cwd, 'linux64');
   return {
     env,
-    args: [
-      '-nographics', '-batchmode', '-name', server.name, '-world', server.world,
-      '-port', String(server.port), '-savedir', data, '-password', password, '-public', '0',
-      '-logFile', '-',
-    ],
+    args: plan('valheim', {name:server.name, map:server.world, port:server.port,
+      dataDir:data, param:['-password',password]}),
     // The manager gates Windows starts unless a private console is enabled.
     stopSignal: process.platform === 'linux' ? 'SIGINT' : profile(server).shutdown === 'conpty' ? 'CTRL_C_EVENT' : undefined,
   };
@@ -224,7 +221,7 @@ async function checkPorts(server) {
     if (nic?.family === 'IPv4') addresses.add(nic.address);
   }
   for (const address of addresses) {
-    for (let port=server.port; port<server.port+(game.portSpan||2); port++) {
+    for (const port of reservation(game,server.port)) {
       if (['tcp','both'].includes(game.transport)) {
         await new Promise((resolve,reject)=>{
           const probe=net.createServer({pauseOnConnect:true},client=>client.destroy());
@@ -297,4 +294,4 @@ async function queryPlayers(server) {
   });
 }
 
-module.exports = { profiles, buildLaunch, queryPlayers, checkPorts };
+module.exports = { profiles, hostProfiles, buildLaunch, queryPlayers, checkPorts };

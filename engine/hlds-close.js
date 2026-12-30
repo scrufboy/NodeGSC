@@ -154,8 +154,7 @@ async function consoleAction(pid, exe, lockRoot, id, operation) {
     if (operation.srcds) {
       image = 'srcds';
       if (operation.map !== undefined) {
-        const def = require('./source-games').definitions.find(g => g.nativeSourceConsole &&
-          g.map === operation.map && path.join(game,g.executable.win32) === exe);
+        const def = require('./source-games').consoleProfile(path.basename(exe), operation.map);
         check(def);
         image = path.basename(def.executable.win32, '.exe');
       }

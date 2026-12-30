@@ -30,11 +30,13 @@ for (const provider of providers) {
 }
 
 function complete(folder, game) {
+  if(game.pluginCode)return require('./plugin-games').complete(folder,game);
   const row=implementations.get(game.id);
   if (!row || row.def.appId!==game.appId || row.def.code!==game.code) return false;
   try { return row.provider.complete(folder,row.def)===true; } catch { return false; }
 }
 async function launch(options, game) {
+  if(game.pluginCode)return require('./plugin-games').launch(options,game);
   const row=implementations.get(game.id);
   if (!row || !complete(options.cwd,game)) throw Error('Game files missing or incompatible with this profile.');
   return row.provider.launch(options,row.def);

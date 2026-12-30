@@ -261,6 +261,47 @@ function rust({ cwd, server }) {
   };
 }
 
+function terraria({ cwd, server, password }) {
+  requireSafe(typeof password === 'string' && /^[a-z0-9_][a-z0-9_.-]{7,63}$/i.test(password));
+  const saves = subdir(cwd, 'NodeGSCData');
+  const world = server.world + '.wld';
+  const file = path.join(saves, world);
+  const banlist = path.join(saves, 'banlist.txt');
+  const selected = fs.lstatSync(file, { throwIfNoEntry: false });
+  const bans = fs.lstatSync(banlist, { throwIfNoEntry: false });
+  requireSafe(!bans || (bans.isFile() && bans.nlink === 1), 'Game files missing or linked. Check the Terraria ban list.');
+  const param = [];
+  if (selected) {
+    requireSafe(selected.isFile() && selected.nlink === 1 && selected.size > 0,
+      'Game files missing or linked. Check the selected Terraria world.');
+  } else {
+    // A failed save or interrupted restore can leave only .wld.bak or a
+    // temporary file. Do not silently replace that world with a new one.
+    const prefix = world.toLowerCase();
+    requireSafe(!fs.readdirSync(saves).some(name => {
+      const lower = name.toLowerCase();
+      return lower === prefix || lower.startsWith(prefix + '.');
+    }), 'Game files missing. Restore the selected Terraria world before starting.');
+    param.push('-autocreate', '1', '-worldname', server.world);
+  }
+  // Keep both transports reserved. The stock IP option does not establish
+  // that every 1.4.6 socket is local. UPnP controls router forwarding only.
+  const rendered = require('./game-ports').plan('terraria', {
+    serverFiles: cwd, map: server.world, ip: loopback, port: server.port, maxPlayers: server.slots, param,
+  });
+  const approved = ['-ip', loopback, '-savedirectory', saves, '-world', file, ...param,
+    '-port', String(server.port), '-players', String(server.slots), '-banlist', banlist, '-noupnp'];
+  const message = 'Check the Terraria launch recipe. Expected private world, ports and ban list.';
+  requireSafe(Array.isArray(rendered) && rendered.length === approved.length && rendered.every(arg => typeof arg === 'string'), message);
+  const args = rendered.slice();
+  // Resolve the catalogue's portable separators only on its three fixed paths.
+  for (const index of [3, 5, args.length - 2]) args[index] = path.normalize(args[index]);
+  requireSafe(approved.every((word, i) => word === args[i]), message);
+  // The plugin renderer and command preview must never receive the credential.
+  args.splice(args.length - 3, 0, '-pass', password);
+  return { args, env: {}, stopSignal: 'CONPTY_EXIT', stopLine: 'exit' };
+}
+
 function nativeJson({ cwd, server }, id) {
   if (id === 'enshrouded') {
     subdir(cwd, 'savegame');
@@ -357,16 +398,7 @@ function launch(context, definition) {
     Number.isInteger(server.port) && server.port >= 1024 && server.port + (def.portSpan || 2) <= 65536 &&
     Number.isInteger(server.slots) && server.slots >= 1 && server.slots <= def.maxSlots);
   switch (def.id) {
-    case 'terraria': {
-      requireSafe(typeof password === 'string' && /^[a-z0-9_][a-z0-9_.-]{7,63}$/i.test(password));
-      const saves = subdir(cwd, 'NodeGSCData');
-      return {
-        args: ['-ip', loopback, '-savedirectory', saves, '-world', path.join(saves, server.world + '.wld'), '-autocreate', '1',
-          '-worldname', server.world, '-port', String(server.port), '-players', String(server.slots),
-          '-pass', password, '-banlist', path.join(saves, 'banlist.txt'), '-noupnp'],
-        env: {}, stopSignal: 'CONPTY_EXIT', stopLine: 'exit',
-      };
-    }
+    case 'terraria': return terraria(context);
     case 'factorio': return factorio(context);
     case 'vts': return vintage(context);
     case 'rust': return rust(context);

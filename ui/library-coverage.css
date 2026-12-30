@@ -38,6 +38,7 @@
 .profile-library .library .side button.primary { margin: 0 0 8px; }
 .profile-library .items td[data-stage] { font-size: 12px; }
 .profile-library [data-stage="mapped"] { color: #92cbef; }
+.profile-library [data-stage="attended"] { color: #edbe78; white-space: normal; }
 .profile-library [data-stage="preview"] { color: #bbc3d3; }
 .profile-library .plugin-details { min-width: 0; }
 .profile-library .plugin-details h2 { line-height: 1.25; }

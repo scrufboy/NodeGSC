@@ -60,6 +60,13 @@ const definitions = Object.freeze([
 
 // A manager profile may have its shutdown field resolved for the platform.
 // Resolve all filesystem and console tokens against the original constants.
+// The published NMRIH server template selects Broadway. Keep the list
+// literal and bound to this game's reviewed executable and Steam app.
+function consoleProfile(image, map) {
+  return definitions.find(def => def.nativeSourceConsole && def.executable.win32 === image &&
+    (def.map === map || (def.code === 'NMRIH' && def.appId === 317670 && map === 'nmo_broadway')));
+}
+
 function trusted(candidate) {
   const def = definitions.find(d => d.id === candidate?.id);
   if (def && def.code === candidate.code && def.appId === candidate.appId &&
@@ -174,6 +181,37 @@ function prepareSource(cwd, definition, name) {
   throw Error('Check Source server.cfg. Preserve custom files and match the configured name and LAN mode in '+def.serverConfig+', or use a fresh instance.');
 }
 
+// Read only the narrow, reviewed Source recipe. The manager still owns
+// executable selection, console dialect, binding policy and private options.
+function serverSettings(def, port, slots) {
+  const ip = '127.0.0.1';
+  const map = def.code === 'INS' ? [def.map, 'skirmish'] : [def.map];
+  if (def.code === 'NuclearDawn') {
+    return { game: def.gameDir, ip, port: String(port), slots: String(slots), map };
+  }
+  const ports = require('./game-ports');
+  const plugin = require('./game-ports.json').plugins.find(p => p.code === def.id);
+  const mismatch = () => { throw Error('Source plugin does not match the managed game profile.'); };
+  if (!plugin || plugin.target !== def.code || plugin.steam !== def.appId ||
+      plugin.platform !== 'win32' || plugin.executable !== def.executable.win32) mismatch();
+  const args = ports.plan(def.id, {
+    ip, port, maxPlayers: slots, map: map.length === 1 ? map[0] : [...map], gslt: '', param: [],
+  });
+  // The published TF2 x64 template omits its player limit. Keep the
+  // existing, validated instance value for that edition. L4D2 co-op still
+  // uses its fixed capacity and omits the launch flag below.
+  const hasSlots = def.code !== 'TF2_64bit';
+  const expected = ['-console', '-game', def.gameDir, '-ip', ip, '-port', String(port)];
+  if (hasSlots) expected.push('-maxplayers', String(slots));
+  expected.push('+map', ...map);
+  if (!Array.isArray(args) || args.length !== expected.length ||
+      expected.some((word, index) => word !== args[index])) mismatch();
+  return {
+    game: args[2], ip: args[4], port: args[6], slots: hasSlots ? args[8] : String(slots),
+    map: args.slice(-map.length),
+  };
+}
+
 function launch({ cwd, server, password }, definition) {
   const def = trusted(definition);
   if (!def || server?.game !== def.id || !complete(cwd, def)) {
@@ -193,11 +231,12 @@ function launch({ cwd, server, password }, definition) {
   if (!Number.isSafeInteger(slots) || slots < 1 || slots > def.maxSlots) {
     throw Error('Match slots to the game limit of ' + def.maxSlots + '.');
   }
-  const args = ['-game', def.gameDir, '-console'];
+  const recipe = serverSettings(def, port, slots);
+  const args = ['-game', recipe.game, '-console'];
   if (def.family === 'goldsrc') {
-    args.push('-nomaster', '+ip', '127.0.0.1', '+port', String(port));
+    args.push('-nomaster', '+ip', recipe.ip, '+port', recipe.port);
   } else {
-    args.push('-ip', '127.0.0.1', '-port', String(port), '-strictportbind', '-nomaster');
+    args.push('-ip', recipe.ip, '-port', recipe.port, '-strictportbind', '-nomaster');
   }
   if (def.code === 'GMOD') args.push('-noaddons', '-noworkshop', '-noconclr');
   // Keep vendor server.cfg files intact. Select a separate configuration
@@ -211,12 +250,11 @@ function launch({ cwd, server, password }, definition) {
   if (def.code === 'L4D2') {
     args.push('+sv_allow_lobby_connect_only', '0', '+mp_gamemode', 'coop');
   } else {
-    args.push((def.nativeSourceConsole && !['ZPS','NuclearDawn'].includes(def.code)) ? '-maxplayers' : '+maxplayers', String(slots));
+    args.push((def.nativeSourceConsole && !['ZPS','NuclearDawn'].includes(def.code)) ? '-maxplayers' : '+maxplayers', recipe.slots);
   }
   if (def.code === 'GMOD') args.push('+gamemode', 'sandbox');
-  args.push('+map', def.map);
-  if (def.code === 'INS') args.push('skirmish');
+  args.push('+map', ...recipe.map);
   return { args, env: {}, stopSignal: 'CONPTY_QUIT', stopLine: 'quit', timeoutMs: 60000, redact: [password] };
 }
 
-module.exports = { definitions, complete, launch, prepareGoldSrc, prepareSource };
+module.exports = { definitions, complete, launch, prepareGoldSrc, prepareSource, consoleProfile };

@@ -209,9 +209,8 @@ async function readSrcdsPlayers(pid, exe, lockRoot, id, game) {
   active.add(pid);
   try {
     const { name, port, map, slots } = game;
-    const def = require('./source-games').definitions.find(g =>
-      g.nativeSourceConsole && g.code !== 'ZPS' && g.map === map && g.executable.win32 === path.basename(exe));
-    check(def && Number.isInteger(slots) && slots > 0 && slots <= def.maxSlots &&
+    const def = require('./source-games').consoleProfile(path.basename(exe), map);
+    check(def && def.code !== 'ZPS' && Number.isInteger(slots) && slots > 0 && slots <= def.maxSlots &&
       Number.isInteger(port) && port >= 1024 && port <= 65534 &&
       typeof name === 'string' && /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$/.test(name) && name.trim() === name);
     check(process.platform === 'win32' && Number.isSafeInteger(pid) && pid > 0 &&

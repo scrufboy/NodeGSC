@@ -3,7 +3,7 @@
 // Interpret the data-only run.args format. This is not a command runner.
 // Paths, hooks, environment, raw defaults and executables never get authority
 // from this parser. Only a reviewed adapter may consume the result.
-const allowed = new Set(['name','ip','port','queryPort','map','maxPlayers','gslt','paramRaw','serverFiles','appId']);
+const allowed = new Set(['name','ip','port','queryPort','map','maxPlayers','gslt','paramRaw','serverFiles','appId','dataDir']);
 function scalar(v) {
   if (v == null) return '';
   if (Number.isSafeInteger(v)) return String(v);

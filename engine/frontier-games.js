@@ -26,7 +26,7 @@ const definitions = Object.freeze([
   define('Nightingale', 3796810, 'NWX/Binaries/Win64/NWXServer-Win64-Shipping.exe', 7777, 6, 6,
     'Loopback realm. The first joining player can import realms. Stop sends Ctrl+C.'),
   define('RisingWorld', 339010, 'RisingWorldServer.exe', 4254, 16, 64,
-    'Unity server. Select the query port. Players use the next port on loopback. Stop sends quit.', { transport: 'both' }),
+    'Unity server. Reserve the base port and use the next port for local play. Web queries, RCON and automatic restarts are disabled. Stop sends quit.', { transport: 'both' }),
   define('SCUM', 3792580, 'SCUM/Binaries/Win64/SCUMServer.exe', 7777, 64, 64,
     'Import a password-protected server. Network listener. Match the name and slots in ServerSettings.ini. Reserve three ports. Stop sends Ctrl+C.',
     { manual: true, portSpan: 3 }),
@@ -244,9 +244,10 @@ function launch({ cwd, server }, definition) {
       return interrupt(['-log', '-multihome=127.0.0.1', '-port=' + port,
         '-ini:Game:[/Script/Engine.GameSession]:MaxPlayers=' + slots]);
     case 'risingworld':
-      return quit(['+Server_IP=127.0.0.1', '+Server_Port=' + (port + 1), '+Server_Name=' + name,
-        '+Settings_MaxPlayers=' + slots, '+World_Name=' + world, '+Server_Visible=False',
-        '+RCON_Enabled=False', '+Server_NoAbort=True', '+Server_EnablePortCheck=False', '+Server_WebserverExposePlugins=False']);
+      // The plugin reserves the base port and keeps HTTP, RCON and visibility off.
+      return quit(require('./game-ports').plan('risingworld',{
+        name,port,ip:'127.0.0.1',maxPlayers:slots,map:world,
+      }));
     case 'scum':
       check(port + 2 < 27020 || port + 2 > 27050, 'Choose a SCUM query port outside the Steam range.');
       scumSettings(local, server);

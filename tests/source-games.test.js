@@ -224,6 +224,55 @@ for (const [code] of [...source, ...gold]) {
   });
 }
 
+test('converted templates supply Source and HLDS settings in the established managed command order', t => {
+  const ports = require('../engine/game-ports');
+  const render = t.mock.method(ports, 'plan');
+  for (const [code] of [...source, ...gold]) {
+    const {def, options} = fixture(t, code);
+    const {server} = options;
+    server.port = 41007;
+    server.slots = 3;
+    const count = render.mock.callCount();
+    const spec = launch(options, def);
+    const map = code === 'INS' ? ['market','skirmish'] : [def.map];
+    if (code === 'NuclearDawn') assert.equal(render.mock.callCount(), count);
+    else {
+      assert.equal(render.mock.callCount(), count + 1);
+      assert.deepEqual(render.mock.calls[count].arguments, [def.id, {
+        ip:'127.0.0.1',port:41007,maxPlayers:3,map:code==='INS'?map:def.map,gslt:'',param:[],
+      }]);
+    }
+    const argv = ['-game', def.gameDir, '-console'];
+    if (def.appId===90) argv.push('-nomaster','+ip','127.0.0.1','+port','41007');
+    else argv.push('-ip','127.0.0.1','-port','41007','-strictportbind','-nomaster');
+    if (code==='GMOD') argv.push('-noaddons','-noworkshop','-noconclr');
+    if (['INS','NMRIH','TF2','TF2_64bit','ZPS','L4D2'].includes(code)) argv.push('+servercfgfile','node-gsc.cfg');
+    argv.push('+sv_lan','1');
+    if (code==='GMOD') argv.push('+hide_server','1');
+    argv.push('+sv_password',password,'+hostname',server.name);
+    if (code==='L4D2') argv.push('+sv_allow_lobby_connect_only','0','+mp_gamemode','coop');
+    else argv.push(def.appId===90 || ['GMOD','ZPS','NuclearDawn'].includes(code)?'+maxplayers':'-maxplayers','3');
+    if (code==='GMOD') argv.push('+gamemode','sandbox');
+    argv.push('+map',...map);
+    assert.deepEqual(spec.args,argv,code);
+  }
+});
+
+test('rejects a changed game, host, port, slot count, map or unreviewed template option', t => {
+  const {def,options} = fixture(t,'INS');
+  const ports = require('../engine/game-ports');
+  const real = ports.plan;
+  const plan = t.mock.method(ports,'plan');
+  for (const [index,value] of [[2,'tf'],[4,'0.0.0.0'],[6,'27015'],[8,'64'],[10,'other'],[11,'different'],[12,'-usercon']]) {
+    plan.mock.mockImplementationOnce((id,fields) => {
+      const result = real(id,fields);
+      result[index] = value;
+      return result;
+    });
+    assert.throws(() => launch(options,def), /plugin/);
+  }
+});
+
 test('games sharing a server runtime never authorize the wrong subgame, map format or architecture', t => {
   for (const [code] of gold) {
     const { cwd, def, write } = fixture(t, code);
@@ -240,6 +289,17 @@ test('games sharing a server runtime never authorize the wrong subgame, map form
   write(def.executable.win32, binary(true, false));
   write('tf/bin/x64/server.dll', binary(false, true));
   assert.equal(complete(cwd, def), false);
+});
+
+test('console ownership for the published Broadway map is restricted to the reviewed NMRIH image', () => {
+  const {consoleProfile} = require('../engine/source-games');
+  const original = consoleProfile('srcds.exe','nmo_chinatown');
+  assert.equal(original.code,'NMRIH');
+  assert.equal(consoleProfile('srcds.exe','nmo_broadway'),original);
+  for(const exe of ['ndsrv.exe','srcds_win64.exe','hlds.exe','./srcds.exe']) {
+    assert.equal(consoleProfile(exe,'nmo_broadway'),undefined);
+  }
+  assert.equal(consoleProfile('srcds.exe','nmo_broadway;quit'),undefined);
 });
 
 test('fresh HLDS roots receive the selected mod ID once and never the shared install ID', t => {

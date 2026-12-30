@@ -23,8 +23,8 @@ test('191 unique ports stay separate from the 99 server editions and preserve at
   assert.equal(ports.length,191);
   assert.equal(new Set(ports.map(p=>p.code)).size,191);
   assert.equal(bundled.length,99);
-  assert.equal(ports.filter(p=>p.adapter).length,93);
-  assert.equal(ports.filter(p=>p.steamLookup).length,159);
+  assert.equal(ports.filter(p=>p.adapter&&!p.adapter.startsWith('port-')).length,94);
+  assert.equal(ports.filter(p=>p.steamLookup).length,160);
   assert.match(license,/MIT License/);
   assert.match(license,/Copyright .*Ohmcodes/);
   assert.equal(plugins.filter(p=>p.needsWork).length,114);
@@ -43,7 +43,7 @@ test('191 unique ports stay separate from the 99 server editions and preserve at
         if(title===p.target) assert.equal(row.adapter,base.adapter);
         covered.add(title);
       }
-    } else assert.equal(row.adapter,null);
+    } else assert.equal(row.adapter,p.code==='pavlov'?null:'port-'+p.code);
   }
   assert.deepEqual(bundled.filter(p=>!covered.has(p.code)).map(p=>p.code).sort(),['SCUM','SDK2013','UT2004']);
 });
@@ -69,10 +69,10 @@ test('repairs preserve server paths, private settings and edition boundaries',()
   assert.equal(branchEntry('factorio',894490),null);
   assert.equal(branchEntry('factorio',427520).appId,427520);
   const terraria=plan('terraria',{map:'Restored'});
-  assert.equal(terraria[terraria.indexOf('-savedirectory')+1],'game/saves');
+  assert.equal(terraria[terraria.indexOf('-savedirectory')+1],'game/NodeGSCData');
   assert.ok(!terraria.includes('-autocreate'));
   assert.ok(terraria.includes('-noupnp'));
-  assert.ok(terraria.includes('game/saves/Worlds/Restored.wld'));
+  assert.ok(terraria.includes('game/NodeGSCData/Restored.wld'));
   assert.ok(plan('risingworld',{port:4500}).includes('+Server_Port=4501'));
   assert.ok(plan('arkse').some(token=>token.includes('?listen')));
   assert.equal(plan('nmrih')[plan('nmrih').indexOf('-maxplayers')+1],'8');
@@ -87,7 +87,10 @@ test('file inspector checks local binaries without launching or reading configs'
   fs.mkdirSync(path.dirname(file),{recursive:true});
   fs.writeFileSync(file,'');
   assert.equal(inspect(dir,plug.code).ready,false);
-  fs.writeFileSync(file,'fixture');
+  const header=Buffer.alloc(256);
+  header.write('MZ'); header.writeUInt32LE(64,60); header.write('PE',64);
+  header.writeUInt16LE(0x8664,68); header.writeUInt16LE(2,86); header.writeUInt16LE(0x20b,88);
+  fs.writeFileSync(file,header);
   assert.equal(inspect(dir,plug.code).ready,true);
   fs.linkSync(file,path.join(dir,'other'));
   assert.equal(inspect(dir,plug.code).ready,false);

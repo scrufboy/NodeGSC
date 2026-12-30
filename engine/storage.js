@@ -191,7 +191,7 @@ function totals(entries) {
 function saveLayout(game) {
   if (game === 'unturned') return 'unturned';
   if (game && game !== 'practice' &&
-      require('./games').profiles.find(p => p.id === game)?.storage === 'installation') return 'installation';
+      [...require('./games').profiles,...require('./plugin-games').definitions].find(p => p.id === game)?.storage === 'installation') return 'installation';
   return 'data';
 }
 
@@ -470,7 +470,7 @@ function isInstallStage(root) {
 // install can move that tree instead of copying its payload. Imports and
 // ordinary distribution must keep their source and still use distribute().
 async function adoptSteamStage(stage, root, profile, { progress } = {}) {
-  const def = require('./games').profiles.find(p => p.id === profile);
+  const def = [...require('./games').profiles,...require('./plugin-games').definitions].find(p => p.id === profile);
   check(def?.storage === 'installation' && !def.manual && def.appId,
     'A whole-installation Steam profile is required.');
   const from = await offline(stage);

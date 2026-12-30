@@ -113,6 +113,71 @@ test('Terraria places the world and bans in the installation and never writes a 
   assert.throws(run);
 });
 
+test('Terraria renders only controlled plugin fields and rejects a modified launch recipe', t => {
+  const { run, cwd, server, options } = fixture(t, 'terraria');
+  const ports = require('../engine/game-ports');
+  const plan = t.mock.method(ports, 'plan');
+  Object.assign(server, { args: ['-steam'], param: ['-config', 'untrusted'], ip: '0.0.0.0', serverFiles: 'elsewhere' });
+  const fresh = run();
+  const fields = { serverFiles: cwd, map: 'Crater', ip: '127.0.0.1', port: 7777, maxPlayers: 8 };
+  assert.deepEqual(plan.mock.calls[0].arguments, ['terraria', { ...fields, param: ['-autocreate', '1', '-worldname', 'Crater'] }]);
+  assert.ok(!JSON.stringify(plan.mock.calls[0].arguments).includes(options.password));
+  assert.equal(fresh.args.includes('-steam'), false);
+  fs.writeFileSync(value(fresh.args, '-world'), 'restored');
+  run();
+  assert.deepEqual(plan.mock.calls[1].arguments, ['terraria', { ...fields, param: [] }]);
+  const original = plan.mock.calls[1].result;
+  assert.ok(!original.includes('-pass') && !original.includes(options.password));
+  for (const changed of [[...original, '-steam'], original.with(1, '0.0.0.0'), original.with(5, 'other.wld'),
+    original.with(-1, '-steam')]) {
+    plan.mock.mockImplementationOnce(() => changed);
+    assert.throws(run, /Terraria launch recipe/);
+  }
+});
+
+test('Terraria loads a restored world without requesting generation or changing private files', t => {
+  const { cwd, run, options } = fixture(t, 'terraria');
+  const initial = run();
+  const file = value(initial.args, '-world');
+  const bans = value(initial.args, '-banlist');
+  fs.writeFileSync(file, 'synthetic world');
+  fs.writeFileSync(file + '.bak', 'previous world');
+  fs.writeFileSync(bans, '');
+  const plan = run();
+  assert.deepEqual(plan.args, ['-ip', '127.0.0.1', '-savedirectory', path.join(cwd, 'NodeGSCData'), '-world', file,
+    '-port', '7777', '-players', '8', '-pass', options.password, '-banlist', bans, '-noupnp']);
+  assert.equal(plan.stopSignal, 'CONPTY_EXIT');
+  assert.equal(plan.stopLine, 'exit');
+  assert.equal(fs.readFileSync(file, 'utf8'), 'synthetic world');
+  assert.equal(fs.readFileSync(file + '.bak', 'utf8'), 'previous world');
+  assert.equal(fs.statSync(bans).size, 0);
+});
+
+test('Terraria refuses incomplete restores and linked saves or ban lists before launch', t => {
+  const { run, data } = fixture(t, 'terraria');
+  const { args } = run();
+  const file = value(args, '-world');
+  const bans = value(args, '-banlist');
+  for (const suffix of ['.bak', '.BAK2', '.tmp', '.moved']) {
+    fs.writeFileSync(file + suffix, 'recovery candidate');
+    assert.throws(run, /Restore.*Terraria/);
+    assert.equal(fs.existsSync(file), false);
+    assert.equal(fs.readFileSync(file + suffix, 'utf8'), 'recovery candidate');
+    fs.unlinkSync(file + suffix);
+  }
+  fs.writeFileSync(file, '');
+  assert.throws(run, /Terraria world/);
+  fs.unlinkSync(file);
+  const other = path.join(data, 'other');
+  fs.writeFileSync(other, 'outside');
+  for (const target of [file, bans]) {
+    fs.linkSync(other, target);
+    assert.throws(run, /Terraria/);
+    fs.unlinkSync(target);
+  }
+  assert.equal(fs.readFileSync(other, 'utf8'), 'outside');
+});
+
 test('Factorio uses the explicit save and local read/write paths, failing closed if missing', t => {
   const { cwd, run } = fixture(t, 'factorio');
   const spec = run();
