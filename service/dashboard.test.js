@@ -9,6 +9,16 @@ const {pathToFileURL}=require('node:url');
 const {EventEmitter}=require('node:events');
 const {dashboard,bridge}=require('./dashboard.cjs');
 
+test('resolve the dashboard file after Electron switches and from the npm project root',()=>{
+  const {dashboardEntry}=require('./dashboard.cjs');
+  const entry=path.join(__dirname,'dashboard.cjs');
+  assert.equal(dashboardEntry('browser',['electron',entry]),true);
+  assert.equal(dashboardEntry('browser',['electron','--inspect=0','--remote-debugging-port=0',path.relative(process.cwd(),entry)]),true);
+  assert.equal(dashboardEntry('browser',['electron','other.cjs',entry]),false);
+  assert.equal(dashboardEntry('renderer',['electron',entry]),false);
+  assert.equal(dashboardEntry('browser',['electron','--quiet']),false);
+});
+
 function fixture(steam=true){
   const games=['practice','valheim','valheim-crossplay','attended','unapproved'].map(id=>({
     id,shutdown:id==='practice'?'stdin':id==='attended'?'operator':'conpty'

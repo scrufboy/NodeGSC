@@ -164,8 +164,14 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu},call,files=fs)
   await win.loadURL(ui);
 }
 
-module.exports={dashboard,bridge};
-if(require.main===module || (process.type==='browser' && process.argv[1]===__filename)){
+function dashboardEntry(type,argv){
+  if(type!=='browser')return false;
+  const entry=argv.slice(1).find(arg=>arg&&!arg.startsWith('-'));
+  return !!entry&&path.relative(__filename,path.resolve(entry))==='';
+}
+
+module.exports={dashboard,bridge,dashboardEntry};
+if(require.main===module || dashboardEntry(process.type,process.argv)){
   const electron=require('electron');
   dashboard(electron,require('./client.cjs').call).catch(()=>{
     electron.dialog.showErrorBox('Dashboard unavailable','Check the dashboard files and local profile permissions.');
