@@ -9,6 +9,18 @@ const byCode = new Map(plugins.map(p => [p.code, p]));
 const byProfile = new Map(plugins.filter(p => p.target).map(p => [p.target,p]));
 if (byCode.size !== plugins.length) throw Error('Duplicate game plugin.');
 
+// Pin observations to the exact manifest and Steam tool. New catalogue
+// versions must earn new results. These are never derived from the input.
+const observations = new Map([
+  ["cs",["3cdbabeef76ab594646a2f8ff65e1b48436c9c002e495558576d8296b7ea20cd",90,"de_dust2 loaded on loopback. The console reported 0 of 2 players. One quit released the game process, lock and ports."]],
+  ["nmrih",["b692706023866f39eb0a87d8c8d6fc7261c8b20690d4503dcda6e2d890446dae",317670,"Broadway loaded with the matched Valve runtime. Console reported 0 of 8 players. All five sockets stayed on loopback and one quit released them."]],
+  ["tfc",["32cb91e614da465a91c4e647b017371841db6f1ce70856aaca67f3b79d75b115",90,"2fort loaded on loopback. The console reported 0 of 2 players. One quit released the game process, lock and ports."]],
+]);
+function launchEvidence(p) {
+  const entry = observations.get(p.code);
+  return entry && entry[0]===p.origin && entry[1]===p.steam ? entry[2] : null;
+}
+
 function plan(code, fields = {}) {
   const p = byCode.get(code);
   if (!p) throw Error('Unknown game plugin.');
@@ -39,7 +51,7 @@ function catalogue(bundled) {
       defaultPort:p.port, queryPort:p.query, defaultSlots:p.slots, version:p.version,
       author:p.author, install:p.install==='steam'?'SteamCMD':'Prepared folder', issues,
       migration:base?'Managed profile':attended?'Attended Windows server':'File checks and preview', variants:[...p.variants],
-      preview:plan(p.code), configs:[...p.configs], stop:p.stop || 'Check server instructions',
+      launchEvidence:launchEvidence(p), preview:plan(p.code), configs:[...p.configs], stop:p.stop || 'Check server instructions',
     };
   }).sort((a,b) => a.name.localeCompare(b.name));
 }

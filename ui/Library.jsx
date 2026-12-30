@@ -113,6 +113,7 @@ function pluginRow(p, games) {
     (linked.appId ?? null) === (p.appId ?? null) ? linked : null;
   const gaps = [];
   if (p.issues?.length) gaps.push('Needs review');
+  if (p.launchEvidence && game) gaps.push('Plugin tested locally');
   if (p.variants?.length) gaps.push('Bundled editions');
   if (p.steamLookup) gaps.push('Steam builds');
   if (p.configs?.length) gaps.push('Configuration files');
@@ -161,6 +162,11 @@ function PluginDetails({row, data, bundled, open, viewBundled}) {
     <small>{p.code} · <span data-stage={stage}>{pluginStatus[stage]}</span></small>
     <small>{[p.version && 'v' + p.version, p.author].filter(Boolean).join(' · ')}</small>
     {p.migration && <p>{p.migration}</p>}
+    {game && p.launchEvidence && <section className="checks plugin-trial">
+      <b className="plugin-ok">Plugin tested locally</b>
+      <p>{p.launchEvidence}</p>
+      <small>Windows start and shutdown only. Multiplayer joins are unverified.</small>
+    </section>}
     {game ? <>
       <button className="primary" onClick={() => open({type:'create', preset:game})}><Plus/>Configure server</button>
       {stage === 'attended' ? <div className="warning">
@@ -179,7 +185,7 @@ function PluginDetails({row, data, bundled, open, viewBundled}) {
       {editions.map(({p:edition}) => <button key={edition.id} className="compact"
         onClick={() => viewBundled(edition)}>{edition.name} · {edition.code}</button>)}
     </section>}
-    {stage === 'mapped' && <section className="checks plugin-trial">
+    {stage === 'mapped' && !p.launchEvidence && <section className="checks plugin-trial">
       <b>Built-in Windows trial</b>
       <p>{game.trial?.note || 'No Windows trial recorded for this built-in server.'}</p>
       <small>The trial covers {game.name} only. The plugin needs its own live check.</small>
@@ -275,7 +281,7 @@ export function Library({catalog, data, open}) {
   const matches = rows.filter(row => {
     const {p,game,gaps} = row;
     if (stage && row.stage !== stage || gap && !gaps.includes(gap)) return false;
-    const extra = isPort ? [pluginStatus[row.stage],p.version,p.author,p.install,p.stop,
+    const extra = isPort ? [pluginStatus[row.stage],p.version,p.author,p.install,p.stop,p.launchEvidence,
       ...(p.configs || []),...(p.variants || []),...(p.issues || [])] : [status[row.stage].label];
     const text = [p.name,p.appId,p.code,p.executableHint,p.migration,p.source,game?.name,
       ...extra,...gaps].join(' ').toLowerCase();

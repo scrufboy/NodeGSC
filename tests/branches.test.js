@@ -51,6 +51,55 @@ test('truncated, ambiguous, misplaced or wrong-app data cannot confirm a named b
   assert.throws(() => parseBranches(info(''), '896660'), /metadata/);
 });
 
+function printed() {
+  return [
+    'Steam Console Client', '"42"', '{', '\t"appid"\t"42"',
+    '\t"common"', '\t{', '\t\t"description"\t"choose "local" mode"', '\t}',
+    '\t"depots"', '\t{', '\t\t"42"', '\t\t{', '\t\t\t"name"\t"nested depot"', '\t\t}',
+    '\t\t"branches"', '\t\t{',
+    '\t\t\t"public"', '\t\t\t{', '\t\t\t\t"buildid"\t"401"', '\t\t\t}',
+    '\t\t\t"beta"', '\t\t\t{', '\t\t\t\t"buildid"\t"501"', '\t\t\t\t"pwdrequired"\t"1"', '\t\t\t}',
+    '\t\t}', '\t}', '}', 'Closing Steam',
+  ].join('\n');
+}
+
+test('nested depot IDs never stand in for or invalidate the owning app', () => {
+  const nested = info('').replace('"depots" {', '"depots" {\n   "896660" { "name" "depot" }');
+  assert.deepEqual(parseBranches(nested, 896660), [{ name: 'public', buildId: '101' }]);
+  for (const text of [
+    '"100"\n{\n' + nested + '\n}', nested + ' "896660" { }',
+    nested.replace('"896660" { "common"', '"896660" { "appid" "90" "common"'),
+    nested.replace('"896660" { "common"', '"80" { "common"'),
+    '"other"\n{\n"896660" { "depots" { "branches" { "public" { "buildid" "7" } } } }\n}',
+  ]) assert.throws(() => parseBranches(text, 896660), /metadata/);
+});
+
+test('SteamCMD printed layout tolerates unrelated unescaped quotes but keeps branch checks', () => {
+  for (const text of [printed(), printed().replaceAll('\t', '    ').replaceAll('\n', '\r\n'),
+    printed().replace('choose "local" mode', 'safe'),
+    printed().replace('"nested depot"', '"example "nested" depot"')]) {
+    assert.deepEqual(parseBranches(text, 42), [{ name: 'public', buildId: '401' }]);
+  }
+});
+
+test('printed branch lookup rejects ambiguity, bad structure and damaged protected data', () => {
+  const input = printed();
+  for (const text of [
+    input + '\n' + input, input + '\n}', input.replace('"42"\n{', '"99"\n{'),
+    input.replace('"appid"\t"42"', '"appid"\t"43"'),
+    input.replace('\t"depots"', '\t"Depots"\n\t{\n\t}\n\t"depots"'),
+    input.replace('\t\t"branches"', '\t\t"Branches"\n\t\t{\n\t\t}\n\t\t"branches"'),
+    input.replace('\t\t"branches"', '\t\t"branches"\t"other"\n\t\t"branches"'),
+    input.replace('\t\t"branches"', '\t\t\t"branches"'),
+    input.replace('"401"', '"401"\n\t\t\t\t"BuildID"\t"499"'),
+    input.replace('"401"', '"401"\n\t\t\t\t"description"\t"unescaped "quote" here"'),
+    input.replace('"401"', '"401"\n\t\t\t\t"pwdrequired"\t"1"'),
+    input.replace('"beta"', '"PUBLIC"'), input.replace('"beta"', '"beta"\t"value"\n\t\t\t"beta"'),
+    input.replace('\n\t}', ''), input.replace('\n}', ''), input.replace('"401"', '"401"\0'),
+    input.replace('choose "local" mode', 'comment" { "depots" "data'),
+  ]) assert.throws(() => parseBranches(text, 42), /metadata/);
+});
+
 const manifest = (options = '') => '"AppState" { "appid" "896660" "StateFlags" "4" "buildid" "200" ' + options + ' }';
 
 test('requires completed matching build and declared beta even when public and beta have the same build', () => {
@@ -64,4 +113,6 @@ test('requires completed matching build and declared beta even when public and b
     beta.replace('"test"', '"public"'), beta.replace('"buildid"', '"TargetBuildID" "201" "buildid"'),
   ]) assert.throws(() => verifyManifest(invalid, 896660, 'test', '200'), /metadata/);
   assert.throws(() => verifyManifest(beta, 896660, ''), /metadata/);
+  assert.throws(() => verifyManifest(manifest('\n\t"AppState" {}'), 896660, ''), /metadata/);
+  assert.throws(() => verifyManifest(manifest('"other" "bad "quote" here"'), 896660, ''), /metadata/);
 });
