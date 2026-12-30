@@ -3,6 +3,8 @@
 // Only a verified local launch may receive a tested badge. Never read these
 // results from imported plugin data or a server's stored configuration.
 const windows = new Map([
+  ['tf2', [232250, 'tested', 'Team Fortress 2 x86 build 27630350 loaded ctf_2fort. Private console status confirmed 0 of 24 slots. One quit released the lock and all loopback ports. UDP counts and client joins are unverified.']],
+  ['tf2_64bit', [232250, 'tested', 'Team Fortress 2 x64 build 27630350 loaded ctf_2fort. Private console status confirmed 0 of 24 slots. One quit released the lock and all loopback ports. UDP counts and client joins are unverified.']],
   ['l4d2', [222860, 'tested', 'Left 4 Dead 2 build 26770943 loaded c1m1_hotel. The private Windows console confirmed 0 of 4 co-op slots. One quit released its lock and loopback ports. UDP queries and client joins remain unverified.']],
   ['ins', [237410, 'partial', 'Insurgency build 20000984 started, but a listener bound beyond loopback. One quit released all ports and the lock. Use an isolated network until map readiness and private binding are confirmed.']],
   ['nmrih', [317670, 'failed', 'No More Room in Hell build 24996675 passed installation. The server reported a Steam library error and exited before map readiness. No client joined.']],

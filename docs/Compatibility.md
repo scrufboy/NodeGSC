@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **19 profiles passed isolated Windows tests on 18 distinct adapters.** The remaining 80 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **21 profiles passed isolated Windows tests on 20 distinct adapters.** The remaining 78 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -19,6 +19,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [All seven GoldSrc profiles](HLDS.md) loaded their assigned maps on loopback and stopped cleanly. The six failed first launches were retested on fresh installations. The private Windows console reader also returned the correct empty count on Condition Zero. The network query did not answer.
 - [Vintage Story](Dedicated-games.md) passed local TCP and UDP checks, a 9,846-file backup and recovery, and a second launch from the restored world. Authentication and client joins remain untested.
 - [Zombie Panic! Source](Source-games.md#zombie-panic-source) loaded the map and stopped on loopback. Player polling is disabled. Counts, password enforcement and client joins remain unverified.
+- [Team Fortress 2](Source-games.md#additional-windows-trials) passed separate 32-bit and 64-bit tests. Each server loaded ctf_2fort with 24 slots and quit cleanly.
 - [Left 4 Dead 2](Source-games.md#additional-windows-trials) passed the four-slot co-op launch, private console check and clean shutdown on loopback.
 - [Additional Source trials](Source-games.md#additional-windows-trials) found a non-loopback listener in Insurgency and an early exit in No More Room in Hell.
 - [Rising World](Frontier-games.md#rising-world-trial) created a world and quit cleanly. The listener check failed before readiness.
@@ -128,8 +129,8 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Squad | `SQ` | SteamCMD | Experimental |
 | Star Wars Jedi Knight: Jedi Academy | `JediAcademy` | Local import | Experimental |
 | Stormworks: Build and Rescue | `SW` | Local import | Experimental |
-| Team Fortress 2 | `TF2` | SteamCMD | Experimental |
-| Team Fortress 2 (64-bit) | `TF2_64bit` | SteamCMD | Experimental |
+| Team Fortress 2 | `TF2` | SteamCMD | Tested locally |
+| Team Fortress 2 (64-bit) | `TF2_64bit` | SteamCMD | Tested locally |
 | Team Fortress Classic | `TFC` | SteamCMD | Tested locally |
 | Terraria | `Terraria` | Local import | Experimental, partial test, check firewall |
 | The Forest | `TF` | Local import | Experimental |

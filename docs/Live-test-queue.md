@@ -12,6 +12,10 @@ Check the current public build, download size and required space for a second in
 
 Prefer an already prepared, licensed standalone Factorio copy with a small synthetic save when one is available. Keep relay, wildcard and public-listing candidates outside the loopback queue.
 
+## First Steam installation
+
+For a fresh SteamCMD instance that stores the entire installation together, Node GSC verifies the download and moves the staged folder into place on the same volume. It checks the inventory and file hashes again before exposing the game. Both passes report files checked and MiB read. This avoids a second full copy of the download. An existing installation still requires a separate instance for a version change. Folder imports keep their original files.
+
 ## Windows installation results
 
 Six anonymous Windows downloads supplied the expected server executables. All six were missing required setup. Node GSC now checks the listed files or directories before it starts copying the selected folder. If setup is missing, the error identifies what to prepare. Full validation of the private copy still runs before installation.
