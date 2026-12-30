@@ -31,7 +31,7 @@ const definitions = Object.freeze([
       files: ['gameinfo.txt', 'bin/server.dll', 'maps/de_dust2.bsp', 'steam.inf'],
     }),
   define('INSS', 581330, 'Insurgency', 'InsurgencyServer-Win64-Shipping.exe', 27102, 8, 12,
-    'Loopback bind. Farmhouse Checkpoint Security. No stats or public server token.'),
+    'Farmhouse Checkpoint Security requests loopback for gameplay. Query and other UDP sockets may bind to all network interfaces. Online sessions are possible without a server token.'),
   define('MORDHAU', 629800, 'Mordhau', 'MordhauServer-Win64-Shipping.exe', 7777, 16, 64,
     'Loopback bind on FFA The Pit. Slots are display only. Configure capacity in Game.ini.', {
       portSpan: 3, slotMode: 'display',
@@ -159,8 +159,8 @@ function launch({ cwd, server, password }, definition) {
   switch (d.code) {
     case 'CSGO': return source(server, password);
     case 'INSS':
-      return unreal('Farmhouse?Scenario=Scenario_Farmhouse_Checkpoint_Security?' + players,
-        '-' + bind, '-' + game, '-' + query);
+      return { ...unreal('Farmhouse?Scenario=Scenario_Farmhouse_Checkpoint_Security?' + players,
+        '-' + bind, '-' + game, '-' + query), sandstorm: true };
     case 'MORDHAU':
       return unreal('FFA_ThePit', '-' + bind, '-' + game, '-' + query, '-BeaconPort=' + (port + 2));
     case 'PS': return unreal(bind, game, query, 'FIXEDMAXPLAYERS=' + slots);

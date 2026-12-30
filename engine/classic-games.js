@@ -4,6 +4,7 @@
 // No scripts, installers, mod tools, hidden launchers or RCON commands.
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const catalogue = require('./builtins.json');
 
 function define(code, appId, file, defaultPort, defaultSlots, maxSlots, queryOffset, portSpan, description) {
@@ -105,10 +106,25 @@ function local(root) {
     }
     return dir(key);
   }
-  return { binary, inspect, text, folder };
+  // Empty files are valid here. Never read existing privilege records into
+  // the manager, and check both targets before creating either one.
+  function roles(create = false) {
+    const missing = [];
+    for (const name of ['Admin.txt', 'Mod.txt']) {
+      const target = path.join(root, name);
+      const file = stat(target);
+      if (!file) missing.push(target);
+      else check(file.isFile() && file.nlink === 1n);
+    }
+    if (create) for (const target of missing) {
+      fs.writeFileSync(target, '', { flag: 'wx', mode: 0o600 });
+    }
+  }
+  return { binary, inspect, text, folder, roles };
 }
 
 function blackwake(files) {
+  files.roles();
   const options = Object.create(null);
   for (const raw of files.text('Server.cfg').split('\n')) {
     const line = raw.split('//')[0].trim();
@@ -185,7 +201,25 @@ function complete(cwd, definition) {
   catch { return false; }
 }
 
-function launch({ cwd, server }, definition) {
+// The first host reads its newly created Admin.txt and Mod.txt before its
+// writers close. Prepare only empty, missing files in the installed copy.
+// Plain folder verification and a standalone plan never change the source.
+function prepareRoles(files, cwd, data, id) {
+  const root = path.dirname(cwd);
+  check(typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id) && path.basename(root) === id &&
+    path.basename(path.dirname(root)) === 'instances' && cwd === path.join(root, 'game') &&
+    data === path.join(root, 'data') && stat(data)?.isDirectory() &&
+    !stat(path.join(root, '.lwc-process.lock')) && !stat(path.join(root, '.lwc-switch')));
+  const raw = files.text('.lwc-stock.json');
+  const { initialDigest } = JSON.parse(raw);
+  check(typeof initialDigest === 'string' && /^[a-z0-9_-]{43}$/i.test(initialDigest));
+  const record = { version: 2, layout: 'installation', profile: 'bw', state: 'installed', initialDigest };
+  const checksum = createHash('sha256').update(JSON.stringify(record)).digest('base64url');
+  check(raw === JSON.stringify({ ...record, checksum }));
+  files.roles(true);
+}
+
+function launch({ cwd, data, server }, definition) {
   let def, files, cfg;
   try {
     def = trusted(definition);
@@ -208,7 +242,9 @@ function launch({ cwd, server }, definition) {
     switch (def.code) {
       // The Windows dedicated depot requires batch mode. A windowed process
       // can enter the client loading screen without starting a server.
-      case 'BW': return { ...spec, args: ['-batchmode', '-nographics', '-logFile', 'nodegsc-player.log'] };
+      case 'BW':
+        if (data !== undefined) prepareRoles(files, cwd, data, server.id);
+        return { ...spec, args: ['-batchmode', '-nographics', '-logFile', 'nodegsc-player.log'] };
       case 'TF': return { ...spec, args: [
         ...windowed, '-configfilepath', path.join(cwd, 'nodegsc-forest.cfg').replaceAll('\\', '/'),
         '-savefolderpath', privatePath('nodegsc-saves') + '/', '-serverip', '127.0.0.1',

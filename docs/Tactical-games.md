@@ -19,6 +19,12 @@ Here **P** denotes the game port. Ports are consecutive for local collision chec
 | `ConanExilesLegacy` · 443030 | Import the Windows [conan-exiles-legacy branch](https://steamdb.info/app/443030/depots/). Require the [UE4 package layout](https://steamdb.info/patchnotes/12135042/) and reject mixed [Enhanced containers](https://steamdb.info/patchnotes/27042000/). | [Game, pinger and query](https://www.conanexiles.com/dedicated-servers/) use P, P+1 and P+2. P defaults to 7777. Keep the database in `ConanSandbox/Saved` separate from Enhanced. |
 | `AstroColony` · 2662210 | [Windows dedicated image](https://steamdb.info/patchnotes/25418910/), [fixed game port and custom query](https://zap-hosting.com/en/help/articles/astrocolony-vps-installation). Keep the browser name under 30 ASCII characters. Review access and password settings before starting. | P must be 7777. Query uses 7778. Only one local instance on this bind. Slots are display only. Check [ServerSettings.ini](https://knowledge.wslatl.com/article/astro-colony/first-server-setup) and [dedicated saves](https://mintservers.com/knowledgebase/astro-colony-upload-download-save) under `AstroColony/Saved`. |
 
+## Sandstorm on Windows
+
+Build 27218373 loaded Farmhouse Checkpoint with no stats token. The gameplay port listened on loopback. The Steam query port and two other UDP sockets used all interfaces. The log showed online session activity. Restrict inbound access before testing. Public listing and client access remain unverified.
+
+A stop during startup timed out. A separate Ctrl+C sent to the verified server console shut the game down normally. Node GSC now checks the managed process, session, instance lock and exclusive console before sending that interrupt. It refuses a shared console. The new handler still needs a full live retest.
+
 ## Verification before promotion
 
 Run `node --test tests/tactical-games.test.js` for inert fixtures. No server program is executed. On a separate authorized Windows host, check each profile as follows.

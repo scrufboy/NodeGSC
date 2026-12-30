@@ -81,11 +81,19 @@ test('only the eight matching Windows catalogue rows are offered', () => {
   }
 });
 
+test('Sandstorm warns about wildcard query sockets and online sessions without a token', () => {
+  const { description } = definitions.find(d => d.code === 'INSS');
+  assert.match(description, /loopback for gameplay/);
+  assert.match(description, /Query and other UDP sockets may bind to all network interfaces/);
+  assert.match(description, /Online sessions are possible without a server token/);
+});
+
 for (const d of definitions) {
   test(d.code + ' uses the fixed foreground launch and private stop action', t => {
     const options = fixture(t, d);
     assert.equal(complete(options.cwd, d), true);
     const expected = { args: argv[d.code], env: {}, stopSignal: 'CTRL_C_EVENT' };
+    if (d.code === 'INSS') expected.sandstorm = true;
     if (d.code === 'CSGO') Object.assign(expected, { stopSignal: 'CONPTY_QUIT', stopLine: 'quit', redact: [options.password] });
     assert.deepEqual(launch(options, { ...d, shutdown: 'conpty' }), expected);
     assert.deepEqual(fs.readdirSync(options.data), []);

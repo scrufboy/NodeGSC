@@ -21,7 +21,7 @@ function header(dll, x86) {
 }
 const marker = 'fixture-marker-private';
 const onset = {
-  servername: 'Local test', port: 7777, ipaddress: 'localhost', maxplayers: 16, masterlist: false,
+  servername: 'Local test', port: 7777, ipaddress: '127.0.0.1', maxplayers: 16, masterlist: false,
   sandbox: true, vac: true, plugins: [], packages: ['arena'], password: marker,
 };
 const dayz = [
@@ -202,7 +202,7 @@ test('Onset matches file port and slots, preserves operator settings and only lo
 
 test('Onset rejects unapproved bindings, unsafe packages, unknown startup files and malformed config', t => {
   const f = fixture(t, 'onset');
-  for (const fields of [{ ipaddress: '0.0.0.0' }, { masterlist: true }, { plugins: ['other'] },
+  for (const fields of [{ ipaddress: 'localhost' }, { ipaddress: '0.0.0.0' }, { masterlist: true }, { plugins: ['other'] },
     { packages: ['../other'] }, { packages: ['arena', 'ARENA'] }, { packages: ['missing'] },
     { packages: ['nodegsc_stop'] }, { sandbox: false }, { vac: false }, { maxplayers: 100 }, { port: 1025 }]) {
     f.write('server_config.json', JSON.stringify({ ...onset, ...fields }));

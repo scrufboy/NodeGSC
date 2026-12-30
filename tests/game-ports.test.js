@@ -21,7 +21,7 @@ test('argument templates preserve token boundaries and omit absent groups',()=>{
 test('191 unique ports stay separate from the 99 server editions and preserve attribution',async()=>{
   const {ports,bundled}=await collect();
   assert.equal(ports.length,191);
-  assert.deepEqual(ports.filter(p=>p.launchEvidence).map(p=>p.code).sort(),["armareforger","automobilista2","avorion","bt","corekeeper","cs","cscz","dmc","dod","gmod","hivepzbeta","hl2dm","hlof","ins","l4d2","mcbe","nmrih","nucleardawn","projectzomboid","rcc","risingworld","terraria","tf2","tf2_64bit","tfc","vts","zps"]);
+  assert.deepEqual(ports.filter(p=>p.launchEvidence).map(p=>p.code).sort(),["armareforger","automobilista2","avorion","bt","corekeeper","cs","cscz","dmc","dod","gmod","hivepzbeta","hl2dm","hlof","ins","l4d2","mcbe","nmrih","nucleardawn","onset","projectzomboid","rcc","risingworld","terraria","tf2","tf2_64bit","tfc","vts","zps"]);
   assert.equal(new Set(ports.map(p=>p.code)).size,191);
   assert.equal(bundled.length,99);
   assert.equal(ports.filter(p=>p.adapter&&!p.adapter.startsWith('port-')).length,94);

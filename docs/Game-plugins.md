@@ -39,7 +39,9 @@ See the [Pavlov dedicated server instructions](https://pavlovwiki.com/index.php?
 
 ## Converted launch fixes
 
-- Ten attended Half-Life and Source plugins use fixed local network settings and validate the game DLL. Each requests loopback, LAN mode and no master registration. Verify actual listeners before use. Other game settings can override these requests.
+- Eleven attended Half-Life and Source plugins use fixed local network settings and validate the game DLL. Each requests loopback, LAN mode and no master registration. Verify actual listeners before use. Other game settings can override these requests.
+- [IOSoccer](https://steamdb.info/depot/673992/) and [Pirates, Vikings and Knights II](https://steamdb.info/depot/331031/) use the direct Windows x64 launcher and their own x64 game libraries. Install matching content with `8v8_vienna` and `bt_island` respectively.
+- The original [Insurgency mod](https://steamdb.info/depot/17702/) needs `ins_sinjar.bsp`, its matching `.imc2` and `.sps` files. The standalone Insurgency profile uses `market`.
 - [Dystopia](https://steamdb.info/app/17585/config/) uses the [Win32 server depot](https://steamdb.info/depot/806640/) in `bin/win32`. Install its content depot alongside the server files.
 - Half-Life Deathmatch needs its own `valve` game installation with Crossfire. HLDS is Steam app 90. The game ID is 70. The manager checks the existing ID and creates a missing `steam_appid.txt` in the private instance only at startup. It refuses conflicting IDs.
 

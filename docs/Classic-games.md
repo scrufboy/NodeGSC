@@ -30,7 +30,7 @@ password=<replace locally>
 
 The adapter also accepts the documented numeric friendly-fire, collision, fire spread, ship damage, team balance, ship speed, player update and global voice options. See [configuration examples](https://pingperfect.com/knowledgebase/583/Blackwake--Server-Configuration.html). Remove launcher scripts from the operational workflow. Use regular manager maintenance windows to accommodate long-session timing issues.
 
-Use `-batchmode -nographics` as specified in the shipped server guide. The Windows launcher now passes these flags directly. The original windowed trial started a process but failed to open a server socket. The manager requests a PID-only close after checking ownership. Keep restarts disabled until the game port, listing, match and save behavior have been verified on the actual host.
+Use `-batchmode -nographics` as specified in the shipped server guide. The Windows launcher now passes these flags directly. The original windowed trial started a process but failed to open a server socket. Two batch trials hit sharing violations while the server was creating its access lists. Node GSC now creates empty `Admin.txt` and `Mod.txt` files only when missing from the managed copy. Existing access lists and the original import folder stay intact. A full live retest is pending. The manager requests a PID-only close after checking ownership. Keep restarts disabled until the game port, listing, match and save behavior have been verified on the actual host.
 
 ## Brink
 

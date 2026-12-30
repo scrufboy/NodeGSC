@@ -11,10 +11,15 @@ const {createManager,settings}=require('../engine/manager');
 const modFiles={
   bms:'bms/bin/server.dll',doi:'doi/bin/server.dll',dystopia:'bin/win32/server.dll',
   hldm:'valve/dlls/hl.dll',insmod:'insurgency/bin/server.dll',l4d:'left4dead/bin/server.dll',
-  mcv:'vietnam/bin/win64/server.dll',pvkii:'pvkii/bin/server.dll',
+  iosoccer:'iosoccer/bin/x64/server.dll',mcv:'vietnam/bin/win64/server.dll',pvkii:'pvkii/bin/x64/server.dll',
   svencoop:'svencoop/dlls/server.dll',tf2_vr:'tfvr/bin/x64/server.dll',
 };
-const maps={hldm:'crossfire',svencoop:'_server_start',l4d:'l4d_hospital01_apartment',mcv:'mcv_camp',dystopia:'dys_vaccine'};
+const legacyMods={ageofchivalry:'ageofchivalry',alienswarm:'swarm',darkmessiahofmightandmagic:''};
+const maps={hldm:'crossfire',svencoop:'_server_start',l4d:'l4d_hospital01_apartment',mcv:'mcv_camp',dystopia:'dys_vaccine',
+  ageofchivalry:'aoc_siege',alienswarm:'lobby',bms:'dm_bounce',doi:'bastogne',insmod:'ins_sinjar',
+  iosoccer:'8v8_vienna',pvkii:'bt_island',tf2_vr:'ctf_2fort'};
+const mapFile=p=>(p.code==='tf2_vr'?'tf':p.sourceDir||legacyMods[p.code])+'/maps/'+maps[p.code];
+const win64=['iosoccer','pvkii','tf2_vr'];
 
 function directory(t){
   const root=fs.mkdtempSync(path.join(fs.realpathSync.native(__dirname),'qa-plugin-'));
@@ -26,44 +31,103 @@ function directory(t){
   });
   return root;
 }
-function fixture(root,p){
-  const cwd=path.join(root,'game');
-  const executable=path.join(cwd,p.executable);
-  fs.mkdirSync(path.join(root,'data'));
-  fs.mkdirSync(path.dirname(executable),{recursive:true});
+function inertImage(x86,dll=false){
   // Inert header for launcher validation only. No process is created.
   const header=Buffer.alloc(512);
   header.write('MZ'); header.writeUInt32LE(128,60);
-  header.write('PE',128); header.writeUInt16LE(0x8664,132);
-  header.writeUInt16LE(2,150);header.writeUInt16LE(0x20b,152);
-  if(p.code==='dystopia'){
-    header.writeUInt16LE(0x14c,132);header.writeUInt16LE(0x10b,152);
-  }
-  fs.writeFileSync(executable,header);
-  if(modFiles[p.code]){
-    const file=path.join(cwd,modFiles[p.code]);
-    fs.mkdirSync(path.dirname(file),{recursive:true});
-    header.writeUInt16LE(0x2002,150);
-    fs.writeFileSync(file,header);
-    if(p.code==='dystopia')for(const dll of ['engine.dll','dedicated.dll'])
-      fs.writeFileSync(path.join(cwd,'bin','win32',dll),header);
+  header.write('PE',128); header.writeUInt16LE(x86?0x14c:0x8664,132);
+  header.writeUInt16LE(dll?0x2002:2,150);header.writeUInt16LE(x86?0x10b:0x20b,152);
+  return header;
+}
+function put(cwd,relative,bytes='fixture'){
+  const file=path.join(cwd,relative);
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,bytes);
+}
+function fixture(root,p){
+  const cwd=path.join(root,'game');
+  fs.mkdirSync(path.join(root,'data'));
+  const legacy=Object.hasOwn(legacyMods,p.code);
+  const x86=p.code==='dystopia'||p.executable==='srcds.exe';
+  put(cwd,p.executable,inertImage(x86));
+  if(modFiles[p.code]||legacy){
+    const dir=legacy?legacyMods[p.code]:p.sourceDir;
+    const header=inertImage(x86,true);
+    put(cwd,modFiles[p.code]||(dir?dir+'/':'')+'bin/server.dll',header);
+    if(legacy||win64.includes(p.code)||p.code==='dystopia'){
+      const base=legacy?'bin/':p.code==='dystopia'?'bin/win32/':'bin/x64/';
+      for(const dll of ['engine.dll','dedicated.dll'])put(cwd,base+dll,header);
+    }
+    if(legacy||win64.includes(p.code)||['bms','doi','insmod'].includes(p.code))
+      put(cwd,dir?dir+'/gameinfo.txt':'GameInfo.txt');
+    if(p.code==='darkmessiahofmightandmagic')
+      for(const part of ['dir','000','001','002'])put(cwd,'vpks/depot_2144_'+part+'.vpk');
     if(maps[p.code]){
-      const map=path.join(cwd,p.sourceDir,'maps',maps[p.code]+'.bsp');
-      fs.mkdirSync(path.dirname(map),{recursive:true});
+      const map=mapFile(p);
+      if(p.code==='insmod')for(const ext of ['.imc2','.sps'])put(cwd,map+ext);
       const bytes=Buffer.alloc(1040);
       if(['hldm','svencoop'].includes(p.code))bytes.writeUInt32LE(30);else bytes.write('VBSP');
-      fs.writeFileSync(map,bytes);
+      put(cwd,map+'.bsp',bytes);
     }
   }
-  if (p.runtime) {
-    const file=path.resolve(p.code==='cryofall'?path.dirname(executable):cwd,p.runtime);
-    fs.mkdirSync(path.dirname(file),{recursive:true});
-    fs.writeFileSync(file,'inert');
-  }
+  if(p.runtime)put(cwd,p.code==='cryofall'?path.join(path.dirname(p.executable),p.runtime):p.runtime,'inert');
   return cwd;
 }
 const form=g=>({game:g.id,name:'QA Instance',world:'WorldOne',port:g.defaultPort,slots:g.defaultSlots});
-test('only the ten reviewed attended mod directories get a fixed local plan and matching DLL checks',async t=>{
+test('the bare Source SDK cannot identify any attended Windows game',t=>{
+  const dir=directory(t);
+  for(const x86 of [true,false]){
+    put(dir,x86?'srcds.exe':'srcds_win64.exe',inertImage(x86));
+    for(const dll of ['engine.dll','dedicated.dll'])put(dir,(x86?'bin/':'bin/x64/')+dll,inertImage(x86,true));
+  }
+  for(const mod of ['hl2','hl2mp'])put(dir,mod+'/gameinfo.txt');
+  put(dir,'sourcetest/bin/server.dll',inertImage(true,true));
+  assert.deepEqual(definitions.filter(g=>complete(dir,g)).map(g=>g.pluginCode),[]);
+  for(const g of definitions.filter(g=>/srcds/i.test(g.executable.win32)))
+    assert.equal(inspect(dir,g.pluginCode).ready,false,g.pluginCode);
+});
+test('each Source installation requires its own payload, matching binaries and unlinked files',t=>{
+  const games=definitions.filter(g=>/srcds/i.test(g.executable.win32));
+  for(const code of [...Object.keys(legacyMods),...win64,'insmod']){
+    const p=plugins.find(p=>p.code===code),g=games.find(g=>g.pluginCode===code);
+    const dir=fixture(directory(t),p),mod=legacyMods[code]??p.sourceDir;
+    const prefix=mod?mod+'/':'';
+    const x64=win64.includes(code);
+    const library=prefix+(x64?'bin/x64/':'bin/')+'server.dll';
+    const paths=[library,mod?prefix+'gameinfo.txt':'GameInfo.txt'];
+    if(code==='insmod')paths.push(mapFile(p)+'.imc2',mapFile(p)+'.sps');
+    else{
+      assert.equal(p.executable,x64?'srcds_win64.exe':'srcds.exe');
+      const bin=x64?'bin/x64/':'bin/';
+      paths.push(bin+'engine.dll',bin+'dedicated.dll');
+    }
+    if(maps[code])paths.push(mapFile(p)+'.bsp');
+    else paths.push('vpks/depot_2144_dir.vpk','vpks/depot_2144_002.vpk');
+    assert.deepEqual(games.filter(game=>complete(dir,game)).map(game=>game.pluginCode),[code]);
+    for(const name of paths){
+      const file=path.join(dir,name),bytes=fs.readFileSync(file);
+      fs.unlinkSync(file);
+      assert.equal(inspect(dir,code).ready,false,code+' missing '+name);
+      if(name.endsWith('.dll')){
+        fs.writeFileSync(file,inertImage(x64,true));
+        assert.equal(complete(dir,g),false,code+' mismatched '+name);
+      }
+      fs.writeFileSync(file,bytes);
+      const link=path.join(dir,'other');
+      fs.linkSync(file,link);
+      assert.equal(complete(dir,g),false,code+' linked '+name);
+      fs.unlinkSync(link);
+      assert.equal(complete(dir,g),true,code+' restored '+name);
+    }
+    if(code!=='insmod'){
+      // A consistent set of binaries can still be the wrong edition.
+      put(dir,p.executable,inertImage(x64));
+      for(const file of paths.filter(name=>name.endsWith('.dll')))put(dir,file,inertImage(x64,true));
+      assert.equal(complete(dir,g),false,code);
+    }
+  }
+});
+test('only reviewed attended mod directories get a fixed local plan and matching DLL checks',async t=>{
   assert.deepEqual(plugins.filter(p=>p.sourceDir).map(p=>p.code).sort(),Object.keys(modFiles).sort());
   for(const [code,library] of Object.entries(modFiles)){
     const p=plugins.find(p=>p.code===code);
@@ -88,7 +152,8 @@ test('only the ten reviewed attended mod directories get a fixed local plan and 
       assert.equal(result.stopSignal,'OPERATOR_EXIT');
     }
     if(maps[code]){
-      const file=path.join(dir,p.sourceDir,'maps',maps[code]+'.bsp');
+      assert.equal(p.map,maps[code]);
+      const file=path.join(dir,mapFile(p)+'.bsp');
       const valid=fs.readFileSync(file);
       fs.unlinkSync(file);
       assert.equal(inspect(dir,code).ready,false);
@@ -98,14 +163,12 @@ test('only the ten reviewed attended mod directories get a fixed local plan and 
       assert.equal(complete(dir,g),true);
     }
     const lib=path.join(dir,library);
-    const bytes=fs.readFileSync(lib);
+    const x86=fs.readFileSync(lib).readUInt16LE(132)===0x14c;
     fs.renameSync(lib,path.join(dir,'other.dll'));
     assert.equal(inspect(dir,code).ready,false);
     fs.copyFileSync(path.join(dir,p.executable),lib);
     assert.equal(complete(dir,g),false);
-    bytes.writeUInt16LE(code==='dystopia'?0x8664:0x14c,132);
-    bytes.writeUInt16LE(code==='dystopia'?0x20b:0x10b,152);
-    fs.writeFileSync(lib,bytes);
+    fs.writeFileSync(lib,inertImage(!x86,true));
     assert.equal(complete(dir,g),false);
   }
 });

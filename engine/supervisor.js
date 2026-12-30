@@ -158,7 +158,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
   }
 
   async function start(id, {
-    file, args = [], cwd, lockRoot = cwd, env = {}, stopLine, stopSignal,
+    file, args = [], cwd, lockRoot = cwd, env = {}, stopLine, stopSignal, sandstorm = false,
     timeoutMs = 30000, redact = [], crossplay = false, zomboid = false, requestStop, gmod, goldsrc, srcds, launcherJob, reserveTcp,
   }) {
     if (closing) throw new Error('The supervisor is shutting down.');
@@ -185,6 +185,10 @@ function createSupervisor({ onExit = () => {} } = {}) {
     const fixed=process.platform==='win32' && terminalStops.get(stopSignal);
     const useTerminal = !!fixed || privateQuit || privateShutdown || (process.platform === 'win32' && stopSignal === 'CTRL_C_EVENT');
     const useInterrupt = process.platform !== 'win32' && stopSignal === 'SIGINT';
+    if (sandstorm && (sandstorm !== true || process.platform !== 'win32' || stopSignal !== 'CTRL_C_EVENT' ||
+        cwd !== path.join(lockRoot, 'game') || !require('./sandstorm-stop').matches(file, lockRoot, id))) {
+      throw Error('Invalid Sandstorm launch settings.');
+    }
     if (!id || String(id).length > 200 || !path.isAbsolute(file) || !path.isAbsolute(cwd) || !path.isAbsolute(lockRoot) ||
         !Array.isArray(args) || args.some(arg => typeof arg !== 'string' || arg.includes('\0')) ||
         !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600000 ||
@@ -220,6 +224,12 @@ function createSupervisor({ onExit = () => {} } = {}) {
     // These servers detach their consoles after startup. Never route a stop
     // through generic keyboard input, a title match or the desktop.
     let readPlayers;
+    if (sandstorm) {
+      requestStop = pid => {
+        if (active.get(id)?.child !== child || pid !== child.pid || !lock.owns()) throw Error('Server process changed.');
+        return require('./sandstorm-stop').requestSandstormStop(pid, file, lockRoot, id);
+      };
+    }
     if(privateQuit && (goldsrc===true || srcds)){
       readPlayers=(map,slots)=>{
         if(!lock.owns())return null;

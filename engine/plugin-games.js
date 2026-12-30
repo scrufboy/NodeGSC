@@ -6,9 +6,12 @@ const path=require('node:path'), fs=require('node:fs');
 const {plugins}=require('./game-ports.json');
 const approved=new Map();
 const definitions=[];
-// Other mods can mount inherited or packed maps. Restrict the loose BSP
-// requirement to layouts with known standalone copies of the chosen map.
-const looseMaps=new Set(['hldm','svencoop','l4d','mcv','dystopia']);
+// A shared Source launcher can belong to the bare SDK or a different game.
+// Check the payload even for legacy recipes without a -game argument.
+const legacySource={ageofchivalry:'ageofchivalry',alienswarm:'swarm',darkmessiahofmightandmagic:''};
+const win64Source=new Set(['iosoccer','pvkii','tf2_vr']);
+const looseMaps=new Set(['hldm','svencoop','l4d','mcv','dystopia','ageofchivalry','alienswarm',
+  'bms','doi','insmod',...win64Source]);
 const trustedFile = file => typeof file==='string' && file.split('/').every(part =>
   /^[a-z0-9_][a-z0-9_ .-]*$/i.test(part) && !/[ .]$/.test(part) && !/^(?:aux|prn|con|nul|com\d|lpt\d)(?:\.|$)/i.test(part));
 for(const p of plugins) {
@@ -100,19 +103,39 @@ function prepareHalfLife(folder,game) {
 }
 function checkMod(folder,p,machine) {
   if(p.code==='hldm'&&!halfLifeMarker(folder))return false;
-  const mod=p.sourceDir;
+  const legacy=Object.hasOwn(legacySource,p.code);
+  const mod=legacy?legacySource[p.code]:p.sourceDir;
+  if(!legacy&&!mod)return false;
   const gold=p.code==='hldm'||p.code==='svencoop';
   if(p.code==='dystopia'){
     if(machine!==0x14c)return false;
     for(const dll of ['server.dll','engine.dll','dedicated.dll'])
       if(machineType(regular(folder,'bin/win32/'+dll),true)!==machine)return false;
   }else{
-    const library={hldm:'dlls/hl.dll',svencoop:'dlls/server.dll',mcv:'bin/win64/server.dll',
-      tf2_vr:'bin/x64/server.dll'}[p.code] || 'bin/server.dll';
-    if(machineType(regular(folder,mod+'/'+library),true)!==machine)return false;
+    const x64=win64Source.has(p.code);
+    const prefix=mod?mod+'/':'';
+    if(legacy||x64){
+      if(machine!==(x64?0x8664:0x14c)||p.executable!==(x64?'srcds_win64.exe':'srcds.exe'))return false;
+      for(const file of ['engine.dll','dedicated.dll'])
+        if(machineType(regular(folder,(x64?'bin/x64/':'bin/')+file),true)!==machine)return false;
+    }
+    if(legacy||x64||['bms','doi','insmod'].includes(p.code))
+      regular(folder,mod?prefix+'gameinfo.txt':'GameInfo.txt');
+    if(p.code==='darkmessiahofmightandmagic'){
+      // Root-level GameInfo and bin/server.dll alone are not unique to this game.
+      for(const part of ['dir','000','001','002'])regular(folder,'vpks/depot_2144_'+part+'.vpk');
+    }
+    const library={hldm:'dlls/hl.dll',svencoop:'dlls/server.dll',mcv:'bin/win64/server.dll'}[p.code]
+      || (x64?'bin/x64/server.dll':'bin/server.dll');
+    if(machineType(regular(folder,prefix+library),true)!==machine)return false;
   }
   if(!looseMaps.has(p.code))return true;
-  const file=regular(folder,mod+'/maps/'+p.map+'.bsp');
+  if(!/^[a-z0-9_]+$/i.test(p.map))return false;
+  // Team Fortress VR mounts the base TF2 map. The original Insurgency mod
+  // shares its DLL path with the later game but has different map sidecars.
+  const map=(p.code==='tf2_vr'?'tf':mod)+'/maps/'+p.map;
+  if(p.code==='insmod')for(const ext of ['.imc2','.sps'])regular(folder,map+ext);
+  const file=regular(folder,map+'.bsp');
   const fd=fs.openSync(file,'r');
   try {
     const head=Buffer.alloc(4);
@@ -128,7 +151,8 @@ function complete(folder,game) {
     if(!path.isAbsolute(folder)||path.relative(folder,fs.realpathSync.native(folder))||
         !fs.lstatSync(folder).isDirectory())return false;
     const machine=machineType(regular(folder,row.p.executable));
-    if(!machine||(row.p.sourceDir&&!checkMod(folder,row.p,machine)))return false;
+    const source=row.p.sourceDir||/(?:^|\/)srcds(?:_[a-z0-9]+)?\.exe$/i.test(row.p.executable);
+    if(!machine||(source&&!checkMod(folder,row.p,machine)))return false;
     const {runtime,code}=row.p;
     if(runtime)regular(folder,code==='cryofall'?'Binaries/Server/'+runtime:runtime);
     if(['fabricmc','spigot'].includes(code)){

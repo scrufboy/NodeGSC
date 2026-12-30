@@ -27,7 +27,7 @@ const definitions = Object.freeze([
   define('ArmaReforger', 1874900, 'ArmaReforgerServer.exe', 2001, 16, 128, 1, 2, 'udp', false,
     'Loopback Conflict on Everon. Name, slots and ports are pinned in the first local configuration. Stop sends Ctrl+C.'),
   define('ONSET', 1204170, 'OnsetServer.exe', 7775, 16, 64, 1, 3, 'both', true,
-    'Import a prepared Onset folder. Port is the file port. Query is +1 and players join at +2. Block inbound access in case localhost binding fails. Stop uses a local quit hook.'),
+    'Import a prepared Onset folder. Port is the file port. Query is +1 and players join at +2. Use 127.0.0.1 in server_config.json and restrict inbound traffic. Query UDP can bind to every interface. Stop uses a local quit hook.'),
   define('SDK2013', 244310, 'srcds.exe', 27015, 12, 32, 0, 2, 'both', true,
     'Import a complete 32-bit Source SDK Base 2013 server with mod_hl2mp. World selects an installed BSP map by name. Loopback only. Stop sends quit.'),
   define('ARMA3', 233780, 'arma3server_x64.exe', 2302, 16, 64, 1, 5, 'udp', true,
@@ -167,7 +167,7 @@ function onset(files) {
     }
   }
   const { port, maxplayers: slots, packages, plugins } = config;
-  check(config.ipaddress === 'localhost' && config.masterlist === false &&
+  check(config.ipaddress === '127.0.0.1' && config.masterlist === false &&
     config.sandbox === true && config.vac === true && Array.isArray(plugins) && !plugins.length);
   check(Number.isInteger(port) && port >= 1026 && port <= 65535);
   check(Number.isInteger(slots) && slots >= 1 && slots <= 64);

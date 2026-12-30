@@ -155,6 +155,78 @@ test('Blackwake accepts only the literal IPv4 loopback setting when useIp is sup
   }
 });
 
+async function installedBlackwake(t, existing = {}) {
+  const f = fixture(t, 'bw');
+  for (const [file, value] of Object.entries(existing)) f.write(file, value);
+  const id = require('node:crypto').randomUUID();
+  const root = path.join(path.dirname(f.cwd), 'instances', id);
+  for (const dir of ['game', 'data', 'backups']) fs.mkdirSync(path.join(root, dir), { recursive: true });
+  const data = path.join(root, 'data'), cwd = path.join(root, 'game');
+  const server = { id, game: 'bw', name: 'Local setup', port: 25001, slots: 16, world: 'Lab' };
+  const spec = (input = {}) => launch({ cwd, data, server, ...input }, f.def);
+  assert.equal(complete(f.cwd, f.def), true);
+  f.spec();
+  await require('../engine/folder-import').importFolder({
+    root, folder: f.cwd, profile: f.def, validate: complete,
+  });
+  return { f, server, root, cwd, data, spec, file: key => path.join(cwd, key) };
+}
+
+test('Blackwake creates two empty first-run files only inside its verified installation', async t => {
+  const { f, server, root, data, cwd, file, spec } = await installedBlackwake(t);
+  const roles = ['Admin.txt', 'Mod.txt'];
+  assert.ok(complete(cwd, f.def));
+  assert.throws(() => spec({ data: path.dirname(f.cwd) }));
+  assert.throws(() => spec({ server: { ...server, id: require('node:crypto').randomUUID() } }));
+  assert.throws(() => spec({ cwd: f.cwd }));
+  for (const key of roles) assert.ok(!fs.existsSync(file(key)) && !fs.existsSync(f.file(key)));
+  const markerFile = file('.lwc-stock.json');
+  const bytes = fs.readFileSync(markerFile);
+  fs.writeFileSync(markerFile, bytes.toString().replace('installed', 'staged'));
+  assert.throws(() => spec());
+  fs.writeFileSync(markerFile, bytes);
+  for (const key of ['.lwc-switch', '.lwc-process.lock']) {
+    fs.writeFileSync(path.join(root, key), '');
+    assert.throws(() => spec());
+    fs.unlinkSync(path.join(root, key));
+  }
+  for (const key of roles) assert.ok(!fs.existsSync(file(key)));
+  if (process.platform === 'win32' && process.arch === 'x64') {
+    const plan = await require('../engine/games').buildLaunch(root, server);
+    assert.equal(plan.stopSignal, 'WINDOW_CLOSE');
+  } else spec();
+  for (const key of roles) {
+    assert.ok(!fs.existsSync(f.file(key)));
+    assert.equal(fs.readFileSync(file(key)).length, 0);
+  }
+  assert.deepEqual(fs.readdirSync(data), []);
+  assert.equal(spec().stopSignal, 'WINDOW_CLOSE');
+});
+
+test('Blackwake preserves existing role records and never follows shared or redirected targets', async t => {
+  const records = Buffer.from('synthetic operator data\r\n');
+  const { f, spec, file, cwd, root } = await installedBlackwake(t, { 'Admin.txt': records });
+  spec();
+  assert.deepEqual(fs.readFileSync(f.file('Admin.txt')), records);
+  assert.deepEqual(fs.readFileSync(file('Admin.txt')), records);
+  assert.ok(!fs.existsSync(f.file('Mod.txt')));
+  fs.writeFileSync(file('Mod.txt'), records);
+  spec();
+  assert.deepEqual(fs.readFileSync(file('Mod.txt')), records);
+  fs.unlinkSync(file('Admin.txt'));
+  fs.unlinkSync(file('Mod.txt'));
+  fs.linkSync(f.file('Admin.txt'), file('Mod.txt'));
+  assert.equal(complete(cwd, f.def), false);
+  assert.throws(() => spec());
+  assert.ok(!fs.existsSync(file('Admin.txt')));
+  fs.unlinkSync(file('Mod.txt'));
+  fs.symlinkSync(path.join(root, 'data'), file('Mod.txt'), process.platform === 'win32' ? 'junction' : 'dir');
+  assert.equal(complete(cwd, f.def), false);
+  assert.throws(() => spec());
+  assert.ok(!fs.existsSync(file('Admin.txt')));
+  assert.deepEqual(fs.readFileSync(f.file('Admin.txt')), records);
+});
+
 test('Brink x86 pins local state, Objective versus and Aquarium without wrappers', t => {
   const f = fixture(t, 'brink');
   const profile = f.file('nodegsc-brink').replaceAll('\\', '/');

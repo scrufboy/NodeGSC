@@ -34,11 +34,15 @@ See Bohemia’s [server settings](https://community.bohemia.net/wiki/Arma_Reforg
 
 ## Onset
 
-Prepare `OnsetServer.exe`, `LICENSE.txt` and `server_config.json`. In the existing JSON set `ipaddress` to `localhost`, `masterlist` to false, `vac` and `sandbox` to true and `plugins` to an empty array. Set `port` to **manager port plus two** and `maxplayers` to the manager slot count, 1–64. The displayed server name comes from the file. The engine can fall back to all addresses when binding fails. Keep the firewall restriction in place.
+Keep `OnsetServer.exe`, `LICENSE.txt`, `server_config.json`, the shipped libraries and the `dotnet` directory together. In the existing JSON set `ipaddress` to `127.0.0.1`, `masterlist` to false, `vac` and `sandbox` to true and `plugins` to an empty array. Set `port` to **manager port plus two** and `maxplayers` to the manager slot count, 1–64. The displayed server name comes from the file. The Windows dedicated server rejected the hostname `localhost` during startup. The engine can fall back to all addresses when binding fails. Keep the firewall restriction in place.
 
 Use a `packages` array of trusted local names with a manifest or index script in each `packages/<name>/` folder. Leave `autostart/` empty. On launch, the manager adds `autostart/nodegsc_stop/package.json` and a short local Lua handler for `quit`. It calls the game’s exit API. Altered files or other autostart packages block launch. Test any package-specific saving separately.
 
 See [Windows setup](https://dev.playonset.com/wiki/DedicatedServer), [depot](https://steamdb.info/depot/1204171/), [server options and port offsets](https://dev.playonset.com/wiki/server_config), [package startup](https://dev.playonset.com/wiki/packages), [console events](https://dev.playonset.com/wiki/OnConsoleInput) and [ServerExit](https://dev.playonset.com/wiki/ServerExit).
+
+### Windows trial
+
+The first installation omitted `dotnet` and logged a C# initialization error. With the runtime included, the server reached listening state without startup errors. TCP file transfers and UDP gameplay used loopback. A dynamic TCP listener also used loopback. The Steam query port bound to all interfaces. The local Lua quit hook exited with code zero and freed every listener. No client joined or transferred files.
 
 ## Source SDK Base 2013
 

@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **32 profiles passed isolated Windows tests on 31 distinct adapters.** The remaining 67 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **33 profiles passed isolated Windows tests on 32 distinct adapters.** The remaining 66 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -62,7 +62,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Avorion | `AVORION` | SteamCMD | Tested locally, unlisted galaxy |
 | Barotrauma | `BT` | Local import | Tested locally, private lobby only |
 | Beasts of Bermuda | `BoB` | SteamCMD | Experimental |
-| Blackwake | `BW` | Local import | Experimental, partial test, batch-mode check pending |
+| Blackwake | `BW` | Local import | Experimental, launch failed, access file initialization failed |
 | Brink | `Brink` | Local import | Experimental |
 | Call of Duty: Black Ops III | `CodBo3` | Local import | Experimental |
 | Conan Exiles | `CE` | SteamCMD | Experimental |
@@ -95,7 +95,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Hurtworld | `Hurtworld` | Local import | Experimental |
 | Hytale | `Hytale` | Local import | Experimental |
 | Insurgency | `INS` | SteamCMD | Tested locally, protected TCP port |
-| Insurgency: Sandstorm | `INSS` | SteamCMD | Experimental |
+| Insurgency: Sandstorm | `INSS` | SteamCMD | Experimental, partial test, managed shutdown pending |
 | Left 4 Dead 2 | `L4D2` | SteamCMD | Tested locally |
 | Longvinter | `Longvinter` | Local import | Experimental |
 | Minecraft: All the Mods 10 | `ATM10` | Local import | Experimental |
@@ -110,7 +110,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | No More Room in Hell | `NMRIH` | SteamCMD | Tested locally, Broadway with matched Steam libraries |
 | No One Survived | `NoOneSurvived` | Local import | Experimental |
 | Nuclear Dawn | `NuclearDawn` | SteamCMD or dedicated folder | Tested locally, dedicated folder, downtown |
-| Onset | `ONSET` | Local import | Experimental |
+| Onset | `ONSET` | Local import | Tested locally, unlisted local startup |
 | Outlaws of the Old West | `OLOW` | SteamCMD | Experimental |
 | Over The Top: WWI | `OverTheTopWW2` | Local import | Experimental |
 | Plains of Pain | `PlanesOfPain` | Local import | Experimental |

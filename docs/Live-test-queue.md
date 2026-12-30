@@ -4,7 +4,7 @@ Check [game compatibility](Compatibility.md) for the latest results before choos
 
 ## Windows checks on 2026-12-30
 
-Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **64 profiles still need a first live server trial.** Of those, 45 require a prepared folder and 19 use SteamCMD. The two groups include 52 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 32 local passes, 1 failed and 2 partial trials.
+Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **62 profiles still need a first live server trial.** Of those, 44 require a prepared folder and 18 use SteamCMD. The two groups include 50 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 33 local passes, 2 failed and 2 partial trials.
 
 The Steam build column records anonymous branch lookups for all 84 entries with a Steam ID. It uses `public` except for the `latest_experimental` edition of 7 Days to Die. A folder import can have a Steam ID without supporting automated installation. A build number does not confirm access to the files or a successful launch.
 
@@ -41,9 +41,18 @@ These are folder imports. Verify each publisher’s instructions and permission 
 
 ### Additional Windows downloads
 
-- SteamCMD supplied the expected launcher and the manager built a launch plan for Avorion, Eco, Enshrouded, Rust, Beasts of Bermuda, Arma Reforger, Ground Branch, Astro Colony, Cubic Odyssey, Outlaws of the Old West, Insurgency Sandstorm and Mordhau. See the compatibility table for actual launch results. Eco failed during online authentication.
+- SteamCMD supplied the expected launcher and the manager built a launch plan for Avorion, Eco, Enshrouded, Rust, Beasts of Bermuda, Arma Reforger, Ground Branch, Astro Colony, Cubic Odyssey, Outlaws of the Old West, Insurgency Sandstorm, Mordhau and Squad 44. See the compatibility table for actual launch results. Eco failed during online authentication.
 - Direct Steam downloads supplied the Windows executables for Blackwake, Echoes of Elysium, Plains of Pain, Longvinter and The Forest. They still need game-specific settings. The Forest also needs an account token and a prepared save for this profile. Never copy a token into a report.
 - Nuclear Dawn required separate Windows, content and runtime downloads. The Windows server folder passed import and a local map trial. Risk of Rain 2 still has an empty public depot.
+
+### Folder checks and unavailable downloads
+
+- Windows downloads contained the expected launcher for Onset, Stormworks, Totally Accurate Battlegrounds, ASKA, HumanitZ, Reign of Kings, Hurtworld and Heat. These checks do not certify the game settings or a multiplayer session.
+- Black Ops III delivered its signed Windows launcher inside `UnrankedServer`. Select the prepared inner folder. A private configuration and restricted playlist are required before starting.
+- The validated Windows download for Pirates, Vikings and Knights II passed the dedicated executable, game library and `bt_island` map checks. Only its own plugin accepted it. A live session is pending.
+- Source SDK Base 2013 supplied the engine but lacked the required mod and map. The bare SDK has been checked against all 96 attended Windows entries. None accepted it as a game installation.
+- Steam declined anonymous requests for [Brink](https://www.splashdamage.com/news/brink-dedicated-server-files-available/), [Over The Top](https://fsegames.eu/guide/index.html), DayZ and Arma 3. Check the Steam Library Tools collection using an account with the required access. Do not use a retail client in place of a server.
+- The [public Risk of Rain 2 build](https://steamdb.info/app/1180760/depots/) returned no server content. Steam did not grant anonymous access to the older Windows manifest. No working installation was recovered.
 
 ## Acceptance checklist
 
@@ -198,7 +207,7 @@ Check the requested interface on every game, query, beacon and discovery socket.
 | --- | --- | --- | --- | --- | --- |
 | `CSGO` Counter-Strike: Global Offensive | Folder `srcds.exe` | 12426148 | 27015–27016 TCP + UDP | Import the original CS:GO SRCDS with compatible legacy assets. Confirm `de_dust2`, LAN mode, loopback and a private join password. | quit |
 | `SDK2013` Source SDK Base 2013 | Folder `srcds.exe` | 27428179 | 27015–27016 TCP + UDP | Prepare 32-bit `mod_hl2mp`. Use the installed BSP basename as World. Confirm that exact map, LAN mode and loopback. | quit |
-| `INSS` Insurgency: Sandstorm | SteamCMD `581330` | 27218373 | 27102–27103 UDP | Verify Farmhouse Checkpoint Security, loopback game and query sockets, no stats and no public server token. | Ctrl+C |
+| `INSS` Insurgency: Sandstorm | SteamCMD `581330` | 27218373 | 27102–27103 UDP | Retest private console shutdown on Farmhouse Checkpoint. Restrict the wildcard query and auxiliary UDP sockets. | Ctrl+C |
 | `MORDHAU` Mordhau | SteamCMD `629800` | 16147292 | 7777–7779 UDP | Load `FFA_ThePit` on loopback. Verify query +1, beacon +2 and native `Game.ini` capacity. The slot field is a label. | Ctrl+C |
 | `PS` Post Scriptum (Squad 44) | SteamCMD `746200` | 21989442 | 10027–10029 TCP + UDP | Check the Squad 44 rotation and loopback game plus both query sockets. Verify configured capacity against the native result. | Ctrl+C |
 | `SQ` Squad | SteamCMD `403240` | 27578323 | 7787–7791 TCP + UDP | Require a custom loopback server. Verify the selected rotation, game pair, query pair starting at +2 and beacon +4. | Ctrl+C |
@@ -217,7 +226,7 @@ Verify matching native settings before starting. Treat a pinned configuration mi
 | --- | --- | --- | --- | --- | --- |
 | `AVORION` Avorion | SteamCMD `565060` | 27407071 | 27000–27003 TCP + UDP | Confirm unlisted mode with Steam authentication. Restrict inbound traffic and check all four ports. Confirm the named galaxy reloads. | /stop |
 | `ArmaReforger` Arma Reforger | SteamCMD `1874900` | 26634883 | 2001–2002 UDP | Verify the pinned config, loopback and Conflict on Everon. Check game and query endpoints and whether local session storage resumes the same scenario. | Ctrl+C |
-| `ONSET` Onset | Folder `OnsetServer.exe` | 8141104 | 7775–7777 TCP + UDP | Verify the trusted local quit hook before starting. Require a private network even with localhost selected. Check file port, query +1 and game +2. | quit |
+| `ONSET` Onset | Folder `OnsetServer.exe` | 8141104 | 7775–7777 TCP + UDP | Verify the trusted local quit hook before starting. Select 127.0.0.1 and restrict inbound traffic on the wildcard query port. Check file port, query +1 and game +2. | quit |
 | `ARMA3` Arma 3 | Folder `arma3server_x64.exe` | 25600558 | 2302–2306 UDP | Use a licensed vanilla installation and private profile. Check pinned name and slots, loopback lobby, BattlEye and a visible close target. | Window |
 | `DAYZ` DayZ | Folder `DayZServer_x64.exe` | 27258642 | 2302–2306 UDP | Verify protected Chernarus configuration, BattlEye and private profile. Restrict inbound traffic. Check query +3 and wait for persistence before closing. | Window |
 | `BT` Barotrauma | Folder `DedicatedServer.exe` | 27568457 | 27015–27016 TCP + UDP | Use vanilla Barotrauma, private XML and local save path. Finish the round, save and verify that the campaign reopens. | quit |
