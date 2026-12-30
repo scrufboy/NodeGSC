@@ -18,7 +18,8 @@ const ui=pathToFileURL(path.join(__dirname,'ui','index.html')).href;
 fs.mkdirSync(home,{recursive:true});
 if(fs.realpathSync.native(home)!==home) throw Error('Refusing redirected app data.');
 app.setPath('userData',path.join(home,'profile'));
-app.setName('Serves-U-Right');
+app.setName('Node GSC');
+// Keep the Windows shell ID and profile paths stable for earlier installs.
 app.setAppUserModelId('Serves-U-Right.Desktop.Dev');
 const store=path.join(home,'fleet.json');
 let win,manager,tray,observer,links,watchTick,control,exiting=false,done=false;
@@ -76,12 +77,14 @@ async function init(){
       await fs.promises.rename(temp,store);
     }
   });
+  let practiceFailed=false;
   if(!fs.existsSync(store)){
     const {id}=await manager.act({action:'create',name:'Local test server',game:'practice',world:'TestWorld',port:27015,slots:10},'Setup');
-    await manager.act({action:'start',id},'Setup');
+    // A failed first-run demonstration must not prevent an operator opening the UI.
+    await manager.act({action:'start',id},'Setup').catch(()=>{practiceFailed=true;});
   }
   win=new BrowserWindow({width:1400,height:870,minWidth:980,minHeight:620,show:false,
-    title:'Serves-U-Right',backgroundColor:'#101316',autoHideMenuBar:true,
+    title:'Node GSC',backgroundColor:'#101316',autoHideMenuBar:true,
     titleBarStyle:'hidden',titleBarOverlay:{color:'#14171b',symbolColor:'#e5ebef',height:39},
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false,devTools:qa}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
@@ -149,7 +152,7 @@ async function init(){
       await manager.modAlert(id,count,staged);
       if(!qa && Notification.isSupported()){
         const slot=servers().find(s=>s.id===id)?.slot;
-        const toast=new Notification({title:'Serves-U-Right · Server #'+slot,body:staged+' staged · '+(count-staged)+' new upstream. Review updates in Mods.'});
+        const toast=new Notification({title:'Node GSC · Server #'+slot,body:staged+' staged · '+(count-staged)+' new upstream. Review updates in Mods.'});
         toast.on('click',show);toast.show();
       }
     }});
@@ -224,8 +227,8 @@ async function init(){
       return icon.then(i=>{
         if(!tray){
           tray=new Tray(i);
-          tray.setToolTip('Serves-U-Right • DEV');
-          tray.setContextMenu(Menu.buildFromTemplate([{label:'Show development manager',click:show},{type:'separator'},{label:'Exit development manager',click:()=>app.quit()}]));
+          tray.setToolTip('Node GSC · Game Server Control');
+          tray.setContextMenu(Menu.buildFromTemplate([{label:'Show Node GSC',click:show},{type:'separator'},{label:'Exit Node GSC',click:()=>app.quit()}]));
           tray.on('click',show);
         }
         win.hide();return true;
@@ -234,6 +237,9 @@ async function init(){
     win.hide();return true;
   });
   await win.loadURL(ui);
+  if(practiceFailed)void dialog.showMessageBox(win,{type:'warning',title:'Node GSC',
+    message:'The practice server could not start.',
+    detail:'Review Activity and Readiness before retrying. You can still configure your game servers.'}).catch(()=>{});
   if(!qa){
     void Promise.resolve(control.start()).catch(()=>{});
     watchTick=setInterval(()=>void links.tick(),60000);
@@ -250,14 +256,18 @@ async function quit(){
   exiting=true;
   try{
     const {servers}=manager.fleet();
-    if(servers.some(s=>s.task))throw Error('Wait for the current operation to finish.');
+    if(manager.busy())throw Error('Wait for the current operation to finish.');
     const running=servers.filter(s=>s.running);
     if(running.length && !qa){
       const choice=await dialog.showMessageBox(win,{type:'question',buttons:['Keep running','Stop and exit'],cancelId:0,defaultId:0,
-        message:'Stop '+running.length+' development server(s) and exit?',detail:'Backup settings apply. External servers are unaffected. Use the tray button to keep this app running.'});
+        title:'Exit Node GSC',
+        message:running.length===1?'Stop '+running[0].name+' and exit Node GSC?':'Stop '+running.length+' servers and exit Node GSC?',
+        detail:[...running.slice(0,6).map(s=>'#'+s.slot+'  '+s.name+'  ·  port '+s.port+(s.backupOnStop?'  ·  backup on stop':'')),
+          ...(running.length>6?['Plus '+(running.length-6)+' more in this window.']:[]),
+          '', 'Other managers and their servers will keep running. To hide this window, choose Keep running, then Tray.'].join('\n')});
       if(choice.response!==1){exiting=false;return;}
     }
-    if(manager.fleet().servers.some(s=>s.task))throw Error('Operation in progress.');
+    if(manager.busy())throw Error('Operation in progress.');
     for(const s of running)await manager.act({action:'stop',id:s.id},'Exit');
     await manager.close();clearInterval(watchTick);links?.close();control?.close();observer.close();tray?.destroy();done=true;app.quit();
   }catch(e){exiting=false;show();dialog.showErrorBox('Exit paused',e.expose?e.message:'Wait for operations to finish and check the activity log.');}
@@ -267,7 +277,8 @@ else{
   app.on('second-instance',()=>{if(win)show();});
   app.on('before-quit',event=>{if(!done&&manager){event.preventDefault();void quit();}});
   app.whenReady().then(init).catch(async e=>{
-    console.error('Desktop initialization failed:',e.name,e.message);
+    if(qa)console.error('Desktop initialization failed:',e.name);
+    else dialog.showErrorBox('Node GSC could not open','Check that your profile folder is accessible and writable. Keep your existing data in place. Close other copies before trying again.');
     if(manager)try{await manager.close();}catch{}
     app.exit(1);
   });

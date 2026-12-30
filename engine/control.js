@@ -8,7 +8,7 @@ const path = require('node:path');
 const {randomUUID} = require('node:crypto');
 const actions = Object.freeze({status:'Status',start:'Start',stop:'Stop',restart:'Restart',backup:'Backup'});
 const command = {
-  type:1, name:'sur', description:'Manage an allowed Serves-U-Right server slot',
+  type:1, name:'sur', description:'Manage an allowed Node GSC server slot',
   default_member_permissions:'0',
   options:[
     {type:3,name:'action',description:'Choose a permitted operation',required:true,
@@ -100,7 +100,8 @@ function storage(home,safeStorage) {
 
 function compatible(cmd) {
   const [a,s] = cmd.options || [];
-  return snowflake(cmd.id) && cmd.description === command.description &&
+  return snowflake(cmd.id) && (cmd.description === command.description ||
+    cmd.description === 'Manage an allowed Serves-U-Right server slot') &&
     cmd.default_member_permissions === '0' && cmd.options?.length === 2 &&
     a?.name === 'action' && a.type === 3 && a.required === true &&
     a.choices?.length === command.options[0].choices.length &&
@@ -342,7 +343,7 @@ function createControl({home,safeStorage,servers,enqueue,act,fetchImpl=globalThi
             send(6,{token:config.token,session_id:session.resume.id,seq:sequence});
           } else {
             send(2,{token:config.token,intents:0,properties:{
-              os:process.platform,browser:'Serves-U-Right',device:'Serves-U-Right',
+              os:process.platform,browser:'Node GSC',device:'Node GSC',
             }});
           }
         } else if (op === 11) waiting = false;

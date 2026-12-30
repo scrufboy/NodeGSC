@@ -1,8 +1,8 @@
-# Serves-U-Right
+# Node GSC
 
-Developer preview · 0.1.0-dev.6 · Windows x64
+Node Game Server Control · Public beta · 0.1.0-beta.1 · Windows x64
 
-Serves-U-Right is a local desktop manager for dedicated game servers. Electron runs the Node.js supervisor and a React interface. Each instance keeps its game files, saves and backups separate.
+Node GSC is a local desktop manager for dedicated game servers. Electron runs the Node.js supervisor and a React interface. Each instance keeps its game files, saves and backups separate.
 
 Try the [portable Windows download](../../releases) or build from source. See the [99-profile compatibility table](docs/Compatibility.md) before choosing a game.
 
@@ -18,7 +18,15 @@ Try the [portable Windows download](../../releases) or build from source. See th
 - Review Valheim packages from [Gale and r2modman](docs/Mods.md) and select updates for a stopped instance. Optional monitoring compares the installed, staged and published versions.
 - Follow the [adapter roadmap](docs/Adapter-roadmap.md) for unimplemented games.
 
-## Changes in dev.6
+## Switching from Serves-U-Right
+
+Stop managed servers cleanly and exit the old preview before opening `Node-GSC.exe`. The packaged beta uses the existing profile, server folders, saved Steam branch receipts and encrypted settings on the same Windows account. Keep those folders in place. Existing server names, custom alert templates and the Discord command `/sur` stay unchanged.
+
+Click **Tray** to hide the window while your games continue running. Exit identifies the servers managed by that window and asks before stopping them.
+
+## Included in this beta
+
+- Keep the manager open if the first practice launch fails. Exit now waits for the operator to finish a Steam branch lookup and retry.
 
 - Read YAML and JSON package lists in r2modman profiles. Duplicate, unlisted and disabled packages stay out of the install selection.
 - Stream large Valheim assets through a bounded buffer and recheck their identity and checksum before switching folders. The review allows files up to 512 MiB within a 4 GiB total.

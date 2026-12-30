@@ -1,4 +1,4 @@
-# Serves-U-Right adapter roadmap for 0.1.0-dev.6
+# Node GSC adapter roadmap for 0.1.0-beta.1
 
 Start with Garry's Mod to prove the Source console and query workflow. Follow with Counter-Strike 1.6 to test installation of game-specific content under a shared Steam ID. Together the two families cover 18 profiles. Test each profile independently.
 

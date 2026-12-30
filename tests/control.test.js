@@ -137,6 +137,7 @@ test('one guild-scoped command is registered without touching existing commands,
   assert.equal(posts()[0].url,commandList);
   assert.equal(posts()[0].opts.method,'POST');
   assert.equal(posts()[0].body.name,'sur');
+  assert.equal(posts()[0].body.description,'Manage an allowed Node GSC server slot');
   assert.equal(posts()[0].body.default_member_permissions,'0');
   assert.ok(!JSON.stringify(posts()[0].body).includes('PRIVATE'));
   socket.packet({op:1});
@@ -150,6 +151,13 @@ test('one guild-scoped command is registered without touching existing commands,
   assert.equal(second.status().state,'online');
   assert.equal(posts().length,1);
   second.close();
+  mock.commands.at(-1).description='Manage an allowed Serves-U-Right server slot';
+  const legacy = open();
+  legacy.start();
+  await ready();
+  assert.equal(legacy.status().state,'online');
+  assert.equal(posts().length,1);
+  legacy.close();
   mock.commands.pop();
   const third = open();
   third.start();

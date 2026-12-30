@@ -126,7 +126,7 @@ function Editor({s,data,preset,save,close,busy,error}){
  <label>Server name<input autoFocus required maxLength={64} placeholder="Name this instance" {...prop('name')}/></label>
  <div className="fields"><label>World<input required disabled={!!s} {...prop('world')}/></label><label>Base port<input type="number" min="1024" max="65534" required {...prop('port')}/></label><label>Slots<input type="number" min="1" max={game(data,v).maxSlots||254} required {...prop('slots')}/></label></div>
  <label className="row"><input type="checkbox" checked={v.backupOnStop} onChange={e=>set({...v,backupOnStop:e.target.checked})}/>Back up the world after a clean stop</label>
- <label className="row"><input type="checkbox" checked={!!v.autoStart} onChange={e=>set({...v,autoStart:e.target.checked})}/>Start when Serves-U-Right opens</label>
+ <label className="row"><input type="checkbox" checked={!!v.autoStart} onChange={e=>set({...v,autoStart:e.target.checked})}/>Start when Node GSC opens</label>
  <label>Restart schedule · {data.zone}<input placeholder="Optional cron, e.g. 0 6 * * *" {...prop('schedule')}/></label>
  <div className="row">{[['Off',''],['Daily at 6 am','0 6 * * *'],['Every 6 hours','0 */6 * * *'],['Sundays','0 6 * * 0']].map(([l,a])=><button type="button" key={l} className={'compact '+(a===v.schedule?'on':'')} onClick={()=>set({...v,schedule:a,backupOnStop:a?true:v.backupOnStop})}>{l}</button>)}</div>
  <small>{next}</small>
@@ -225,10 +225,10 @@ function App(){
  {tab==='Console'?<div className="split"><Console key={s.id} s={s} logs={d.logs||[]} run={run}/>
  <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Last backup" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt||s.latest)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={busy||s.running||s.blocked||!!s.task||archived||(!data.live&&s.game!=='practice')} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
  :tab==='Backups'?backups:tab==='History'?<EventLog rows={d.events||[]}/>:<div className="pad"><Row k="Local time zone" v={data.zone}/><Row k="Restart schedule" v={s.schedule||'Manual only'}/><Row k="Next run" v={stamp(s.next)}/><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Offline backup" v={s.nextBackup?stamp(s.nextBackup):'Off'}/><Row k="Scheduled update" v={s.updateOnRestart?'Enabled':'Off'}/><Row k="Restart when empty only" v={s.deferIfPlayers?'Yes':'No'}/>
- <p>Schedules run while Serves-U-Right is open. Missed jobs are recorded and skipped. Offline backups never stop a running game.</p>
+ <p>Schedules run while Node GSC is open. Missed jobs are recorded and skipped. Offline backups never stop a running game.</p>
  <div className="row"><button onClick={()=>open({type:'policy',s})} disabled={busy||archived||s.blocked}><CalendarClock/>Edit schedule</button>{!archived&&<button disabled={s.running} onClick={()=>confirm('archive',{},'Hide this server and suspend its schedule? All files stay in place.')}><Archive/>Archive</button>}</div></div>}
  </section>;
- return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>Serves-U-Right</strong><label>DEV</label><span>Game Server Manager</span><button className="bare" onClick={()=>api.tray()} title="Minimize to tray"><PanelBottomClose/>Tray</button></header>
+ return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>Node GSC</strong><label>BETA</label><span>Game Server Control</span><button className="bare" onClick={()=>api.tray()} title="Minimize to tray"><PanelBottomClose/>Tray</button></header>
  <aside><h4>Workspace</h4>{pages.map(([p,I])=>nav(p,I))}
  <h4>On this tower</h4>
  <div className="hostlist">{h?<><div className="local"><span className={'dot '+(h.managerRunning?'ok':'')}/>WindowsGSM<small>{h.managerRunning?'Detected':'Not detected'}</small></div>{extern.map(x=><button key={x.pid} onClick={()=>go('Performance')}><span className="dot ok"/><div>{x.name}<small>PID {x.pid} · Read-only</small></div></button>)}</>:<small>Checking processes…</small>}</div>

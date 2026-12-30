@@ -1,4 +1,4 @@
-# Serves-U-Right | Project Zomboid Build 42 verification
+# Node GSC | Project Zomboid Build 42 verification
 
 ## Windows x64, 29 December 2026
 

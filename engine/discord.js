@@ -35,7 +35,7 @@ function message(report, event, match) {
   if (!report) {
     if (name !== name.trim() || !displayName.test(name)) return;
     return {
-      content:'Serves-U-Right · `' + name + '` · ' + action + ' · ' + result,
+      content:'Node GSC · `' + name + '` · ' + action + ' · ' + result,
       allowed_mentions, flags:4,
     };
   }

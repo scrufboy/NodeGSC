@@ -7,7 +7,7 @@ const { createDiscord, validWebhook, publicText, labels, results, games } = requ
 
 const standard = Object.fromEntries(Object.keys(labels).map(key => [key,'{event} · {result}']));
 const presets = {
-  standard:{sender:'Serves-U-Right',brand:'Serves-U-Right',titles:standard},
+  standard:{sender:'Node GSC',brand:'Node GSC',titles:standard},
   munin:{sender:'Munin',brand:'LWC · Munin',titles:{
     ...standard, start:'{server} · Launch', ready:'{server} · World ready', stop:'{server} · Shutdown',
     restart:'{server} · Restart', exit:'{server} · Unexpected exit', backup:'{server} · World backup',

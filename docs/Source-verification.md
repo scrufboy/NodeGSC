@@ -1,4 +1,4 @@
-# Serves-U-Right | Garry’s Mod dedicated server verification contract
+# Node GSC | Garry’s Mod dedicated server verification contract
 
 ## Windows pilot results
 

@@ -17,6 +17,21 @@ test('catalogue checks require SteamCMD and do not create or change instances',a
  assert.deepEqual(m.fleet().servers,[]);
 });
 
+test('a standalone branch query blocks exit until success or failure even without a server row',async t=>{
+ const m=await fixture(t,{live:true,steam:'fixture'});
+ const installer=require('../engine/installer');
+ let complete;
+ t.mock.method(installer,'catalogBranches',()=>new Promise((resolve,reject)=>{complete={resolve,reject};}));
+ for(const fail of [false,true]){
+  assert.equal(m.busy(),false);
+  const request=m.act({action:'catalogBranches',code:'RUST',appId:258550});
+  assert.equal(m.fleet().servers.length,0);
+  assert.equal(m.busy(),true);
+  if(fail){complete.reject(Error('offline'));await assert.rejects(request);}
+  else{complete.resolve([]);assert.deepEqual(await request,[]);}
+  assert.equal(m.busy(),false);
+ }
+});
 test('the assigned Steam branch is fixed for each instance and distribution cannot cross it',async t=>{
  const m=await fixture(t);
  const a=await m.act({...config,action:'create',branch:'default_old'});

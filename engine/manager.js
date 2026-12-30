@@ -453,6 +453,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
       return track(record(s,'modsAvailable','ok','Monitor',count+' mod updates · '+staged+' staged · '+(count-staged)+' upstream. Review in Mods.'));
     }
   }
-  return {fleet,detail,act,tick,close,connectSteam,joinCode,modAction,modAlert};
+  // Steam catalogue queries do not own a server row, but still hold a job.
+  return {fleet,detail,act,tick,close,connectSteam,joinCode,modAction,modAlert,busy:()=>jobs.size>0};
 }
 module.exports={createManager,nextTime,settings};

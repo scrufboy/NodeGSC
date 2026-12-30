@@ -62,7 +62,7 @@ test('confirmed delivery sends only display name and enumerated event metadata',
     assert.deepEqual(options.headers, { 'Content-Type': 'application/json' });
     const body = JSON.parse(options.body);
     assert.deepEqual(body, {
-      content: "Serves-U-Right · `Captain's Realm 2` · restart · failed",
+      content: "Node GSC · `Captain's Realm 2` · restart · failed",
       allowed_mentions: { parse: [] },
       flags: 4,
     });
