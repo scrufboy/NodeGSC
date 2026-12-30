@@ -9,6 +9,8 @@ const {createHash} = require('node:crypto');
 
 const STATE = '.lwc-addons.json';
 const LOCK = '.lwc-switch';
+const AZUMATT = 'Azumatt-MaxPlayerCount';
+const LIMIT_FILE = 'Azumatt.MaxPlayerCount.cfg';
 const PRIVATE = {mode: 0o700};
 const ID = /^[A-Za-z0-9_]{1,64}-[A-Za-z0-9_]{1,64}$/;
 const VER = /^(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/;
@@ -275,18 +277,26 @@ async function inspect(root,profile,locked=false,running=false) {
   const state=await loadState(ctx.root), flags=await profileState(ctx.profile);
   const budget=freshBudget(), current=new Map(), dlls=new Map();
   const rows=[], details=new Map();
-  let skipped=0;
+  let skipped=0,limitDlls=0;
   if (ctx.plugins) for (const name of await names(ctx.dest)) {
     const file=path.join(ctx.dest,name), key=lower(name);
     const s=await stat(file);
     if (s.isDirectory()) {
       await directory(file);
       const tree=await inventory(file,false,budget);
-      for (const f of tree.files) if (/\.dll$/i.test(f.rel)) dlls.set(lower(path.basename(f.rel)),key);
+      for (const f of tree.files) if (/\.dll$/i.test(f.rel)) {
+        const dll=lower(path.basename(f.rel));
+        dlls.set(dll,key);
+        if(dll==='maxplayercount.dll')limitDlls++;
+      }
       const hash=fingerprint(tree.files), owned=state.records.get(key);
-      current.set(key,{hash,version:owned?.id===name && owned.hash===hash && !tree.protectedFile ? owned.version : null});
+      const version=owned?.id===name && owned.hash===hash && !tree.protectedFile ? owned.version : null;
+      current.set(key,{hash,version});
+      if(version && name===AZUMATT && !tree.disabled && tree.files.some(f=>f.rel==='MaxPlayerCount.dll' && f.size>0))
+        ctx.limitInstalled=true;
     } else {
       if (/\.dll$/i.test(name)) dlls.set(key,key);
+      if(key==='maxplayercount.dll')limitDlls++;
       current.set(key,{hash:null,version:null});
     }
   }
@@ -341,11 +351,60 @@ async function inspect(root,profile,locked=false,running=false) {
       return !dependency || !['install','update'].includes(dependency.status) || compare(dependency.version,d.version)<0;
     });
   }
+  ctx.limitInstalled=ctx.limitInstalled && limitDlls===1;
   return {ctx,state,details,output:{revision,manager:flags.manager,loader:ctx.loader,items:rows,skipped}};
 }
 
-async function preview({root,profile,running=false}) {
-  try{return (await inspect(root,profile,false,running===true)).output;}catch(error){throw sanitized(error);}
+// This is a separate approval. Never copy profile configuration, create a
+// missing setting or accept the new count from a renderer or a manifest.
+async function capacityPlan(review,capacity) {
+  const {ctx,details,output}=review;
+  const {slots,game,revision}=capacity||{};
+  const max=game==='valheim-crossplay'?10:game==='valheim'?64:0;
+  const installed=details.get(lower(AZUMATT))?.item;
+  if(!max || !Number.isSafeInteger(slots) || slots<1 || !Number.isSafeInteger(revision) || revision<0 ||
+     !ctx.limitInstalled || installed?.id!==AZUMATT || !['current','update'].includes(installed.status)) return null;
+  const summary={slots,max,serverRevision:revision,status:'unavailable'};
+  try {
+    const dir=path.join(ctx.bep,'config'), file=path.join(dir,LIMIT_FILE);
+    await directory(dir);
+    check((await names(dir)).includes(LIMIT_FILE));
+    const before=await read(file,false);
+    const text=before.toString('utf8');
+    check(Buffer.from(text,'utf8').equals(before) && !/[\0]|\r(?!\n)/.test(text));
+    const lines=text.split('\n');
+    let previous;
+    for(let i=0;i<lines.length;i++){
+      if(!/^\s*MaxPlayerCount\s*=/i.test(lines[i]))continue;
+      const field=/^([\t \uFEFF]*MaxPlayerCount[\t ]*=[\t ]*)([1-9]\d?)([\t ]*\r?)$/.exec(lines[i]);
+      check(field && previous===undefined && Number(field[2])<=64);
+      previous=Number(field[2]);
+      lines[i]=field[1]+slots+field[3];
+    }
+    check(previous!==undefined);
+    summary.current=previous;
+    if(slots>max)summary.status='range';
+    else if(previous===slots)summary.status='matched';
+    else if(ctx.loader && ((await stat(file)).mode & 0o222n)!==0n){
+      const hash=digest(before), after=Buffer.from(lines.join('\n'),'utf8');
+      check(after.length<=MB);
+      summary.status='ready';
+      summary.revision=digest(JSON.stringify(['capacity',output.revision,game,slots,revision,hash]));
+      return {summary,file,hash,after};
+    }
+  }catch{ /* A protected or unreadable setting must never block normal package review. */ }
+  return {summary};
+}
+
+async function preview({root,profile,running=false,capacity}) {
+  try{
+    const review=await inspect(root,profile,false,running===true);
+    if(capacity && running!==true) {
+      const limit=await capacityPlan(review,capacity);
+      if(limit)review.output.capacity=limit.summary;
+    }
+    return review.output;
+  }catch(error){throw sanitized(error);}
 }
 
 // Background read-only checks use the last verified installation receipts and
@@ -432,7 +491,7 @@ async function verifyTree(dir,hash) {
   check(fingerprint(checkTree.files)===hash,'A package changed during installation.');
 }
 
-async function commit(review,order) {
+async function commit(review,order,repair=null) {
   const {ctx,state,output}=review;
   // The existing storage guard prevents launch during a switch and after an
   // interruption. Keep both trees if a rollback cannot be proved complete.
@@ -447,6 +506,10 @@ async function commit(review,order) {
     if(exists) {
       await fs.rename(to,old);
       step.backed=true;
+      if(repair){
+        check(digest(await read(old,false))===repair.plan.hash,'The slot settings changed. Refresh and compare again.');
+        check(!await stat(path.join(ctx.root,'.lwc-process.lock'),true),'Server is no longer stopped.');
+      }
     }
     check(!await stat(to,true));
     await fs.rename(from,to);
@@ -455,6 +518,24 @@ async function commit(review,order) {
   try {
     await fs.mkdir(added,PRIVATE);
     await fs.mkdir(previous,PRIVATE);
+    if(repair){
+      // Reuse the package switch lock, verification, rollback and cleanup.
+      // No plugin tree or receipt is changed by a limit-only operation.
+      const {capacity,plan}=repair;
+      const staged=path.join(added,LIMIT_FILE), old=path.join(previous,LIMIT_FILE);
+      await write(staged,plan.after);
+      const fresh=await inspect(ctx.root,ctx.profile,true);
+      const now=await capacityPlan(fresh,capacity);
+      check(now?.summary.status==='ready' && now.summary.revision===plan.summary.revision,
+        'The server, profile or slot settings changed. Refresh before approving again.');
+      check(!await stat(path.join(ctx.root,'.lwc-process.lock'),true),'Server is no longer stopped.');
+      await swap(staged,plan.file,old,true);
+      check(digest(await read(old,false))===plan.hash);
+      await directory(path.dirname(plan.file));
+      check((await read(plan.file,false)).equals(plan.after),'Could not verify the saved slot limit.');
+      done=true;
+      return;
+    }
     const records=new Map(state.records);
     for (const d of order) {
       await stage(d,path.join(added,d.item.id));
@@ -490,6 +571,12 @@ async function commit(review,order) {
   } catch(error) {
     try {
       for(const step of journal.reverse()) {
+        if(repair){
+          await directory(path.dirname(step.to));
+          // Preserve both versions for recovery on a competing edit.
+          if(step.switched)check((await read(step.to,false)).equals(repair.plan.after));
+          else if(step.backed)check(!await stat(step.to,true));
+        }
         if(step.switched) await fs.rename(step.to,step.from);
         if(step.backed) await fs.rename(step.old,step.to);
       }
@@ -513,10 +600,18 @@ async function commit(review,order) {
   }
 }
 
-async function apply({root,profile,revision,packages,stopped}) {
+async function apply({root,profile,revision,packages,stopped,capacity,approveCapacity=false}) {
   try {
     check(stopped===true,'Stop the Valheim server before applying add-ons.');
     const review=await inspect(root,profile);
+    if(approveCapacity===true){
+      check(Array.isArray(packages) && packages.length===0,'Review the slot change separately from package updates.');
+      const plan=await capacityPlan(review,capacity);
+      check(plan?.summary.status==='ready' && plan.summary.revision===revision,
+        'The server, profile or slot settings changed. Refresh before approving again.');
+      await commit(review,[],{capacity,plan});
+      return {installed:0,updated:0,files:1,slots:plan.summary.slots};
+    }
     check(review.output.revision===revision,'Profile or server changed. Refresh and review the selection again.');
     const order=approvedPlan(review.details,packages);
     await commit(review,order);

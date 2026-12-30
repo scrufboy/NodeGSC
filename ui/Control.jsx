@@ -32,6 +32,7 @@ export function Control({data}) {
     if (busy || edited || !saved?.enabled || confirm) return;
     let active = true;
     const timer = setInterval(() => {
+      if (document.hidden) return;
       api.control().then(next => {if (active) load(next);}).catch(() => {});
     }, 6000);
     return () => {active = false; clearInterval(timer);};

@@ -3,6 +3,7 @@
 // Only a verified local launch may receive a tested badge. Never read these
 // results from imported plugin data or a server's stored configuration.
 const windows = new Map([
+  ['egs', [530870, 'partial', 'A password-protected, unlisted trial created a world and started a playfield. Game TCP and UDP listened on all interfaces. Ctrl+C timed out. The dedicated server and playfield required forced shutdown. The lock and ports cleared. No client joined.']],
   ['bt', [1026340, 'tested', 'Build 27568457 started with a password, authentication required, listing off and UPnP off. UDP used all interfaces and TCP used loopback on the game port. One quit released the process and sockets. Campaign saves, client joins and the query port remain unverified.']],
   ['mcbe', [null, 'tested', 'Bedrock 1.26.66.1 initialized a world, signed in to NetherNet, accepted a loopback TCP connection and saved on stop with exit code zero. UDP 7551 bound on all interfaces. Gameplay UDP, client joins and recovery remain unverified.']],
   ['sdtd', [294420, 'failed', 'Stable build 27247313 reached Navezgane startup and loopback control on two attempts. Epic device registration returned NoLoginTicket before gameplay both times. Exit code zero preceded any save or manager stop. The process, sockets and lock cleared. No client joined.']],

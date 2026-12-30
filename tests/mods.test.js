@@ -33,6 +33,141 @@ async function fixture(t){
   return {base,root,game,profile,src,dst,pkg,opts,scan,install};
 }
 
+async function capacityFixture(t) {
+  const f=await fixture(t);
+  const id='Azumatt-MaxPlayerCount';
+  const relative=path.join('BepInEx','config','Azumatt.MaxPlayerCount.cfg');
+  const config=path.join(f.game,relative), profileConfig=path.join(f.profile,relative);
+  const body='\uFEFF[General]\r\n# MaxPlayerCount = 3\r\nMaxPlayerCount \t= 1  \r\nKeep = private text\r\n';
+  const capacity={game:'valheim',slots:64,revision:5};
+  await f.pkg(id);
+  await file(path.join(f.game,'BepInEx','core','BepInEx.dll'),'loader');
+  await file(profileConfig,'MaxPlayerCount = 33');
+  await file(config,body);
+  await f.install([id]);
+  const review=(extra={})=>preview({...f.opts,capacity,...extra});
+  const repair=(revision,extra={})=>apply({...f.opts,capacity,revision,packages:[],approveCapacity:true,stopped:true,...extra});
+  return {...f,id,config,profileConfig,body,capacity,review,repair};
+}
+
+test('separate stopped-only limit approval edits one field, preserving BOM, comments, CRLF, profile and plugin receipts',async t=>{
+  const f=await capacityFixture(t);
+  const receipt=path.join(f.root,'.lwc-addons.json'), initial=await fs.readFile(receipt);
+  const view=await f.review(), limit=view.capacity;
+  assert.equal(limit.status,'ready');
+  assert.equal(limit.current,1);
+  assert.equal(limit.slots,64);
+  assert.doesNotMatch(JSON.stringify(view),/private text|fixture|\.cfg|\.dll/);
+  assert.notEqual(limit.revision,view.revision);
+  await assert.rejects(f.repair(view.revision),/Refresh/);
+  await assert.rejects(f.repair(limit.revision,{packages:[f.id]}),/separately/);
+  await assert.rejects(f.repair(limit.revision,{approveCapacity:false}));
+  await assert.rejects(f.repair(limit.revision,{stopped:false}),/Stop/);
+  assert.equal(await fs.readFile(f.config,'utf8'),f.body);
+  assert.deepEqual(await f.repair(limit.revision),{installed:0,updated:0,files:1,slots:64});
+  assert.equal(await fs.readFile(f.config,'utf8'),f.body.replace('= 1  ','= 64  '));
+  assert.equal(await fs.readFile(f.profileConfig,'utf8'),'MaxPlayerCount = 33');
+  assert.deepEqual(await fs.readFile(receipt),initial);
+  assert.equal((await f.review()).capacity.status,'matched');
+  await assert.rejects(f.repair(limit.revision),/Refresh/);
+  assert.equal(await exists(path.join(f.root,'.lwc-switch')),false);
+});
+
+test('slot approval binds the manager revision, game, server config, profile and process lock',async t=>{
+  const f=await capacityFixture(t);
+  const revision=(await f.review()).capacity.revision;
+  for(const changed of [{slots:9},{revision:6},{game:'valheim-crossplay'},{game:'practice'}]){
+    await assert.rejects(f.repair(revision,{capacity:{...f.capacity,...changed}}),/Refresh/);
+  }
+  const lock=path.join(f.root,'.lwc-process.lock');
+  await file(lock,'busy');
+  assert.equal((await f.review({running:true})).capacity,undefined);
+  await assert.rejects(f.repair(revision),/lock/);
+  await fs.unlink(lock);
+  await f.pkg('Team-Other');
+  await assert.rejects(f.repair(revision),/Refresh/);
+  const fresh=(await f.review()).capacity.revision;
+  const edited=f.body+'Local = changed\r\n';
+  await file(f.config,edited);
+  await assert.rejects(f.repair(fresh),/Refresh/);
+  assert.equal(await fs.readFile(f.config,'utf8'),edited);
+  await f.repair((await f.review()).capacity.revision);
+  assert.equal(await fs.readFile(f.config,'utf8'),edited.replace('= 1  ','= 64  '));
+});
+
+test('capacity respects crossplay and Steam limits, and ignores dormant, unowned and edited mod files',async t=>{
+  const f=await capacityFixture(t);
+  for(const [game,slots,status] of [['valheim',65,'range'],['valheim',1,'matched'],
+    ['valheim-crossplay',11,'range'],['valheim-crossplay',10,'ready']]){
+    const capacity={...f.capacity,game,slots};
+    const limit=(await f.review({capacity})).capacity;
+    assert.equal(limit.status,status);
+    if(status==='ready')await f.repair(limit.revision,{capacity});
+    else await assert.rejects(f.repair(limit.revision,{capacity}));
+  }
+  assert.equal((await f.review()).capacity.current,10);
+  const dll=path.join(f.dst,f.id,'MaxPlayerCount.dll');
+  const before=await fs.readFile(dll);
+  await file(dll,'changed');
+  assert.equal((await f.review()).capacity,undefined);
+  await file(dll,before);
+  await fs.unlink(path.join(f.root,'.lwc-addons.json'));
+  assert.equal((await f.review()).capacity,undefined);
+  await fs.unlink(dll);
+  assert.equal((await f.review()).capacity,undefined);
+});
+
+test('capacity rejects shared, missing or ambiguous settings without blocking package updates or importing profile config',async t=>{
+  const f=await capacityFixture(t);
+  for(const value of [f.body+'maxplayercount=7','MaxPlayerCount = 0','MaxPlayerCount = 15;echo',
+    Buffer.from([0xff,0xff]),'Unknown = 7']){
+    await file(f.config,value);
+    assert.equal((await f.review()).capacity.status,'unavailable');
+  }
+  await file(f.config,f.body);
+  await fs.link(f.config,path.join(f.base,'other.cfg'));
+  assert.equal((await f.review()).capacity.status,'unavailable');
+  await fs.unlink(f.config);
+  await f.pkg(f.id,'2.0.0');
+  const view=await f.review();
+  assert.equal(view.capacity.status,'unavailable');
+  const result=await apply({...f.opts,stopped:true,capacity:f.capacity,revision:view.revision,packages:[f.id]});
+  assert.equal(result.updated,1);
+  assert.equal(await exists(f.config),false);
+});
+
+test('a competing configuration edit at the switch boundary survives instead of being overwritten',async t=>{
+  const f=await capacityFixture(t);
+  const rename=fs.rename;
+  const competing=f.body.replace('Keep = private text','Keep = concurrent change');
+  t.mock.method(fs,'rename',async(from,to)=>{
+    if(from===f.config && path.basename(path.dirname(to))==='prior')await file(f.config,competing);
+    return rename(from,to);
+  });
+  await assert.rejects(f.repair((await f.review()).capacity.revision),/changed/);
+  assert.equal(await fs.readFile(f.config,'utf8'),competing);
+  assert.equal(await exists(path.join(f.root,'.lwc-switch')),false);
+});
+
+test('failed limit switch rolls back the server config and allows fresh approval with unchanged manager slots',async t=>{
+  const f=await capacityFixture(t);
+  const rename=fs.rename;
+  let failed=false;
+  t.mock.method(fs,'rename',async(from,to)=>{
+    if(!failed && to===f.config && path.basename(path.dirname(from))==='new'){
+      failed=true;
+      throw new Error('private path');
+    }
+    return rename(from,to);
+  });
+  await assert.rejects(f.repair((await f.review()).capacity.revision),e=>!e.message.includes('private'));
+  assert.equal(failed,true);
+  assert.equal(await fs.readFile(f.config,'utf8'),f.body);
+  assert.equal(await exists(path.join(f.root,'.lwc-switch')),false);
+  await f.repair((await f.review()).capacity.revision);
+  assert.equal((await f.review()).capacity.status,'matched');
+});
+
 test('r2modman package preview honors disabled packages and pins, excludes configs and metadata',async t=>{
   const f=await fixture(t);
   const ids=['Team-Sky','Team-Idle','LWC-Munin','Team-LWC_Ravens','Team-Risky','Team-Legacy'];

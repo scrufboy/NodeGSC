@@ -24,6 +24,7 @@ export default function Mods({server,...actions}){
 function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnabled=false,setWatch,checkUpdates}){
   const [review,show]=useState(null),[selected,select]=useState([]),[busy,work]=useState('');
   const [search,find]=useState(''),[filter,category]=useState('all'),[consent,trust]=useState(false);
+  const [limitApproval,approveLimit]=useState(null);
   const [error,fail]=useState(''),[result,success]=useState('');
   const active=useRef(true),pending=useRef(false);
   useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
@@ -40,25 +41,34 @@ function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnable
   const gate=server.archived?'Restore this instance first.':server.blocked?'Resolve the process or storage lock first.':
     server.installed===false?'Install the Valheim server files first.':'';
   const blocked=!!(busy||gate||server.task);
+  const limit=review?.capacity;
+  const stale=limit && (limit.serverRevision!==server.revision || limit.slots!==server.slots);
+  const canRepair=limit?.status==='ready' && !stale && !server.running && !blocked && !selected.length;
+  useEffect(()=>{approveLimit(null);},[server.running,server.revision,server.slots]);
   const versions=new Map((watch?.items||[]).map(i=>[i.id.toLowerCase(),i]));
   const visible=rows.filter(i=>(filter==='all'||(filter==='selected'?selected.includes(i.id):
     filter==='available'?actionable(i):filter==='locked'?!actionable(i):i.status===filter))&&
     i.id.toLowerCase().includes(search.trim().toLowerCase()));
-  function choose(ids){select([...new Set(ids)]);trust(false);fail('');success('');}
-  function reset(data){show(data);select([]);trust(false);find('');category('all');}
+  function choose(ids){select([...new Set(ids)]);approveLimit(null);trust(false);fail('');success('');}
+  function reset(data){show(data);select([]);approveLimit(null);trust(false);find('');category('all');}
   async function run(action){
     if(pending.current||blocked||(action==='apply'&&server.running))return;
+    if(action==='capacity'&&(!canRepair||limitApproval!==limit.revision))return;
     pending.current=true;work(action);fail('');success('');
     try{
       if(action==='watch'){
         await setWatch(!watchEnabled);
       }else if(action==='check'){
         await checkUpdates();
-      }else if(action==='apply'){
-        const done=await applyMods({revision:review.revision,packages:selected});
+      }else if(action==='apply'||action==='capacity'){
+        const done=await applyMods(action==='capacity'
+          ?{revision:limit.revision,packages:[],approveCapacity:true}
+          :{revision:review.revision,packages:selected});
         if(!active.current)return;
         reset(null);
-        success(done.installed+' added · '+done.updated+' updated · '+quantity(done.files,'file')+' verified. Start the server separately when ready.');
+        success(action==='capacity'
+          ?'MaxPlayerCount saved and verified at '+done.slots+'. Start the server to apply the change.'
+          :done.installed+' added · '+done.updated+' updated · '+quantity(done.files,'file')+' verified. Start the server separately when ready.');
         if(refreshProfile){
           try{const fresh=await refreshProfile();if(active.current&&fresh)reset(fresh);}
           catch{if(active.current)fail('Changes were applied. Choose the profile again to refresh this view.');}
@@ -70,6 +80,7 @@ function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnable
     }catch(e){
       if(!active.current)return;
       trust(false);
+      if(action==='capacity'){approveLimit(null);show({...review,capacity:{...limit,status:'retry',revision:null}});}
       fail(e?.message||'Unable to verify this profile. Check the server state and try again.');
     }finally{
       pending.current=false;
@@ -101,7 +112,7 @@ function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnable
       </>}
     </div>}
     <div role="status" aria-live="polite">
-      {busy&&<p className="addonProgress">{busy==='apply'?'Verifying and applying approved files…':busy==='check'?'Checking Thunderstore…':'Checking profile and server files…'}</p>}
+      {busy&&<p className="addonProgress">{busy==='capacity'?'Verifying the saved slot limit…':busy==='apply'?'Verifying and applying approved files…':busy==='check'?'Checking Thunderstore…':'Checking profile and server files…'}</p>}
       {result&&<p className="addonDone"><Check/>{result}</p>}
     </div>
     {error&&<p className="addonTip" role="alert"><AlertTriangle/>{error}</p>}
@@ -113,7 +124,26 @@ function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnable
         <span>{rows.filter(i=>i.status==='install'&&actionable(i)).length} available to add</span>
         {review.skipped>0&&<span>{review.skipped} unrecognized entries skipped</span>}
       </div>
-      <p className={review.loader?'':'addonTip'}>{review.loader?'BepInEx core file detected. Confirm the loader is enabled at launch.':'BepInEx core was not detected. Files can be staged, but the server needs a compatible, enabled BepInEx loader to run them.'} The loader, server config, custom files and pinned LWC packages stay untouched.</p>
+      <p className={review.loader?'':'addonTip'}>{review.loader?'BepInEx core file detected. Confirm the loader is enabled at launch.':'BepInEx core was not detected. Files can be staged, but the server needs a compatible, enabled BepInEx loader to run them.'} Package updates preserve the loader, server configuration, custom files and pinned LWC packages.</p>
+      {limit&&!server.running&&<div className="addonWatch">
+        <strong>Azumatt MaxPlayerCount</strong>
+        {stale?<small>The manager settings changed. Refresh to compare the new limit.</small>:<>
+          <small>Manager {limit.slots} · Saved mod limit {limit.current??'unavailable'} · Supported range 1–{limit.max}</small>
+          {limit.status==='matched'&&<small>The saved limits match. Other game or platform limits may apply.</small>}
+          {limit.status==='retry'&&<small>Refresh the profile to compare both saved limits again.</small>}
+          {limit.status==='range'&&<small>Choose a manager limit within the supported range before syncing.</small>}
+          {limit.status==='unavailable'&&<small>Check the loader and the server’s existing mod settings. Refresh after resolving missing or protected files.</small>}
+          {limit.status==='ready'&&<>
+            <label className="addonConsent"><input type="checkbox" disabled={!canRepair}
+              checked={limitApproval===limit.revision} onChange={e=>approveLimit(e.target.checked?limit.revision:null)}/>
+              Change only the server’s MaxPlayerCount from {limit.current} to {limit.slots}. The new limit takes effect at the next start.</label>
+            <div className="addonHead">
+              <small>{selected.length?'Clear package selections to review this change separately.':'No packages will be installed.'}</small>
+              <button type="button" disabled={!canRepair||limitApproval!==limit.revision} onClick={()=>run('capacity')}>Apply slot limit</button>
+            </div>
+          </>}
+        </>}
+      </div>}
       <div className="addonTools">
         <div className="addonSearch"><Search/><input aria-label="Search add-ons" placeholder="Search packages" value={search} onChange={e=>find(e.target.value)}/></div>
         <select aria-label="Filter add-ons" value={filter} onChange={e=>category(e.target.value)}>

@@ -26,6 +26,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [Additional Source trials](Source-games.md#additional-windows-trials) confirmed Broadway and a clean quit in No More Room in Hell after aligning Steam runtime libraries. The Insurgency console confirmed `market.bsp` and 0 of 16 humans. Its three listeners stayed on loopback and a normal quit released the TCP reservation.
 - [Automobilista 2](Arena-games.md) loaded a private Sports Play configuration, bound the UDP game port on loopback and accepted Ctrl+C. The configuration was restored byte for byte and loaded again. A race and player joins remain untested.
 - [Rising World](Frontier-games.md#rising-world-trial) reached readiness and restored all 15 world databases. Explicit permission is required because Steam can open UDP sockets on every interface.
+- **Empyrion** created a world and started a playfield in a password-protected, unlisted trial. Its TCP and UDP game sockets listened on all interfaces. Ctrl+C timed out. The dedicated server and its playfield both required forced shutdown. The processes, lock and ports cleared. Clean saves, recovery and client joins remain unverified.
 - [Avorion and Barotrauma](Strategy-games.md) passed unlisted startup and shutdown tests. [Bedrock](Minecraft-games.md) signed in to NetherNet and accepted a TCP connection. All three used wildcard UDP sockets.
 - [Terraria](Dedicated-games.md#terraria-on-windows) loaded the restored world with `-nogns` on direct TCP. Only a loopback listener was present. A single exit saved the world and released the port.
 - Synthetic storage tests cover every catalogue row. They recover the selected scope for 91 whole installations, four data folders and one Unturned Servers folder. Three games with external saves explicitly refuse managed recovery.
@@ -80,7 +81,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Dragonhold | `Dragonhold` | Local import | Experimental, operator, external saves |
 | Echoes of Elysium | `EchoesofElysium` | Local import | Experimental, operator |
 | Eco | `ECO` | SteamCMD | Experimental, launch failed, authentication |
-| Empyrion – Galactic Survival | `EGS` | Local import | Experimental |
+| Empyrion – Galactic Survival | `EGS` | Local import | Experimental, partial test, world created but server and playfield required forced shutdown |
 | Enshrouded | `Enshrouded` | SteamCMD | Experimental |
 | Factorio | `Factorio` | Local import | Experimental |
 | Farming Simulator 22 | `FarmingSimulator22` | Local import | Experimental |

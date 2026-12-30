@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,Menu,Tray,dialog,Notification,session,safeStorage,shell,clipboard}=require('electron');
+const {app,BaseWindow,BrowserWindow,ipcMain,Menu,Tray,dialog,Notification,session,safeStorage,shell,clipboard}=require('electron');
 const fs=require('node:fs');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -16,7 +16,6 @@ const {createManager}=require('./engine/manager');
 const {createDiscordSettings}=require('./engine/discord-settings');
 const {createObserver}=require('./engine/observer');
 const {readiness}=require('./engine/readiness');
-const {collect}=require('./engine/library');
 const {listLegacy}=require('./engine/zip');
 const qa=testing;
 const home=path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'Serves-U-Right','SourcePreview');
@@ -30,19 +29,82 @@ app.setAppUserModelId('Serves-U-Right.Desktop.Dev');
 const store=path.join(home,'fleet.json');
 let win,manager,tray,observer,links,watchTick,control,exiting=false,done=false;
 let host=null,lastSample=0;
+let releaseTimer,windowBounds,activation=0,requests=0,sessionSecured=false;
 function expose(name,handler){
   ipcMain.handle('lwc:'+name,async (event,...args)=>{
-    if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==ui) return {error:'Unauthorized frame.'};
+    if(done||!win||win.isDestroyed()||!win.webContents||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame?.url!==ui) return {error:'Unauthorized frame.'};
+    requests++;
     try{return {value:await handler(...args)};}
     catch(err){return {error:err.expose?err.message:'Could not complete the operation. Check storage and process locks.'};}
+    finally{requests--;}
   });
 }
-function show(){if(win.isMinimized())win.restore();win.show();win.focus();}
-async function minimizeToTray(automatic=false){
+// The tray icon alone cannot receive Windows query-session-end. Keep a hidden
+// native window without a renderer until the operator opens the dashboard.
+function adoptWindow(next){
+  const previous=win;
+  next.on('close',e=>{if(next===win&&!done){e.preventDefault();if(!exiting)app.quit();}});
+  next.on('query-session-end',event=>{
+    if(next!==win||done)return;
+    // Windows can override the delay. Begin saving immediately without a prompt.
+    if(!draining&&!manager.busy()&&!manager.fleet().servers.some(s=>s.running))return;
+    event.preventDefault();
+    if(next.webContents&&!next.isVisible())next.showInactive();
+    void drainAndExit();
+  });
+  // Install the replacement before closing the last native window.
+  win=next;
+  previous?.destroy();
+}
+function standby(){
+  adoptWindow(new BaseWindow({show:false,skipTaskbar:true,title:'Node GSC'}));
+}
+async function openDashboard(){
+  // Session creation can warm a Chromium renderer. Delay it until a dashboard
+  // is requested, and install its restrictions before creating any webContents.
+  if(!sessionSecured){
+    session.defaultSession.setPermissionRequestHandler((_wc,_perm,accept)=>accept(false));
+    session.defaultSession.setPermissionCheckHandler(()=>false);
+    session.defaultSession.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']},(_d,cb)=>cb({cancel:true}));
+    sessionSecured=true;
+  }
+  const next=new BrowserWindow({width:1400,height:870,...windowBounds,minWidth:980,minHeight:620,show:false,
+    title:'Node GSC',backgroundColor:'#101316',autoHideMenuBar:true,
+    titleBarStyle:'hidden',titleBarOverlay:{color:'#14171b',symbolColor:'#e5ebef',height:39},
+    webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false,devTools:qa}});
+  next.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  next.webContents.on('will-navigate',event=>event.preventDefault());
+  next.webContents.on('will-attach-webview',event=>event.preventDefault());
+  next.once('ready-to-show',()=>{if(next===win&&!exiting&&!done)show();});
+  adoptWindow(next);
+  await next.loadURL(ui);
+}
+function show(){
+  if(done||draining||!win)return;
+  clearTimeout(releaseTimer);
+  ++activation;
+  forceShow=true;
+  if(!win.webContents){
+    void openDashboard().catch(()=>{
+      if(done||exiting)return;
+      if(win.webContents)standby();
+      dialog.showErrorBox('Dashboard unavailable','The server manager is still running. Use Show Node GSC to retry.');
+    });
+    return;
+  }
+  if(win.isMinimized())win.restore();
+  win.show();win.focus();
+}
+async function minimizeToTray(automatic=false,idle=false){
+  const current=win,token=activation;
+  if(exiting||done)return false;
+  clearTimeout(releaseTimer);
   try{
+    // Hide before awaiting the icon, while the renderer's draft check is fresh.
+    if(!automatic)current.hide();
     if(!tray){
       const icon=await app.getFileIcon(process.execPath,{size:'small'});
-      if(exiting||done||win.isDestroyed()||(automatic&&forceShow))return false;
+      if(exiting||done||win!==current||token!==activation||current.isDestroyed()||(automatic&&forceShow))return false;
       if(!tray){
         if(icon.isEmpty())throw Error('Missing tray icon');
         tray=new Tray(icon);
@@ -51,10 +113,19 @@ async function minimizeToTray(automatic=false){
         tray.on('click',show);
       }
     }
-    if(!automatic||!forceShow)win.hide();
+    if(idle===true&&startup&&current.webContents){
+      releaseTimer=setTimeout(()=>{
+        if(done||exiting||requests||win!==current||token!==activation||current.isDestroyed()||
+          current.isVisible()||current.isMaximized()||current.isFullScreen()||manager.busy())return;
+        windowBounds=current.getNormalBounds();
+        try{standby();}catch{ /* Keep the existing dashboard if native window creation failed. */ }
+      },60000);
+      releaseTimer.unref();
+    }
     return true;
   }catch{
-    if(!done&&!win.isDestroyed())show();
+    if(tray){tray.destroy();tray=undefined;}
+    if(!done&&!current.isDestroyed())show();
     return false;
   }
 }
@@ -70,7 +141,8 @@ async function init(){
     }catch{ /* choose a new installer in preferences */ }
   }
   let native=!!dev.steam && fs.existsSync(dev.steam);
-  let catalog=await collect(dev.plugins);
+  let catalog;
+  const library=async()=>catalog??=await require('./engine/library').collect(dev.plugins);
   const legacy=dev.backups?await listLegacy(dev.backups):[];
   const passwords=new Map();
   const keyFile=id=>path.join(home,'instances',id,'join.protected');
@@ -96,9 +168,6 @@ async function init(){
       throw error;
     }
   }
-  session.defaultSession.setPermissionRequestHandler((_wc,_perm,accept)=>accept(false));
-  session.defaultSession.setPermissionCheckHandler(()=>false);
-  session.defaultSession.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']},(_d,cb)=>cb({cancel:true}));
   observer=createObserver({platform:qa?'test':process.platform});
   const discord=createDiscordSettings({home,safeStorage,servers:()=>manager?.fleet().servers??[]});
   manager=await createManager({
@@ -132,23 +201,6 @@ async function init(){
     // A failed first-run demonstration must not prevent an operator opening the UI.
     await manager.act({action:'start',id},'Setup').catch(()=>{practiceFailed=true;});
   }
-  win=new BrowserWindow({width:1400,height:870,minWidth:980,minHeight:620,show:false,
-    title:'Node GSC',backgroundColor:'#101316',autoHideMenuBar:true,
-    titleBarStyle:'hidden',titleBarOverlay:{color:'#14171b',symbolColor:'#e5ebef',height:39},
-    webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false,devTools:qa}});
-  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
-  win.webContents.on('will-navigate',event=>event.preventDefault());
-  win.webContents.on('will-attach-webview',event=>event.preventDefault());
-  win.on('close',e=>{if(!done){e.preventDefault();if(!exiting)app.quit();}});
-  win.on('query-session-end',event=>{
-    if(done)return;
-    // Windows can override the delay. Begin saving immediately without a prompt.
-    if(!draining&&!manager.busy()&&!manager.fleet().servers.some(s=>s.running))return;
-    event.preventDefault();
-    if(!win.isVisible())win.showInactive();
-    void drainAndExit();
-  });
-  win.on('ready-to-show',()=>{if(!signIn||forceShow)show();});
   expose('fleet',()=>{
     if(Date.now()-lastSample>=1900){
       lastSample=Date.now();
@@ -162,9 +214,9 @@ async function init(){
   });
   expose('readiness',()=>readiness({home,fleet:manager.fleet(),steam:dev.steam,verifySteam:signedSteamTool,encryption:safeStorage.isEncryptionAvailable()}));
   expose('detail',id=>manager.detail(id));
-  expose('library',()=>({catalog,legacy}));
+  expose('library',async()=>({catalog:await library(),legacy}));
   expose('checkPlugin',code=>queued(async()=>{
-    const item=catalog.ports.find(p=>p.code===code);
+    const item=(await library()).ports.find(p=>p.code===code);
     if(!item||exiting)throw Error('Plugin unavailable.');
     const result=await dialog.showOpenDialog(win,{title:'Verify '+item.name+' server files',properties:['openDirectory']});
     if(result.canceled||!result.filePaths.length)return null;
@@ -185,7 +237,7 @@ async function init(){
     if(!portable||exiting)throw Error('Unavailable');
     const picked=await dialog.showOpenDialog(win,{title:'Select the installed WindowsGSM plugins directory for read-only inspection',properties:['openDirectory']});
     if(picked.canceled)return null;
-    const next=await collect(picked.filePaths[0]);
+    const next=await require('./engine/library').collect(picked.filePaths[0]);
     if(!next.installedCount)throw Object.assign(Error('No readable WindowsGSM plugin declarations were found.'),{expose:true});
     catalog=next;
     return {catalog,legacy};
@@ -300,9 +352,11 @@ async function init(){
     if(!startup||exiting||typeof enabled!=='boolean')throw Error('Unavailable');
     return startup.set(enabled);
   }));
-  expose('tray',()=>minimizeToTray());
-  await win.loadURL(ui);
-  if(signIn&&!forceShow)await minimizeToTray(true);
+  expose('tray',idle=>minimizeToTray(false,idle));
+  if(signIn&&!forceShow){
+    standby();
+    await minimizeToTray(true);
+  }else await openDashboard();
   if(exiting||done)return;
   if(practiceFailed)void dialog.showMessageBox(win,{type:'warning',title:'Node GSC',
     message:'The practice server could not start.',
@@ -326,7 +380,7 @@ async function drainAndExit(){
   exiting=draining=true;
   try{
     await manager.close();
-    clearInterval(watchTick);links?.close();control?.close();observer.close();tray?.destroy();
+    clearTimeout(releaseTimer);clearInterval(watchTick);links?.close();control?.close();observer.close();tray?.destroy();
     done=true;app.quit();
   }catch{
     exiting=draining=false;show();

@@ -63,6 +63,56 @@ test('Rising World network approval is per server, explicit, durable and revocab
   } finally {await legacy.close();}
 });
 
+test('each restart reports its own backup even when an older snapshot still exists',async t=>{
+  const {m,opts}=await fixture(t);
+  const {id}=await m.act({action:'create',...config});
+  const row=()=>m.fleet().servers[0];
+  await m.act({action:'start',id});
+  await m.act({action:'restart',id});
+  assert.equal(row().restartBackup.outcome,'verified');
+  const previous=row().latest;
+  const storage=require('../engine/storage');
+  const mock=t.mock.method(storage,'backup',async()=>{throw new Error('synthetic archive failure');});
+  await assert.rejects(m.act({action:'restart',id}));
+  mock.mock.restore();
+  assert.equal(row().running,false);
+  assert.equal(row().latest,previous);
+  assert.equal(row().restartBackup.outcome,'failed');
+  assert.equal(opts.read().servers[0].restartBackup.outcome,'failed');
+  assert.equal((await m.detail(id)).backups.length,1);
+  await m.act({action:'edit',...config,id,backupOnStop:false});
+  await m.act({action:'start',id});
+  await m.act({action:'restart',id});
+  assert.equal(row().restartBackup.outcome,'disabled');
+  assert.equal(row().latest,previous);
+  await m.act({action:'stop',id});
+  const reopened=await createManager(opts);
+  try{assert.equal(reopened.fleet().servers[0].restartBackup.outcome,'disabled');}
+  finally{await reopened.close();}
+});
+
+test('restart waits for the durable interruption marker before stopping',async t=>{
+  const {m,failNext}=await fixture(t);
+  const {id}=await m.act({action:'create',...config});
+  await m.act({action:'start',id});
+  const pid=m.fleet().servers[0].pid;
+  failNext();
+  await assert.rejects(m.act({action:'restart',id}));
+  assert.equal(m.fleet().servers[0].pid,pid);
+  assert.equal(m.fleet().servers[0].restartBackup.outcome,'skipped');
+});
+
+test('concurrent detail requests share one scan, failures never poison retries',async t=>{
+  const {m}=await fixture(t);
+  const {id}=await m.act({action:'create',...config});
+  const storage=require('../engine/storage');
+  const fn=t.mock.method(storage,'listBackups',async()=>{throw Error('transient');});
+  await Promise.all([assert.rejects(m.detail(id),/transient/),assert.rejects(m.detail(id),/transient/)]);
+  assert.equal(fn.mock.callCount(),1);
+  fn.mock.restore();
+  assert.deepEqual((await m.detail(id)).backups,[]);
+});
+
 test('local Zomboid mode persists across edits, scheduling and manager reload',async t=>{
   const {m,opts}=await fixture(t);
   const z={...config,game:'zomboid',slots:1,port:16261};
@@ -233,6 +283,7 @@ test('failed schedule cursor retries once and does not block another due server'
   assert.equal(server().next,next);
   assert.equal(opts.read().servers[0].next,next);
   assert.notEqual(opts.read().servers[1].next,next);
+  assert.equal(opts.read().servers[1].restartBackup.outcome,'deferred');
   assert.ok(m.fleet().events.some(e=>e.id===id && e.actor==='Schedule' && e.result==='failed'));
   await m.tick(new Date(next));
   for(let i=0;i<200&&server().task;i++)await new Promise(r=>setTimeout(r,100));

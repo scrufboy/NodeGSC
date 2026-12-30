@@ -219,19 +219,26 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       ...(running.running?usage[s.id]:{})};
   }
   function fleet(){
-    return {servers:state.servers.map(s=>({...s,...status(s)})),events:state.events.slice(0,50),games,
+    return {servers:state.servers.map(s=>{
+      const attempt=jobs.get(s.id)?.restartBackup || s.restartBackup;
+      return {...s,...status(s),...(attempt?{restartBackup:{...attempt}}:{})};
+    }),events:state.events.slice(0,50),games,
       live,steam:!!(live&&steam),discord:discord.enabled,platform:process.platform,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,now:nowISO()};
   }
   const historyCache=new Map();
   async function detail(id){
     const s=get(id);
     let h=historyCache.get(id);
+    // Share one scan between dashboards. A scan invalidated during a backup
+    // cannot put a stale result back into the cache when it finishes.
     if(!h || Date.now()-h.at>=30000){
-      const [backups,zips]=await Promise.all([storage.listBackups(root(s),s.game),listLegacy(path.join(root(s),'backups'))]);
-      h={at:Date.now(),backups,zips};
+      h={at:Date.now(),scan:Promise.all([storage.listBackups(root(s),s.game),listLegacy(path.join(root(s),'backups'))])};
       if(!jobs.has(id))historyCache.set(id,h);
     }
-    return {logs:supervisor.logs(id),backups:h.backups,zips:h.zips,events:state.events.filter(e=>e.id===id).slice(0,35)};
+    let backups,zips;
+    try{[backups,zips]=await h.scan;}
+    catch(error){if(historyCache.get(id)===h)historyCache.delete(id);throw error;}
+    return {logs:supervisor.logs(id),backups,zips,events:state.events.filter(e=>e.id===id).slice(0,35)};
   }
   async function launch(s){
     const info=status(s);
@@ -280,6 +287,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     const last=Date.parse(s.latestZipTime || s.latest || '');
     if(Math.floor(last/1000)===Math.floor(Date.now()/1000))
       await new Promise(resolve=>setTimeout(resolve,1010-Date.now()%1000));
+    required(!status(s).running && !status(s).blocked,'Server state changed before backup.');
     const snap=await storage.backup(root(s),s.game);
     jobs.get(s.id).text='Verifying ZIP';
     const archive=await writeZip(root(s),snap,s.slot);
@@ -339,6 +347,11 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     if(action!=='create' && body.revision!==undefined) required(body.revision===s.revision,'Settings changed. Refresh before continuing.');
     if(action!=='create' && action!=='recover') required(!s.archived,'This server is archived.');
     const job=reserve(keys,action);
+    const mark=outcome=>{
+      if(action==='restart')job.restartBackup={outcome,at:nowISO()};
+    };
+    const outcomePatch=()=>job.restartBackup?{restartBackup:job.restartBackup}:undefined;
+    mark('checking');
     let note='', patch;
     try {
       if(action==='policy'){
@@ -368,6 +381,11 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
         if(action==='start') await launch(s);
         else if(action==='restart'||action==='stop'){
           required(info.running,'The server is already stopped.');
+          if(action==='restart'){
+            // Commit an interruption marker before a stop. A crash or power
+            // loss must not leave a previous restart reporting success.
+            await persist(s,{patch:{restartBackup:{at:nowISO(),outcome:'unconfirmed'}}});
+          }
           if(scheduledUpdate){
             job.text='Validating SteamCMD';
             required(live && steam && verifySteam && await verifySteam(steam),'SteamCMD verification failed. The server was left running.');
@@ -377,19 +395,29 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
             const latest=status(s);
             if(paused()||closing||latest.blocked||!latest.running||info.pid!==latest.pid||count!==0){
               const why=count!==0?'No confirmed empty server. Deferred to the next slot.':'Server state changed during maintenance.';
-              await record(s,action,'skipped',actor,why);return {id,note:why};
+              mark('deferred');
+              await record(s,action,'skipped',actor,why,outcomePatch());return {id,note:why};
             }
           }
+          const current=status(s);
+          required(current.running && !current.blocked && current.pid===info.pid,'Server changed before stop.');
+          if(action==='restart')required(!closing,'Restart cancelled during shutdown.');
+          mark('stopping');
           job.text='Waiting for clean exit';
           try{
             await supervisor.stop(id);
             required(!status(s).running && !status(s).blocked,'Clean exit could not be confirmed.');
             if(s.backupOnStop){
+              mark('writing');
               await snapshot(s);
+              mark('verified');
               note='Backup verified after stop.';
               if(!practice(s)) await record(s,'backup','ok',actor,note);
-            }
-          }catch(err){job.stopFailed=true;throw err;}
+            }else mark('disabled');
+          }catch(err){
+            mark(job.restartBackup?.outcome==='writing'?'failed':job.restartBackup?.outcome==='verified'?'verified':'unclean');
+            job.stopFailed=true;throw err;
+          }
           if(scheduledUpdate && !closing){
             try{
               await installer.install({root:root(s),profile:profile(s),steam,verifySteam,branch:s.branch,progress:text=>{job.text=text;}});
@@ -403,7 +431,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
           if(action==='restart'){
             if(closing){
               note=(note?note+' ':'')+'Restart cancelled during shutdown. Server left stopped.';
-              await record(s,action,'skipped',actor,note);
+              await record(s,action,'skipped',actor,note,outcomePatch());
               return {id,note};
             }
             job.text='Starting';
@@ -448,11 +476,12 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
           }
         }
       }
-      await record(s,action,'ok',actor,note,patch);
+      await record(s,action,'ok',actor,note,outcomePatch() || patch);
       return {id:s.id,note};
     } catch(err) {
       const note=message(err);
-      if(action!=='create') await record(s,action,'failed',actor,note);
+      if(job.restartBackup?.outcome==='checking')mark('skipped');
+      if(action!=='create') await record(s,action,'failed',actor,note,outcomePatch());
       required(false,note);
     } finally { job.release(); if(['stop','restart','restore','backup'].includes(action))historyCache.delete(id); }
   }
@@ -463,6 +492,11 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
   }
   function act(body,actor='Owner') {return track(run(body,actor));}
   function tick(at=new Date()) {return track(evaluate(at));}
+  function scheduleSkipped(s,action,reason){
+    // A skipped schedule must not overwrite a restart already in progress.
+    const patch=action==='restart'&&!jobs.has(s.id)?{restartBackup:{at:nowISO(),outcome:'deferred'}}:undefined;
+    return record(s,action,'skipped','Schedule',reason,patch);
+  }
   async function evaluate(at) {
     if(ticking||closing||paused())return;
     ticking=true;
@@ -492,13 +526,13 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
           continue;
         }
         for(const job of actions){
-          if(!job.run){await record(s,job.action,'skipped','Schedule',job.reason);continue;}
+          if(!job.run){await scheduleSkipped(s,job.action,job.reason);continue;}
           const queuedAt=Date.now();
           void enqueue(async()=>{
             const current=status(s);
             if(closing||paused()||s.revision!==revision||s.archived||current.pid!==info.pid||jobs.has(s.id)||
                 (job.update&&jobs.has('steam'))||Date.now()-queuedAt>=60000)
-              return record(s,job.action,'skipped','Schedule','Maintenance slot expired or the server changed.');
+              return scheduleSkipped(s,job.action,'Maintenance slot expired or the server changed.');
             return act({action:job.action,id:s.id,revision},'Schedule');
           }).catch(()=>{});
         }
@@ -586,13 +620,16 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     required(['choose','refresh','apply','loader','loaderApply'].includes(operation),'Unknown profile operation.');
     const mods=require('./mods');
     const input={root:root(s),profile:profilePath};
+    // Slot values and policy always come from the reserved manager instance.
+    const capacity={game:s.game,slots:s.slots,revision:s.revision};
     const job=reserve([id],writeMods?'Applying add-ons':'Inspecting add-ons');
     try{
       if(operation==='loader')return await require('./loader').preview(input);
-      if(!writeMods)return await mods.preview({...input,running:info.running});
+      if(!writeMods)return await mods.preview({...input,running:info.running,capacity});
       const result=operation==='loaderApply'
         ? await require('./loader').apply({...input,revision:params?.revision,stopped:true,authorized:params?.authorized===true})
-        : await mods.apply({...input,revision:params?.revision,packages:params?.packages,stopped:true});
+        : await mods.apply({...input,revision:params?.revision,packages:params?.packages,stopped:true,
+            capacity,approveCapacity:params?.approveCapacity===true});
       await record(s,'mods','ok','Desktop',result.files+' add-on files verified.');
       return result;
     } catch(err){

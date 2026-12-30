@@ -12,10 +12,11 @@ Get the [portable Windows release](../../releases/latest) or build from source. 
 - Start and stop dedicated servers, watch process usage and inspect logs in a local desktop window.
 - Inspect public branch names and build IDs for 84 profiles with a bundled Steam ID. Results depend on what Steam exposes to anonymous clients.
 - Choose a public Steam branch for each new instance. Stage installs and share verified stock files across compatible instances without distributing personal saves.
-- Schedule offline backups and restarts. Require a recent empty-server reading before maintenance, or install an update between backup and relaunch.
+- Use one dashboard for the fleet. [Start in the tray](docs/Windows-startup.md#tray-memory) to defer the dashboard, or return an idle dashboard to the tray to release memory.
+- Schedule offline backups and restarts. Check the last restart backup separately from the latest snapshot. Require a recent empty-server reading before maintenance, or install an update between backup and relaunch.
 - Read WindowsGSM plugin metadata without running imported C#. Open **Bundled** or **Mapped** for all 99 bundled launch profiles, even when an installed plugin uses the same code.
 - Check readiness and follow each operation in the activity log. [Discord settings](docs/Discord.md) control event alerts and routing. Use [bot commands](docs/Control.md) for strictly scoped remote actions.
-- Review Valheim packages from [Gale and r2modman](docs/Mods.md) and select updates for a stopped instance. Optional monitoring compares the installed, staged and published versions.
+- Review Valheim packages from [Gale and r2modman](docs/Mods.md) and select updates for a stopped instance. Review a managed MaxPlayerCount mismatch independently of package updates. Optional monitoring compares the installed, staged and published versions.
 - See the [complete compatibility table](docs/Compatibility.md) for installation requirements, local server imports, and profiles with incomplete live testing.
 
 ## Upgrade from a beta or Serves-U-Right

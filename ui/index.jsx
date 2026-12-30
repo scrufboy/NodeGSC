@@ -12,6 +12,16 @@ import {Readiness} from './Readiness';
 import {SteamBranch,Maintenance} from './Maintenance';
 import {Library,Legacy} from './Library';
 const api=window.tower;
+function pollVisible(refresh,ms){
+ let timer;
+ const sync=()=>{
+   clearInterval(timer);
+   if(!document.hidden){refresh();timer=setInterval(refresh,ms)}
+ };
+ document.addEventListener('visibilitychange',sync);
+ sync();
+ return ()=>{document.removeEventListener('visibilitychange',sync);clearInterval(timer)};
+}
 function DiscordCenter({data}){
  const [mode,setMode]=state('alerts');
  return <><div className="row" style={{marginBottom:12}}>
@@ -33,8 +43,8 @@ function LinkedMods({s}){
  effect(()=>{
    let active=true;
    const poll=()=>api.watch(id,'status').then(v=>{if(active)update(v)}).catch(()=>{if(active)tell('Cannot read monitoring status.')});
-   poll();const timer=setInterval(poll,5000);
-   return ()=>{active=false;clearInterval(timer)};
+   const stop=pollVisible(poll,5000);
+   return ()=>{active=false;stop()};
  },[id]);
  async function browse(){
    const result=await api.mods(id,'choose');
@@ -62,9 +72,14 @@ function LinkedMods({s}){
    watch={status.watch} watchEnabled={!!status.enabled}
    setWatch={async enabled=>update(await api.watch(id,'settings',enabled))}
    checkUpdates={async()=>update(await api.watch(id,'check'))}
-   applyMods={({revision,packages})=>api.mods(id,'apply',{revision,packages})}/>
+   applyMods={({revision,packages,approveCapacity})=>api.mods(id,'apply',{revision,packages,approveCapacity})}/>
  </>;
 }
+const backupOutcomes=new Map(Object.entries({
+  checking:'Checking server',stopping:'Waiting for exit',writing:'Writing and verifying',
+  verified:'Verified',unclean:'Exit unconfirmed',failed:'Backup failed',
+  skipped:'Skipped',deferred:'Deferred',disabled:'Disabled',unconfirmed:'Unconfirmed'
+}));
 const stamp=t=>t?new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}):'—';
 const time=t=>new Date(t).toLocaleTimeString('en-GB');
 const percent=x=>x==null?'—':(+x).toFixed(1)+'%';
@@ -121,7 +136,7 @@ function Console({s,logs,run}){
  effect(()=>{ if(!paused)output.current.scrollTop=output.current.scrollHeight; },[logs.length,logs.at(-1),paused]);
  const allowed=s.game==='practice'&&s.running;
  const visible=(paused||logs).filter(x=>x.toLowerCase().includes(q.toLowerCase()));
- return <section className="console">
+ return <section className="console" data-keep-open={paused||line||q?'true':undefined}>
  <div className="strip"><b><Terminal/>Live console</b><SearchBox value={q} set={filter} placeholder="Filter output"/><button className="bare" onClick={()=>pause(paused?null:logs)}>{paused?'Resume':'Pause'}</button></div>
  <div className="output" ref={output} tabIndex={0}>
  {!visible.length&&<small>{q?'No matching messages.':s.reason||'Waiting for server output. Start the server to see its console.'}</small>}
@@ -237,8 +252,11 @@ function App(){
    if(selected){const next=await api.detail(target);if(seq===request.current)details({id:target,...next})}
   } catch(e){fail(e.message);}
  }
- effect(()=>{refresh();const handle=setInterval(()=>{if(!document.hidden)refresh()},slow?6000:2000);return()=>clearInterval(handle)},[s?.id,slow]);
- effect(()=>{if(data?.host)plot(rows=>[...rows.slice(-99),data.host])},[data?.host?.sampledAt,data?.host?.cpuPercent,data?.host?.memoryMB]);
+ effect(()=>pollVisible(()=>refresh(),slow?6000:2000),[s?.id,slow]);
+ effect(()=>{if(data?.host){
+   const {cpuPercent,memoryMB,totalMB}=data.host;
+   plot(rows=>[...rows.slice(-99),{cpuPercent,memoryMB,totalMB}]);
+ }},[data?.host?.sampledAt,data?.host?.cpuPercent,data?.host?.memoryMB]);
  effect(()=>{if(!msg)return;const id=setTimeout(()=>say(''),3500);return()=>clearTimeout(id)},[msg]);
  effect(()=>{search('');check([]);expand(false)},[page,archived]);
  function close(){open(null);fail('')}
@@ -305,12 +323,20 @@ function App(){
  {s.offlineRecovery&&<small className="pad">Local backups and restores are available while SteamCMD is disconnected.</small>}
  {s.reason&&<div className="warning"><LockKeyhole/>{s.reason} {data.portable&&!data.steam&&!game(data,s).manual&&s.game!=='practice'&&<button onClick={()=>go('Preferences')}>Set up SteamCMD</button>}</div>}
  {tab==='Console'?<div className="split"><Console key={s.id} s={s} logs={d.logs||[]} run={run}/>
- <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Last backup" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt||s.latest)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice'&&!s.offlineRecovery)} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
+ <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/>{s.restartBackup&&<Row k="Restart backup" v={(backupOutcomes.get(s.restartBackup.outcome)||'Unconfirmed')+' · '+stamp(s.restartBackup.at)}/>}<Row k="Latest snapshot" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice'&&!s.offlineRecovery)} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
  :tab==='Backups'?backups:tab==='History'?<EventLog rows={d.events||[]}/>:<div className="pad"><Row k="Local time zone" v={data.zone}/><Row k="Restart schedule" v={s.schedule||'Manual only'}/><Row k="Next run" v={stamp(s.next)}/><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Offline backup" v={s.nextBackup?stamp(s.nextBackup):'Off'}/><Row k="Scheduled update" v={s.updateOnRestart?'Enabled':'Off'}/><Row k="Restart when empty only" v={s.deferIfPlayers?'Yes':'No'}/>
  <p>Schedules run while Node GSC is open. Missed jobs are recorded and skipped. Offline backups never stop a running game.</p>
  <div className="row"><button onClick={()=>open({type:'policy',s})} disabled={busy||archived||s.blocked||game(data,s).shutdown==='operator'}><CalendarClock/>Edit schedule</button>{!archived&&<button disabled={s.running} onClick={()=>confirm('archive',{},'Hide this server and suspend its schedule? All files stay in place.')}><Archive/>Archive</button>}</div></div>}
  </section>;
- return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>Node GSC</strong><label aria-label="Application version">v{data.version}</label><span>Game Server Control</span><button className="bare" onClick={()=>api.tray()} title="Minimize to tray"><PanelBottomClose/>Tray</button></header>
+ function toTray(){
+   // Only the default view can be regenerated from the manager. Never send
+   // draft text, paused output or credentials across the bridge for this check.
+   const initial=active.find(x=>x.running&&x.game!=='practice')||active.find(x=>x.autoStart&&x.game!=='practice')||active[0];
+   const idle=page==='Servers'&&tab==='Console'&&s===initial&&!busy&&!msg&&!error&&!modal&&!archived&&
+     !query&&!checked.length&&!order.field&&!expanded&&!document.querySelector('dialog,[data-keep-open]');
+   return api.tray(idle);
+ }
+ return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>Node GSC</strong><label aria-label="Application version">v{data.version}</label><span>Game Server Control</span><button className="bare" onClick={toTray} title="Minimize to tray"><PanelBottomClose/>Tray</button></header>
  <aside><h4>Workspace</h4>{pages.map(([p,I])=>nav(p,I))}
  <h4>On this tower</h4>
  <div className="hostlist">{h?<><div className="local"><span className={'dot '+(h.managerRunning?'ok':'')}/>WindowsGSM<small>{h.managerRunning?'Detected':'Not detected'}</small></div>{extern.map(x=><button key={x.pid} onClick={()=>go('Performance')}><span className="dot ok"/><div>{x.name}<small>PID {x.pid} · Read-only</small></div></button>)}</>:<small>Checking processes…</small>}</div>

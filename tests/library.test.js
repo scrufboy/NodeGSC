@@ -17,6 +17,11 @@ test('Windows evidence belongs to a specific runtime and Steam ID', () => {
   assert.equal(trial({id:'terraria',appId:null}).result, 'tested');
   assert.equal(trial({id:'risingworld',appId:339010}).result,'tested');
   assert.equal(trial({id:'risingworld',appId:339011}),null);
+  const empyrion = trial({id:'egs',appId:530870});
+  assert.equal(empyrion.result, 'partial');
+  assert.match(empyrion.note, /Ctrl\+C timed out/);
+  assert.match(empyrion.note, /playfield required forced shutdown/);
+  assert.equal(trial({id:'egs',appId:530871}),null);
   assert.equal(trial({id:'zomboid',appId:380870}).result, 'tested');
   assert.equal(trial({id:'unrecognized',appId:90}), null);
 });
@@ -29,8 +34,8 @@ test('only witnessed Windows runs are marked tested and all other trials have a 
   const outcomes = bundled.map(p=>list.get(p.adapter)?.result);
   const codes=result=>bundled.filter(p=>list.get(p.adapter)?.result===result).map(p=>p.code).sort();
   assert.deepEqual(codes('failed'),['ECO','SDTD']);
-  assert.deepEqual(codes('partial'),['BW','CubicOdyssey','INSS']);
-  assert.equal(outcomes.filter(r=>!r).length,61);
+  assert.deepEqual(codes('partial'),['BW','CubicOdyssey','EGS','INSS']);
+  assert.equal(outcomes.filter(r=>!r).length,60);
   for (const info of list.values()) {
     if (!info) continue;
     assert.ok(['tested','partial','failed'].includes(info.result));

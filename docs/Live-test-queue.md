@@ -4,7 +4,9 @@ Check [game compatibility](Compatibility.md) for the latest results before choos
 
 ## Windows checks on 2026-12-30
 
-Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **61 profiles still need a first live server trial.** Of those, 44 require a prepared folder and 17 use SteamCMD. The two groups include 49 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 33 local passes, 2 failed and 3 partial trials.
+Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **60 profiles still need a first live server trial.** Of those, 43 require a prepared folder and 17 use SteamCMD. The two groups include 48 entries with verified Steam build IDs and 12 without an app ID. The compatibility table records 33 local passes, 2 failed launches and 4 partial trials.
+
+The test inventory had files that passed folder checks for 28 bundled profiles. **19 of the 60 untried profiles passed file checks**, including 6 folder imports and 13 SteamCMD profiles. A file check cannot establish that a server starts, accepts players or shuts down cleanly. This inventory covers only the staged test folders.
 
 The Steam build column records anonymous branch lookups for all 84 entries with a Steam ID. It uses `public` except for the `latest_experimental` edition of 7 Days to Die. A folder import can have a Steam ID without supporting automated installation. A build number does not confirm access to the files or a successful launch.
 
@@ -187,7 +189,7 @@ Confirm that a recent save exists before sending a close request or interrupt. N
 | Profile | Acquire | Steam build | Ports | Specific checks | Stop |
 | --- | --- | --- | --- | --- | --- |
 | `CoreKeeper` Core Keeper | Folder `CoreKeeperServer.exe` | 27381648 | 27015–27016 UDP | Prepare `keeper/` and slot zero. Test the direct loopback listener and possible Steam Game ID relay separately. Verify the world change and the supervised batch-mode stop. | PID-only close |
-| `EGS` Empyrion – Galactic Survival | Folder `DedicatedServer/EmpyrionDedicated.exe` | 27413867 | 30000–30004 TCP + UDP | Match private `dedicated.yaml`, password, unlisted status and all five ports. Wait for the world and playfields. Require every playfield child to exit. | Ctrl+C |
+| `EGS` Empyrion – Galactic Survival | Folder `DedicatedServer/EmpyrionDedicated.exe` | 27413867 | 30000–30004 TCP + UDP | The passworded, unlisted trial created a world. Isolate wildcard TCP and UDP. Verify a clean save and exit of the server and all playfields before testing recovery. | Ctrl+C timed out. Forced shutdown was required. |
 | `SW` Stormworks: Build and Rescue | Folder `server64.exe` | 14768962 | 25564–25566 UDP | Require a licensed Stormworks installation with a named save in `server_data`. Confirm the save opens and perform an in-game save before shutdown. | Ctrl+C |
 | `VoyagersOfNera` Voyagers of Nera | Folder `BoatGame/Binaries/Win64/BoatGameServer-Win64-Shipping.exe` | 27490480 | 7777–7778 UDP | Match the private host INI, password, display name, capacity and autosave timer. Wait for a fresh island save before the interrupt. | Ctrl+C |
 | `PlanesOfPain` Plains of Pain | Folder `PlainsOfPain.exe` | 26641755 | 7777–7778 UDP | Check protected JSON, game and query ports, world identifiers and the selected save namespace. Confirm autosave lands in the named folder. | Ctrl+C |

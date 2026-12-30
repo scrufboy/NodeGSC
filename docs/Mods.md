@@ -16,6 +16,16 @@ Only DLLs and selected asset formats within package directories are eligible. Co
 
 The manager checks a fresh review digest, stages and hashes each file, rechecks the profile and destination, and verifies the replacement folders. Failed switches roll back in reverse order. If recovery cannot be verified, the instance remains locked. Preserve the switch folder and review the previous and new trees before any manual recovery. The transaction protects the selected plugin folders only. Keep an independent world backup before testing new server-side code.
 
+## Align an installed Valheim slot limit
+
+If the manager already shows the desired player limit but Azumatt MaxPlayerCount still has the old value, stop that server and open **Mods**. Review the linked profile. The comparison uses the server's installed package receipt, DLL and existing settings. It never imports a client configuration.
+
+1. Compare the two saved values under **Azumatt MaxPlayerCount**. Leave package updates unselected.
+2. Approve the specific change and choose **Apply slot limit**. The manager rechecks the stopped state, server revision and files before applying the change.
+3. If another editor changed the settings, refresh and compare again. After a successful readback, start the server to apply the saved value.
+
+This operation requires a managed installation. The manager permits 1–64 slots for the Steam profile and 1–10 for Crossplay. A successful save establishes the configured values. Confirm actual player admission separately.
+
 ## Opt-in monitoring
 
 After reviewing a profile, select **Remember profile and alert admins about updates** to save the local profile link. The manager can review files and send alerts while the game is running. Only a stopped server can apply changes. The watcher reads package receipts and manifests while the server runs. It requests the [public Valheim package index](https://thunderstore.io/c/valheim/api/v1/package-listing-index/) and its metadata chunks from Thunderstore’s CDN. It sends no profile paths, installed package list, game credentials or account data in the request. As with any network request, the remote service can see the connection’s public IP address.

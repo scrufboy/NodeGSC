@@ -11,7 +11,17 @@ The Windows Task Scheduler entry **Node GSC** runs under the current user with s
 
 Opening the shortcut again shows the existing window for this profile. Choose **Tray** to leave servers running. To disable automatic startup, clear the sign-in switch. This removes only the recognized task and leaves active processes alone. After moving or upgrading the portable folder, open the new copy and use **Use this copy at sign-in**. Keep only one manager responsible for any given world and port.
 
+## Tray memory
+
+The Windows portable app can start in the tray without loading the dashboard. **Show Node GSC** opens one dashboard for the whole fleet. The games run in their own dedicated processes. The scheduler and supervisor continue to run while the dashboard is hidden.
+
+On the default Servers view, choose **Tray** to hide the window. After a minute of inactivity the manager can discard that dashboard and recreate it on demand. Other views, drafts, selections or work in progress can keep it in memory. Minimizing to the taskbar keeps the existing window. **Stop and exit** begins shutdown instead.
+
 ## Stop and restart
+
+**Restart backup** shows the outcome of the most recent restart attempt. **Latest snapshot** shows the newest listed snapshot with a readable manifest. A previous snapshot may still be available after a failed backup. Check Activity for the full restart result, including any update or launch failure.
+
+The manager records an interruption marker before it asks the server to stop. If that write fails the restart leaves the running process alone. If power fails mid-operation, **Unconfirmed** means the manager could not establish the final result. Verify the server and backup before attempting a restore.
 
 For planned shutdowns, choose **Exit Node GSC** in the tray and confirm **Stop and exit**. Allow games to save, exit and finish configured backups before signing out. Check Activity and backups after any error. Avoid ending the task or killing game processes.
 
