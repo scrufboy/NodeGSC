@@ -12,7 +12,8 @@ Use the [Windows depot](https://steamdb.info/depot/1963721/) for app `1963720`. 
 
 - `-datapath` points to `keeper/`. The server uses slot 0, the World field as its world name and a conservative cap of eight players. Changing a label does not select a different slot.
 - The direct endpoint requests `127.0.0.1`, UDP 27015 by default. Reserve the next UDP port too. Keep the native Game ID, game info file and `keeper/server.log` private. Game ID access can still work through Steam. Review the [launch settings](https://dedicatedgaming.co.uk/news/core-keeper-dedicated-server-setup/) and [direct-connection options](https://www.gameserverkings.com/knowledge-base/core-keeper/core-keeper-dedicated-server/).
-- The [stock Q shortcut](https://corekeeper.atma.gg/en/How_to_setup_a_dedicated_server) belongs to the PowerShell wrapper. This profile starts the executable directly. After confirming an autosave, Stop requests a normal close of the verified process's main window. It requires a build exposing that window. If unavailable, the request fails. Keep supervision active and use the game's own normal exit control. Do not use a headless build with this adapter.
+- The staged Windows package’s `README.txt` requires `-batchmode`. Node GSC supplies it and leaves graphics enabled because world generation needs GPU access. The staged file check and simulated launch tests did not start a server or verify GPU access, saves or shutdown.
+- The [Q shortcut](https://corekeeper.atma.gg/en/How_to_setup_a_dedicated_server) belongs to the stock PowerShell wrapper. Node GSC starts the executable directly. After confirming an autosave, request Stop. The manager checks the instance lock and executable before requesting a normal window close. Batch mode may expose no usable window. In that case Stop fails without forcing exit. Keep supervision active and leave scheduled restarts off until normal exit and world recovery are verified.
 
 ## RuneScape Dragonwilds
 

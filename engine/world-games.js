@@ -21,7 +21,7 @@ function profile(code, appId, binary, defaultPort, slots, slotMode, shutdown, de
 
 const definitions = Object.freeze([
   profile('CoreKeeper', 1963720, 'CoreKeeperServer.exe', 27015, 8, 'launch', 'window',
-    'Prepare keeper/ in the game folder. Uses world slot 0, loopback direct mode and private Game ID files. Test window close and autosaves before use.'),
+    'Prepare keeper/ for slot 0. Batch mode needs a GPU. The loopback server may have no window for Stop. Verify autosaves and normal exit before use.'),
   profile('RunescapeDragonwilds', 4019830, 'RSDragonwilds/Binaries/Win64/RSDragonwildsServer-Win64-Shipping.exe',
     7777, 6, 'display', 'operator',
     'Prepare a password-protected DedicatedServer.ini. Public discovery may apply. Loads the latest save. Six slots shown. Manually close the game console after saving.'),
@@ -145,7 +145,8 @@ function keeper(cwd, server, text) {
   }
   const folder = path.join(cwd, 'keeper');
   return {
-    args: ['-datapath', folder, '-world', '0', '-worldname', server.world,
+    // The Windows distribution requires batch mode and uses the GPU for world generation.
+    args: ['-batchmode', '-datapath', folder, '-world', '0', '-worldname', server.world,
       '-maxplayers', String(server.slots), '-ip', '127.0.0.1', '-port', String(server.port),
       '-logfile', path.join(folder, 'server.log')],
     redact, stopSignal: 'WINDOW_CLOSE',

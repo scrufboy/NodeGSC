@@ -117,16 +117,29 @@ for (const d of definitions) {
   });
 }
 
-test('Core Keeper confines slot zero, directs loopback and preserves the native window', t => {
+test('Core Keeper requests GPU-capable batch mode, slot zero and direct loopback', t => {
   const { run, at, write } = fixture(t, 'CoreKeeper');
   assert.deepEqual(run({ slots: 4, port: 30258 }).args, [
-    '-datapath', at('keeper'), '-world', '0', '-worldname', 'Cavern',
+    '-batchmode', '-datapath', at('keeper'), '-world', '0', '-worldname', 'Cavern',
     '-maxplayers', '4', '-ip', '127.0.0.1', '-port', '30258', '-logfile', at('keeper/server.log'),
   ]);
   write('keeper/ServerConfig.json', JSON.stringify({ gameId: owner, password: join, nested: [{ value: 3 }] }));
   assert.ok([owner, join].every(value => run().redact.includes(value)));
   write('keeper/ServerConfig.json', '{"dataPath":"untrusted"}');
   assert.throws(() => run(), /overrides/);
+});
+
+test('Core Keeper keeps batch mode and verified window stop independent of imported options', t => {
+  const { def, run, write } = fixture(t, 'CoreKeeper');
+  write('keeper/ServerConfig.json', JSON.stringify({ gameId: owner, password: join }));
+  const plan = run({ args: ['-nographics'], stopLine: 'quit', stopSignal: 'CTRL_C_EVENT' });
+  assert.equal(plan.args.filter(arg => arg === '-batchmode').length, 1);
+  assert.ok(!plan.args.includes('-nographics'));
+  assert.ok(!plan.args.includes(owner) && !plan.args.includes(join));
+  assert.equal(def.shutdown.win32, 'window');
+  assert.equal(plan.stopSignal, 'WINDOW_CLOSE');
+  assert.equal(plan.stopLine, undefined);
+  assert.equal(plan.requestStop, undefined);
 });
 
 test('Core Keeper rejects hard-linked output and redirected world folders', t => {
