@@ -20,11 +20,11 @@ For a fresh SteamCMD instance that stores the entire installation together, Node
 
 Six anonymous Windows downloads supplied the expected server executables. All six were missing required setup. Node GSC now checks the listed files or directories before it starts copying the selected folder. If setup is missing, the error identifies what to prepare. Full validation of the private copy still runs before installation.
 
-**Prepared** means a test copy passed the import workflow and the manager built a launch command for the expected executable. None of these six games was launched. The trials used disposable local settings. A configuration accepted by Node GSC still needs validation in the game.
+**Prepared** means a test copy passed the import workflow and the manager built a launch command for the expected executable. Automobilista 2 subsequently passed a [local Sports Play trial](Arena-games.md#automobilista-2-local-trial). The other five have no live result. The trials used disposable local settings. A configuration accepted by Node GSC still needs validation in the game.
 
 | Profile | Windows SteamCMD app | Public build checked | What the download lacked | Windows checks |
 | --- | ---: | ---: | --- | --- |
-| Automobilista 2 | `1338040` | 27532689 | `server.cfg` with loopback binding, HTTP off and matching consecutive ports | Prepared |
+| Automobilista 2 | `1338040` | 27532689 | `server.cfg` with loopback binding, HTTP off and matching consecutive ports | Sports Play tested locally |
 | Barotrauma | `1026340` | 27568457 | `config_player.xml`, private `serversettings.xml` and `nodegsc-saves/Multiplayer` | Prepared |
 | Core Keeper | `1963720` | 27381648 | Private `keeper` directory | Prepared |
 | SCP Secret Laboratory | `996560` | 26443947 | LocalAdmin setup including `hoster_policy.txt`, local AppData and port-specific configuration | Stock files only |

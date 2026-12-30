@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **22 profiles passed isolated Windows tests on 21 distinct adapters.** The remaining 77 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **23 profiles passed isolated Windows tests on 22 distinct adapters.** The remaining 76 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -24,6 +24,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [Team Fortress 2](Source-games.md#additional-windows-trials) passed separate 32-bit and 64-bit tests. Each server loaded ctf_2fort with 24 slots and quit cleanly.
 - [Left 4 Dead 2](Source-games.md#additional-windows-trials) passed the four-slot co-op launch, private console check and clean shutdown on loopback.
 - [Additional Source trials](Source-games.md#additional-windows-trials) confirmed Broadway and a clean quit in No More Room in Hell after aligning Steam runtime libraries. Insurgency opened a non-loopback listener.
+- [Automobilista 2](Arena-games.md) loaded a private Sports Play configuration, bound the UDP game port on loopback and accepted Ctrl+C. The configuration was restored byte for byte and loaded again. A race and player joins remain untested.
 - [Rising World](Frontier-games.md#rising-world-trial) created a world and quit cleanly. The listener check failed before readiness.
 - [Terraria](Dedicated-games.md) generated two worlds, stopped cleanly and recovered a test world. The Windows server opened wildcard sockets despite its IP setting. Relaunch and private networking remain unverified.
 - Synthetic storage tests cover every catalogue row. They recover the selected scope for 91 whole installations, four data folders and one Unturned Servers folder. Three games with external saves explicitly refuse managed recovery.
@@ -56,7 +57,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Arma Reforger | `ArmaReforger` | SteamCMD | Experimental |
 | ASKA | `ASKA` | Local import | Experimental, operator, external saves |
 | Astro Colony | `AstroColony` | SteamCMD | Experimental |
-| Automobilista 2 | `Automobilista2` | Local import | Experimental |
+| Automobilista 2 | `Automobilista2` | Local import | Tested locally, Sports Play |
 | Avorion | `AVORION` | SteamCMD | Experimental |
 | Barotrauma | `BT` | Local import | Experimental |
 | Beasts of Bermuda | `BoB` | SteamCMD | Experimental |

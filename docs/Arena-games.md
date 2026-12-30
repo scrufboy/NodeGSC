@@ -1,6 +1,6 @@
 # Additional Windows dedicated servers
 
-These seven integrations are experimental. Fixture tests cover the Windows paths, settings checks and launch arguments. Test each game on a private network with a disposable save. The manager does not configure firewall rules, public visibility, account access or client compatibility. Configuration files and mods can contain private data. The entire installation is included in private backups, external files are excluded.
+Automobilista 2 passed the local Sports Play test below. The other six integrations are experimental. Fixture tests cover the Windows paths, settings checks and launch arguments. Test each game on a private network with a disposable save. The manager does not configure firewall rules, public visibility, account access or client compatibility. Configuration files and mods can contain private data. The entire installation is included in private backups, external files are excluded.
 
 - [Beasts of Bermuda](https://wiki.beastsofbermuda.com/Dedicated_Servers) uses the [direct server program](https://steamdb.info/app/882430/config/) in the WindowsServer tree. The pilot selects Forest Island, Life Cycle, the instance name, slot count, loopback and consecutive game and query ports. Check map support on the installed build.
 - [HumanitZ](https://humanitz.wiki.gg/wiki/Server_Configuration_Files) requires the current [HumanitZServer Windows tree](https://steamdb.info/depot/2728331/apps/) and GameServerSettings.ini. Verify RCON, passwords and the listing before importing. Earlier TSSGame builds have different paths.
@@ -13,3 +13,9 @@ These seven integrations are experimental. Fixture tests cover the Windows paths
 - [Totally Accurate Battlegrounds](https://landfall.se/tabg-dedicated-server-guide) requires the [dedicated server version](https://steamdb.info/depot/2311971/apps/) with Relay set to true in game_settings.txt. Set the permitted name, visibility and password yourself. The port entry reserves space locally. Unity handles relay addressing.
 
 Only Beasts of Bermuda uses SteamCMD in this group. The others require prepared folders. Only Beasts of Bermuda writes the slot count to the launch arguments. World names are instance labels. Review each game's own settings. Test that no data is written outside its folder. The first five request Ctrl+C in a private console. The last two request a normal Windows window close. Check for a visible server window and verify exit and save completion before enabling scheduled maintenance. A failed request leaves the process under supervision.
+
+## Automobilista 2 local trial
+
+On Windows x64, the converted plugin imported Steam build 27532689 with a password, four slots, `sportsPlay : true`, `bindIP : "127.0.0.1"`, HTTP and Lua disabled, and three reserved ports. The server confirmed its name and Sports Play mode. Only the UDP game port opened on loopback. The query and Steam ports remained unused in this mode. The manager sent Ctrl+C and confirmed exit code 0 and release of the lock and port.
+
+The second test backed up the installation, changed a disposable configuration, restored it and verified the original bytes. The restored server loaded the same mode and closed cleanly. Online hosting, joining from a client and running a race have not been tested.
