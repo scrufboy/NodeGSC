@@ -1,5 +1,7 @@
 # Windows startup and safe exit
 
+For unattended startup before sign-in, see the [Windows service](../service/README.md). The portable instructions below run the desktop manager at sign-in. Use one manager per server. Disable portable startup before moving a server to the service.
+
 ## Set up automatic starts
 
 1. Extract the entire Windows x64 portable build to a stable local folder. Launch Node-GSC.exe under the Windows account that will manage the games. Leave that account signed in to keep the desktop session running.

@@ -12,7 +12,8 @@
   "scripts": {
     "build": "esbuild ui/index.jsx --bundle --minify --platform=browser --target=chrome135 --outfile=ui/app.js",
     "test": "node --test --test-concurrency=2 tests/*.test.js",
-    "start": "electron ."
+    "start": "electron .",
+    "dashboard": "electron service/dashboard.cjs"
   },
   "dependencies": {
     "cron-parser": "5.4.0",

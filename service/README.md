@@ -1,0 +1,35 @@
+# Run Node GSC before sign-in
+
+The Windows x64 service owns the fleet. One Node.js worker handles the servers. The .NET 10 host relays Windows service controls. Electron runs only when you open the local dashboard. Closing it leaves the worker and servers running. Stop games from the dashboard before maintenance.
+
+This service supports practice, Valheim and Valheim crossplay. The wider game catalog, desktop mod tools and connection setup are still available in the standalone application. Do not run the same game, ports or saves under two managers. Disable [portable startup](../docs/Windows-startup.md) before the handoff.
+
+## Build and check from source
+
+Use PowerShell 7.2 or later, signed OpenJS Node 24 x64, the [.NET 10 x64 SDK layout](host/README.md) and a local NTFS workspace. Use a dedicated checkout with a writable parent directory for build output. For Steam installs, pass the path to a Valve-signed SteamCMD executable as `-SteamCmd` when staging.
+
+```powershell
+npm ci
+npm run build
+node --test "service/*.test.js"
+.\service\host\Build-Host.ps1 -Test
+$stage = .\service\Stage-Service.ps1 -NodeExe (Get-Command node.exe).Source
+node .\service\verify-host.cjs $stage
+.\service\Install-Service.ps1 -Stage $stage -CheckOnly
+```
+
+Check each result before proceeding. The host fixture uses an isolated practice server to exercise authentication, reconnect, saving and shutdown. Keep the stage private. It contains local test credentials. Never publish the stage or the service data directory.
+
+## First installation
+
+From the same operator account and shell, run `.\service\Install-Service.ps1 -Stage $stage` and accept the Windows elevation prompt. Installation targets a new service named `NodeGSC` running under its own virtual account. The installer refuses to replace an existing installation. Check `Get-Service NodeGSC` before opening the dashboard.
+
+The dashboard connects to a local HTTPS endpoint with a pinned certificate and a private operator credential. Leave the endpoint on loopback. Preserve the access restrictions on the program files, operator credentials and service data. Do not expose it through a public proxy.
+
+## Optional first import
+
+Close the portable app and stop its games. Use `.\service\Import-StoppedFleet.ps1` to review eligibility for the default portable profile. Only run it with `-Apply` for a supported, stopped fleet and a fresh service. It copies eligible data into separate storage and leaves the desktop data in place. Subsequent edits do not sync. Desktop passwords are excluded.
+
+## Open the dashboard
+
+Run `npm run dashboard` from the built checkout. Set each Valheim server password in the dashboard and start it manually once to check readiness. Enable automatic startup only for servers that should start with Windows. Confirm game connectivity and backups before retiring the previous manager. The console fixture alone cannot establish startup after a real reboot or compatibility with a live game.

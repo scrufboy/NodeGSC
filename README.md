@@ -49,7 +49,7 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 - Forward a fixed quit command through a private Windows console for the isolated Source test harness.
 
 ## Verification
-- The [headless Node experiment](docs/Windows-startup.md#headless-experiment) uses disposable practice worlds only. It is separate from the portable app.
+- The [Windows service](service/README.md) runs practice and Valheim servers before sign-in. Open the service dashboard on demand and close it independently of the servers.
 
 - [Project Zomboid 42.23.0](docs/Zomboid-verification.md) passed a local save and recovery test with Steam disabled.
 - [Garry’s Mod verification](docs/Source-verification.md) records the original Windows pilot. The new [game profile](docs/Source-games.md) passed a full installation restore, relaunch and local status checks. The isolated prototype lives in `next`. Run `node --test next/source.test.js next/source-state.test.js` for fixture checks. The new Windows adapter is separate from that prototype.
