@@ -93,14 +93,15 @@ function log(entry, label, line) {
 
 // Redact complete lines, even when a credential spans pipe chunks. Drop
 // oversized lines in their entirety so a truncated credential cannot leak.
+const {createCrossplay}=require('./crossplay');
 function capture(stream, entry, label, redact) {
   let pending = '';
   let tooLong = false;
   function flush() {
     let line = stripVTControlCharacters(pending).replace(/[\x00-\x1f\x7f]/g, '');
     if (tooLong) line = '[oversized line omitted]';
-    else if (sensitive.test(line) || redact.some(value => line.includes(value))) line = '[redacted]';
-    if (/game server connected|server is now connected|server started successfully|server is listening/i.test(line)) entry.ready=true;
+    else if (entry.crossplay?.accept(line) || sensitive.test(line) || redact.some(value => line.includes(value))) line = '[redacted]';
+    if (!entry.crossplay && /game server connected|server is now connected|server started successfully|server is listening/i.test(line)) entry.ready=true;
     if (line) log(entry, label, line);
     pending = '';
     tooLong = false;
@@ -142,7 +143,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
     const directory = cwd || previous?.cwd;
     return {
       running: Boolean(entry),
-      confirmed: Boolean(entry?.ready),
+      confirmed: Boolean(entry?.crossplay ? !entry.stopping && entry.crossplay.code : entry?.ready),
       pid: entry?.child.pid ?? null,
       startedAt: entry?.startedAt ?? null,
       uptimeMs: entry ? Math.max(0, Date.now() - Date.parse(entry.startedAt)) : 0,
@@ -154,7 +155,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   async function start(id, {
     file, args = [], cwd, lockRoot = cwd, env = {}, stopLine, stopSignal,
-    timeoutMs = 30000, redact = [],
+    timeoutMs = 30000, redact = [], crossplay = false,
   }) {
     if (closing) throw new Error('The supervisor is shutting down.');
     if (active.has(id)) throw new Error('Server already running.');
@@ -188,7 +189,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
     history.set(id, record);
     let finish;
     const done = new Promise(resolve => { finish = resolve; });
-    const entry = { child, startedAt: now(), lines: record.lines, stopLine, stopSignal, timeoutMs, done };
+    const entry = { child, crossplay:crossplay ? createCrossplay(crossplay) : null, startedAt: now(), lines: record.lines, stopLine, stopSignal, timeoutMs, done };
     active.set(id, entry);
     let spawned = false;
     capture(child.stdout, entry, 'out', secrets);
@@ -345,6 +346,10 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   return {
     start, stop, status, send, shutdown, sampleUsage,
+    joinCode(id,pid) {
+      const e=active.get(id);
+      return e && e.child.pid===pid && !e.stopping ? e.crossplay?.code ?? null : null;
+    },
     logs: id => history.get(id)?.lines.slice() ?? [],
   };
 }

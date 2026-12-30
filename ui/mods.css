@@ -1,0 +1,21 @@
+.addonReview{display:grid;gap:13px;padding:18px;color:var(--text);min-width:0;overflow-wrap:anywhere}
+.addonHead,.addonTools,.addonSummary,.addonSummary strong,.addonBadge,.addonDone{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.addonHead{justify-content:space-between}.addonHead h2{margin-bottom:3px}
+.addonReview p{margin:0;line-height:1.5}.addonReview code{color:#c2d9ef}
+.addonReview .addonTip{padding:10px 12px;background:#312921;border:1px solid #584635;color:#f6cd94;border-radius:6px;font-size:13px}
+.addonTip p,.addonReview .addonMissing{color:#f2c287}.addonTip button{margin-top:7px}
+.addonReview .addonProgress{color:var(--accent)}.addonReview .addonDone{color:var(--good)}
+.addonSummary{font-size:12px;color:var(--mute);column-gap:16px}.addonSummary strong{color:var(--text);font-size:13px}
+.addonWatch{display:grid;gap:5px;padding:11px 13px;background:var(--rail);border:1px solid var(--border);border-radius:7px}.addonWatch small{font-size:12px}
+.addonSearch{display:flex;position:relative;align-items:center;flex:1;min-width:140px}
+.addonSearch svg{position:absolute;left:9px;color:var(--mute)}.addonSearch input:not([type=checkbox]){padding-left:31px;width:100%}
+.addonList{overflow:auto;min-height:76px;max-height:clamp(160px,32vh,390px);border:1px solid var(--border);border-radius:7px;background:var(--rail)}
+.addonList>p{padding:16px}
+.addonReview .addonItem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:10px;padding:11px 12px;margin:0;border-bottom:1px solid var(--border);font-weight:400;font-size:13px;color:var(--text)}
+.addonItem:last-child{border:none}.addonItem:has(input:enabled){cursor:pointer}
+.addonItem:has(input:enabled):hover{background:#1d2630}.addonItem.isChecked{background:var(--tint)}
+.addonItem input,.addonConsent input{margin-top:3px}.addonItem small{font-size:12px;margin-top:2px}
+.addonBadge{font-size:11.5px;line-height:18px;color:var(--mute);gap:5px;justify-content:end}
+.addonBadge svg{height:12px;width:12px}.addonBadge.canApply{color:var(--good)}
+.addonReview .addonConsent{display:flex;align-items:flex-start;gap:9px;margin:0;font-size:12.5px;line-height:1.6;color:#c6d1dd;font-weight:400}
+@media(max-width:760px){.addonReview{padding:12px}.addonReview .addonItem{grid-template-columns:auto minmax(0,1fr)}.addonBadge{grid-column:2;justify-content:start}}

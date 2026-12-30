@@ -10,6 +10,7 @@ const isPort = n => Number.isInteger(n) && n >= 1024 && n <= 65534;
 const isSlots = n => Number.isInteger(n) && n > 0 && n <= 254;
 const adapters = new Map([
   ['valheim', { appId: 896660, launch: valheim }],
+  ['valheim-crossplay', { appId: 896660, launch: valheimCrossplay }],
   ['zomboid', { appId: 380870, launch: zomboid }],
   ['unturned', { appId: 1110390, launch: unturned }],
 ]);
@@ -28,7 +29,7 @@ const profiles = Object.freeze(require('./games.json').map(def => {
   }
   return Object.freeze({
     ...def, executable: Object.freeze(def.executable),
-    shutdown: ['valheim', 'unturned'].includes(def.id) && conpty.enabled() ? 'conpty' : def.shutdown[process.platform] || 'unsupported',
+    shutdown: ['valheim', 'valheim-crossplay', 'unturned'].includes(def.id) && conpty.enabled() ? 'conpty' : def.shutdown[process.platform] || 'unsupported',
   });
 }));
 if (new Set(profiles.map(p => p.id)).size !== profiles.length) throw new Error('Duplicate game ID.');
@@ -47,14 +48,15 @@ function directory(folder) {
   return folder;
 }
 
-function stockFile(cwd, relative) {
+function stockFile(cwd, relative, executable = true) {
   const parts = relative.split('/');
   const name = parts.pop();
   for (const part of parts) cwd = directory(path.join(cwd, part));
   const file = path.join(cwd, name);
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
   if (!stat?.isFile() || stat.nlink !== 1) throw new Error('Game files missing or linked. Check the installation.');
-  fs.accessSync(file, fs.constants.X_OK);
+  if (!executable && !stat.size) throw new Error('Game files missing. Verify the PlayFab installation.');
+  fs.accessSync(file, executable ? fs.constants.X_OK : fs.constants.R_OK);
   return file;
 }
 
@@ -150,6 +152,21 @@ function unturned({ cwd, server, password }) {
       '-Name', server.name, '-Password', password, '+LanServer/' + server.world,
     ],
   };
+}
+
+function valheimCrossplay(options) {
+  const spec = valheim(options);
+  if (!spec.stopSignal) throw new Error('Requires Windows private console support for Valheim Crossplay.');
+  for (const file of ['Managed/PlayFab.dll', 'Managed/PlayFabParty.dll']) {
+    stockFile(options.cwd, 'valheim_server_Data/' + file, false);
+  }
+  if (process.platform === 'win32') {
+    stockFile(options.cwd, 'valheim_server_Data/Plugins/x86_64/Party.dll', false);
+  }
+  // Only this reviewed profile can opt into the relay. Steam availability
+  // alone does not indicate that a PlayFab session is ready.
+  spec.args.push('-crossplay');
+  return spec;
 }
 
 function valheim({ cwd, data, server, password }) {

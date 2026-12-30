@@ -25,6 +25,7 @@ function settings(input, previous) {
   required(/^[a-z0-9][a-z0-9_-]{0,47}$/i.test(world) && !/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(world),'Choose a world name with 1 to 48 letters, numbers, underscores or hyphens.');
   required(Number.isInteger(port) && port>=1024 && port<=65534,'Choose a port from 1024 to 65534.');
   required(Number.isInteger(slots) && slots>=1 && slots<=254,'Choose 1 to 254 slots.');
+  required(game!=='valheim-crossplay'||slots<=10,'Valheim Crossplay supports up to 10 slots.');
   required(game!=='unturned' || slots<=24,'Unturned supports up to 24 slots.');
   const backupOnStop = input.backupOnStop !== false;
   required(!schedule || backupOnStop,'Scheduled restarts require a backup on stop.');
@@ -50,14 +51,14 @@ function message(err){
   if(/snapshot|integrity|manifest|digest|checksum/i.test(err.message)) return 'Backup verification failed. Check the snapshot and its manifest.';
   return 'Operation failed. Check the console, available storage and file permissions.';
 }
-async function createManager({home,read,write,live=false,steam,credentials,initial,verifySteam,paused=()=>false,enqueue=fn=>fn(),logger=console,timers=true}) {
+async function createManager({home,read,write,live=false,steam,credentials,initial,verifySteam,discord=createDiscord({webhook:''}),paused=()=>false,enqueue=fn=>fn(),logger=console,timers=true}) {
   const parent = path.resolve(home,'instances');
   fs.mkdirSync(parent,{recursive:true});
   required(fs.realpathSync.native(parent)===parent,'Instance storage must be local and free of links.');
   initial = (await read()) ?? initial;
   const state = initial ?? {version:1,servers:[],events:[]};
   required(state.version === 1 && Array.isArray(state.servers) && state.servers.every(s=>/^[a-f0-9-]{36}$/.test(s.id)&&profile(s)),'Unrecognized instance store.');
-  const discord = createDiscord({webhook:''});
+  const announced=new Map();
   for (const [i,server] of state.servers.entries()) server.slot??=i+1;
   const password=s=>credentials ? credentials(s.id) : process.env['LWC_PASSWORD_'+s.port];
   const root = s => path.join(parent,s.id);
@@ -119,10 +120,11 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
     const entry={at:nowISO(),id:server.id,name:patch?.name??server.name,action,result,actor,note};
     await persist(server,{entry,patch});
     if (live && !practice(server) && discord.enabled) {
-      void discord.notify({name:server.name, action, result}).catch(()=>{});
+      void discord.notify({id:server.id,name:server.name, action, result}).catch(()=>{});
     }
   }
   const supervisor=createSupervisor({onExit(id,event){
+    announced.delete(id);
     players.delete(id);
     const s=state.servers.find(x=>x.id===id);
     if(s && !event.expected) void record(s,'exit','failed','Monitor','Unexpected exit. Check the console before starting again.').catch(()=>logger.error('Could not record exit.'));
@@ -139,7 +141,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
       else if(['manual','unsupported'].includes(profile(s).shutdown)) reason='No verified graceful stop on this platform.';
       else if(!password(s)) reason='Set a private server password before starting.';
     }
-    return {...running,installed,blocked,reason,task:jobs.get(s.id)||null,responding:running.running&&(practice(s)||running.confirmed||Number.isInteger(players.get(s.id))),
+    return {...running,installed,blocked,reason,task:jobs.get(s.id)||null,responding:running.running&&(practice(s)||running.confirmed||(s.game!=='valheim-crossplay'&&Number.isInteger(players.get(s.id)))),
       players:running.running?(practice(s)?0:players.get(s.id)??null):null,
       ...(running.running?usage[s.id]:{})};
   }
@@ -170,10 +172,11 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
         env:process.versions.electron?{ELECTRON_RUN_AS_NODE:'1'}:{},lockRoot:root(s),stopLine:'quit',timeoutMs:15000};
     } else {
 
+      if(['valheim','valheim-crossplay'].includes(s.game))await require('./loader').verifyStart(root(s));
       launch=await buildLaunch(root(s),s,password(s));
       await checkPorts(s);
     }
-    await supervisor.start(s.id,launch);
+    await supervisor.start(s.id,{...launch,crossplay:s.game==='valheim-crossplay' ? s.name : false});
     if(practice(s)) required(status(s).running,'The practice server exited unexpectedly.');
   }
   async function snapshot(s){
@@ -259,7 +262,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
             required(live && steam && verifySteam && await verifySteam(steam),'SteamCMD verification failed. The server was left running.');
           }
           if(actor==='Schedule'){
-            const count=!s.deferIfPlayers?0:practice(s)?0:await queryPlayers(s);
+            const count=!s.deferIfPlayers?0:practice(s)?0:s.game==='valheim-crossplay'?null:await queryPlayers(s);
             const latest=status(s);
             if(paused()||closing||latest.blocked||!latest.running||info.pid!==latest.pid||count!==0){
               const why=count!==0?'No confirmed empty server. Deferred to the next slot.':'Server state changed during maintenance.';
@@ -272,11 +275,13 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
           if(s.backupOnStop){
             await snapshot(s);
             note='Backup verified after stop.';
+            if(!practice(s)) await record(s,'backup','ok',actor,note);
           }
           if(scheduledUpdate){
             try{
               await installer.install({root:root(s),profile:profile(s),steam,verifySteam,branch:s.branch,progress:text=>jobs.set(id,text)});
               note='Backup and Steam update verified.';
+              await record(s,'update','ok',actor,note);
             }catch(err){
               await record(s,'update','failed',actor,message(err));
               required(false,'Scheduled update failed. The server remains stopped with a verified backup. Check Activity before retrying.');
@@ -334,7 +339,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
         const revision=s.revision;
         let info=status(s);
         if(s.deferIfPlayers && info.running && !practice(s)){
-          const fresh=await queryPlayers(s);
+          const fresh=s.game==='valheim-crossplay'?null:await queryPlayers(s);
           if(s.revision!==revision||s.archived)continue;
           info={...status(s),players:fresh};
         }
@@ -371,7 +376,18 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
     try {
       const running=state.servers.filter(s=>status(s).running);
       usage=running.length?await supervisor.sampleUsage():{};
-      await Promise.all(running.filter(s=>!practice(s)).map(async s=>players.set(s.id,await queryPlayers(s))));
+      await Promise.all(running.filter(s=>!practice(s)).map(async s=>{
+        const pid=status(s).pid;
+        if(!pid)return;
+        const count=s.game==='valheim-crossplay'?null:await queryPlayers(s);
+        const current=supervisor.status(s.id);
+        if(!current.running||current.pid!==pid)return;
+        players.set(s.id,count);
+        if((current.confirmed||Number.isInteger(count))&&announced.get(s.id)!==pid){
+          announced.set(s.id,pid);
+          await record(s,'ready','ok','Monitor');
+        }
+      }));
     } finally {syncing=false;}
   }
   const intervals=timers?[tick,sample].map(fn=>setInterval(()=>fn().catch(()=>logger.warn('LWC polling skipped.')),10000).unref()):[];
@@ -401,6 +417,42 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
     required(!closing && !jobs.has('steam') && typeof tool==='string' && !!tool,'Installer is busy or unavailable.');
     live=true;steam=tool;
   }
-  return {fleet,detail,act,tick,close,connectSteam};
+  function joinCode(id,pid){
+    const s=get(id);
+    return live && s.game==='valheim-crossplay' && !s.archived && !status(s).blocked
+      ? supervisor.joinCode(id,pid) : null;
+  }
+  async function modOperation(id,profilePath,operation,params){
+    const s=get(id);
+    const info=status(s);
+    required(live && !closing && !s.archived && ['valheim','valheim-crossplay'].includes(s.game),'Select an active Valheim instance.');
+    const writeMods=operation==='apply'||operation==='loaderApply';
+    required(info.installed && !info.blocked && !jobs.has(id) && !info.stopping && (!writeMods||!info.running),'Finish current work and stop the installed server before making changes.');
+    required(typeof profilePath==='string' && path.isAbsolute(profilePath),'Choose a local profile first.');
+    required(['choose','refresh','apply','loader','loaderApply'].includes(operation),'Unknown profile operation.');
+    const mods=require('./mods');
+    const input={root:root(s),profile:profilePath};
+    jobs.set(id,writeMods?'Applying add-ons':'Inspecting add-ons');
+    try{
+      if(operation==='loader')return await require('./loader').preview(input);
+      if(!writeMods)return await mods.preview({...input,running:info.running});
+      const result=operation==='loaderApply'
+        ? await require('./loader').apply({...input,revision:params?.revision,stopped:true,authorized:params?.authorized===true})
+        : await mods.apply({...input,revision:params?.revision,packages:params?.packages,stopped:true});
+      await record(s,'mods','ok','Desktop',result.files+' add-on files verified.');
+      return result;
+    } catch(err){
+      if(writeMods)await record(s,'mods','failed','Desktop','Check the add-on preview and instance lock.');
+      required(false,err.expose?err.message:'Could not process this profile. Check the selection and refresh the preview.');
+    } finally {jobs.delete(id);}
+  }
+  const modAction=(...args)=>track(modOperation(...args));
+  function modAlert(id,count,staged=0){
+    const s=get(id);
+    if(!closing && live && !s.archived && ['valheim','valheim-crossplay'].includes(s.game) && Number.isSafeInteger(count) && count>0){
+      return track(record(s,'modsAvailable','ok','Monitor',count+' mod updates · '+staged+' staged · '+(count-staged)+' upstream. Review in Mods.'));
+    }
+  }
+  return {fleet,detail,act,tick,close,connectSteam,joinCode,modAction,modAlert};
 }
 module.exports={createManager,nextTime,settings};

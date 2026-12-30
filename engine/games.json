@@ -13,6 +13,21 @@
     "description": "Unlisted Steam world. Slots show configured capacity only. A clean stop requires Ctrl+C."
   },
   {
+    "id": "valheim-crossplay",
+    "name": "Valheim Crossplay",
+    "appId": 896660,
+    "crossplay": true,
+    "defaultPort": 2456,
+    "defaultSlots": 10,
+    "maxSlots": 10,
+    "queryOffset": 1,
+    "passwordLabel": "Join password",
+    "slotMode": "display",
+    "shutdown": { "win32": "manual", "linux": "sigint" },
+    "executable": { "win32": "valheim_server.exe", "linux": "valheim_server.x86_64" },
+    "description": "Unlisted PlayFab server. Join with the active session code and password. Local and loopback IP connections are unavailable. Up to 10 players."
+  },
+  {
     "id": "zomboid",
     "name": "Project Zomboid",
     "appId": 380870,

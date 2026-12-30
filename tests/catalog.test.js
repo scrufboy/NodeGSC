@@ -178,7 +178,8 @@ test('keeps crossplay separate and uses both identity and executable for adapter
   };
   mock(t, entries);
   const rows = await readCatalog(root);
-  assert.deepEqual(rows.filter(row => row.nativeAdapter).map(row => row.code).sort(), ['ProjectZomboid42', 'Valheim']);
+  assert.deepEqual(rows.filter(row => row.nativeAdapter).map(row => row.code).sort(), ['ProjectZomboid42', 'Valheim', 'ValheimCrossplay']);
+  entries['ValheimCrossplay.cs'] = base.replace('896660', '1');
   entries['Valheim.cs'] = base.replace('896660', '1');
   entries['ProjectZomboid42.cs'] = base.replace('896660', '380870');
   assert.ok((await readCatalog(root)).every(row => !row.nativeAdapter));

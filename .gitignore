@@ -6,6 +6,7 @@ node_modules/
 .env*
 *.log
 *.protected
+*.protected.*
 *.zip
 /instances/
 /fleet.json

@@ -1,10 +1,10 @@
 # Game compatibility
 
-The catalogue includes **99 profiles**. A profile can represent a game, edition, mod loader or server variant. Four profiles map to three game adapters. The remaining 95 profiles appear for reference and have no server controls.
+The catalogue includes **99 profiles**. A profile can represent a game, edition, mod loader or server variant. Five profiles map to four game adapters. The remaining 94 profiles appear for reference and have no server controls.
 
 ## What the tests cover
 
-- **Tested locally** covers Steam Valheim and Unturned LAN on Windows. An unlisted Valheim world started, saved, shut down cleanly and relaunched after backup and restore. Unturned loaded PEI, answered a query with zero players, accepted Shutdown through a private Windows console and produced a verified backup and restore. The test used a loopback bind for gameplay. Its query port listened on all interfaces. No multiplayer clients joined either server. Valheim Crossplay needs a separate adapter.
+- **Tested locally** covers Valheim Steam, Valheim Crossplay and Unturned LAN on Windows. An unlisted Valheim world started, saved, shut down cleanly and relaunched after backup and restore. Unturned loaded PEI, answered a query with zero players, accepted Shutdown through a private Windows console and produced a verified backup and restore. The test used a loopback bind for gameplay. Its query port listened on all interfaces. Valheim Crossplay registered a PlayFab lobby and received an active session code on Windows. Open **Join details** in the running manager to see it. Use the code and password from a client with crossplay enabled. No multiplayer client has joined during these tests.
 - **Experimental** covers two Project Zomboid profiles that share the Build 42 adapter. Automated tests use sample files to check installation, launch settings and save protection. Confirm clean shutdown and world recovery in an isolated game before relying on this adapter.
 - **Metadata only** means the catalogue can identify the profile. A listing alone does not establish installation, access or compatibility.
 
@@ -112,7 +112,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Unreal Tournament 2004 | `UT2004` | — | Metadata only |
 | Unturned | `UNT` | Unturned LAN | Tested locally |
 | Valheim | `Valheim` | Valheim Steam | Tested locally |
-| Valheim (Crossplay) | `ValheimCrossplay` | — | Metadata only |
+| Valheim (Crossplay) | `ValheimCrossplay` | Valheim PlayFab | Tested locally |
 | Vintage Story | `VTS` | — | Metadata only |
 | Voyagers of Nera | `VoyagersOfNera` | — | Metadata only |
 | Windrose | `Windrose` | — | Metadata only |

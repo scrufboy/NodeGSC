@@ -1,0 +1,21 @@
+# Valheim profile review and update alerts
+
+1. In Gale or r2modman, download the desired package versions to a Valheim profile. Open **Manage add-ons** and choose that profile’s top-level folder. It should contain `BepInEx/plugins`.
+2. Review the package names, versions and dependencies. **Installed** is the version recorded when the manager last verified a package. **Staged** comes from the local profile. **Available** comes from the optional Thunderstore check.
+3. Choose individual packages or **Select all updates**. Batch selection leaves new packages unchecked. Review required dependencies and explicitly include any additions. Disabled, pinned, edited, unmanaged or conflicting packages cannot be overwritten.
+4. Stop the instance. Confirm that the selected packages are trusted and compatible with a dedicated server, then choose **Apply approved**. Add-ons are executable code. Installing them copies bytes without loading assemblies. A subsequent server launch can run that code with server permissions.
+5. Check the BepInEx loader and enable it separately before launch. A detected core file alone does not verify that the loader is active, compatible or current. The package operation does not install a loader, change its bootstrap settings or restart a server.
+
+## Scope and safeguards
+
+[Gale documents the same extraction layout as r2modman](https://github.com/Kesomannen/gale/wiki/Making-mods-for-Gale) and shares cached files through hard links. The importer reads source files through checked handles and writes new, independent server files. It rejects symbolic links, junctions and shared destination package files. Profile metadata comes from [Thunderstore package manifests](https://wiki.thunderstore.io/mods/creating-a-package). The importer checks package identity and numeric versions, honors r2modman enabled flags and recognizes disabled file suffixes. It skips ambiguous or absent manifests. Some manually installed, repackaged and nonstandard packages need separate review.
+
+Only DLLs and selected asset formats within package directories are eligible. Configuration, scripts, documentation, game worlds, patchers and root bootstraps stay outside the copy. The importer protects custom LWC packages and existing unmanaged files. It checks declared dependencies against managed versions and the approved selection. A newer numeric version does not guarantee game or mod compatibility.
+
+The manager checks a fresh review digest, stages and hashes each file, rechecks the profile and destination, and verifies the replacement folders. Failed switches roll back in reverse order. If recovery cannot be verified, the instance remains locked. Preserve the switch folder and review the previous and new trees before any manual recovery. The transaction protects the selected plugin folders only. Keep an independent world backup before testing new server-side code.
+
+## Opt-in monitoring
+
+Enabling monitoring saves a local profile link. The watcher reads package receipts and manifests while the server runs. It requests the [public Valheim package index](https://thunderstore.io/c/valheim/api/v1/package-listing-index/) and its metadata chunks from Thunderstore’s CDN. It sends no profile paths, installed package list, game credentials or account data in the request. As with any network request, the remote service can see the connection’s public IP address.
+
+Automatic checks reuse catalog data for 30 minutes. Manual checks respect a five-minute cache and failed requests back off for ten minutes. When offline, the watcher still reports local version changes and labels the catalog as unavailable. Notifications distinguish a newer upstream release from a local update ready for review. No scheduled check downloads a mod, applies a package or restarts a game.

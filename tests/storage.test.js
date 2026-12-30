@@ -8,8 +8,14 @@ const { backup, listBackups, restore, distribute, markStock } =
   require('../engine/storage.js');
 
 async function fixture(t) {
-  const home = await fs.mkdtemp(join(await fs.realpath(os.tmpdir()), 'lwc-storage-'));
-  t.after(() => fs.rm(home, { recursive: true, force: true, maxRetries: 3 }));
+  const parent = await fs.realpath(os.tmpdir());
+  const home = await fs.mkdtemp(join(parent, 'lwc-storage-'));
+  t.after(async () => {
+    assert.equal(await fs.realpath(home), home);
+    assert.equal(dirname(home), parent);
+    assert.ok(home.startsWith(join(parent, 'lwc-storage-')));
+    await fs.rm(home, { recursive: true, force: true, maxRetries: 3 });
+  });
   const create = async id => {
     const root = join(home, id);
     await fs.mkdir(join(root, 'data'), { recursive: true });
@@ -20,6 +26,40 @@ async function fixture(t) {
 }
 
 const text = file => fs.readFile(file, 'utf8');
+
+test('Valheim distribution keeps a bootstrap, plugin and loader settings private to each installed target', async t => {
+  const [source, target] = await fixture(t);
+  const [clean] = await fixture(t);
+  const keys = [
+    'winhttp.dll', 'doorstop_config.ini', 'BepInEx/core/BepInEx.dll',
+    'BepInEx/config/BepInEx.cfg', 'BepInEx/plugins/Fake-Test/Test.dll',
+  ];
+  const write = async (root, key, value) => {
+    const file = join(root, 'game', key);
+    await fs.mkdir(dirname(file), { recursive: true });
+    await fs.writeFile(file, value);
+  };
+  const exe = 'valheim_server.exe';
+  await write(target, exe, 'previous');
+  await markStock(target);
+  await write(source, exe, 'current');
+  for (const key of keys) {
+    await write(source, key === 'winhttp.dll' ? 'WinHttp.DLL' : key, 'foreign');
+    await write(target, key, 'local');
+  }
+  await fs.writeFile(join(target, '.lwc-loader.json'), 'local receipt');
+  assert.equal((await markStock(source, { profile: 'valheim-crossplay' })).files, 1);
+  await distribute(source, clean);
+  await distribute(source, target);
+  assert.equal(await text(join(target, 'game', exe)), 'current');
+  for (const key of keys) {
+    await assert.rejects(fs.stat(join(clean, 'game', key)), { code: 'ENOENT' });
+    assert.equal(await text(join(target, 'game', key)), 'local');
+  }
+  assert.equal(await text(join(target, '.lwc-loader.json')), 'local receipt');
+  const stock = JSON.parse(await text(join(target, 'game', '.lwc-stock.json')));
+  assert.deepEqual(stock.entries.map(entry => entry.path), [exe]);
+});
 
 test('restore checks bytes, preserves empty folders and creates a safety snapshot', async t => {
   const [root] = await fixture(t);

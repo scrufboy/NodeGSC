@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,Menu,Tray,dialog,session,safeStorage,shell,clipboard}=require('electron');
+const {app,BrowserWindow,ipcMain,Menu,Tray,dialog,Notification,session,safeStorage,shell,clipboard}=require('electron');
 const fs=require('node:fs');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -7,6 +7,7 @@ const {signedSteamTool}=require('./engine/steam-tool');
 const testing=false;
 process.env.LWC_VALHEIM_CONPTY=testing?'0':'1';
 const {createManager}=require('./engine/manager');
+const {createDiscordSettings}=require('./engine/discord-settings');
 const {createObserver}=require('./engine/observer');
 const {readiness}=require('./engine/readiness');
 const {collect}=require('./engine/library');
@@ -20,7 +21,7 @@ app.setPath('userData',path.join(home,'profile'));
 app.setName('Serves-U-Right');
 app.setAppUserModelId('Serves-U-Right.Desktop.Dev');
 const store=path.join(home,'fleet.json');
-let win,manager,tray,observer,exiting=false,done=false;
+let win,manager,tray,observer,links,watchTick,control,exiting=false,done=false;
 let host=null,lastSample=0;
 function expose(name,handler){
   ipcMain.handle('lwc:'+name,async (event,...args)=>{
@@ -63,7 +64,9 @@ async function init(){
   session.defaultSession.setPermissionCheckHandler(()=>false);
   session.defaultSession.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']},(_d,cb)=>cb({cancel:true}));
   observer=createObserver({platform:qa?'test':process.platform});
+  const discord=createDiscordSettings({home,safeStorage,servers:()=>manager?.fleet().servers??[]});
   manager=await createManager({
+    discord,
     enqueue:fn=>queued(fn),
     home,live:native,credentials:password,steam:dev.steam,verifySteam:signedSteamTool,paused:()=>exiting,
     read:()=>fs.existsSync(store)?JSON.parse(fs.readFileSync(store,'utf8')):null,
@@ -131,17 +134,74 @@ async function init(){
     fs.renameSync(temp,toolFile);
     manager.connectSteam(file);dev.steam=file;native=true;return true;
   }));
+  expose('discord',()=>discord.status());
+  expose('saveDiscord',body=>queued(()=>discord.save(body)));
+  const servers=()=>manager.fleet().servers;
+  control=require('./engine/control').createControl({home,safeStorage,servers,
+    enqueue:fn=>queued(async()=>{if(exiting)throw Error('Closing');return fn();}),
+    act:body=>manager.act(body,'Discord')});
+  expose('control',()=>control.status());
+  expose('saveControl',body=>{if(exiting)throw Error('Closing');return control.save(body);});
+  links=require('./engine/mod-links').createLinks({home,safeStorage,servers,
+    createWatcher:require('./engine/mod-watch').createWatcher,
+    alert:async(id,count,staged)=>{
+      if(exiting)return;
+      await manager.modAlert(id,count,staged);
+      if(!qa && Notification.isSupported()){
+        const slot=servers().find(s=>s.id===id)?.slot;
+        const toast=new Notification({title:'Serves-U-Right · Server #'+slot,body:staged+' staged · '+(count-staged)+' new upstream. Review updates in Mods.'});
+        toast.on('click',show);toast.show();
+      }
+    }});
+  expose('watch',(id,op,value)=>{
+    if(op==='status')return links.status(id);
+    if(op==='settings')return queued(()=>{
+      const result=links.set(id,value);
+      if(value)void links.check(id).catch(()=>{});
+      return result;
+    });
+    if(op==='check'&&!exiting)return links.check(id,true);
+    throw Error('Unknown monitoring request');
+  });
+  expose('mods',(id,op,params)=>queued(async()=>{
+    if(op==='choose'){
+      const result=await dialog.showOpenDialog(win,{title:'Select a Gale or r2modman Valheim profile',properties:['openDirectory']});
+      if(result.canceled||!result.filePaths.length)return null;
+      const folder=result.filePaths[0];
+      const preview=await manager.modAction(id,folder,op);
+      links.choose(id,folder);
+      return preview;
+    }
+    const folder=links.profile(id);
+    if(op==='loaderApply'){
+      const selected=servers().find(s=>s.id===id);
+      if(!folder || !selected || selected.running || selected.blocked || selected.archived)throw Error('Unavailable');
+      const confirm=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Install trusted loader'],defaultId:0,cancelId:0,
+        message:'Install BepInEx on '+selected.name+'?',
+        detail:'Only approve a loader from a source you trust. This adds native code that runs with the server account on the next start. The manager checks file integrity, not the publisher.'});
+      if(confirm.response!==1)return null;
+      return manager.modAction(id,folder,op,{revision:params?.revision,authorized:true});
+    }
+    const result=await manager.modAction(id,folder,op,params);
+    if(op==='apply')void links.check(id,true).catch(()=>{});
+    return result;
+  }));
   expose('join',async id=>{
     const s=manager.fleet().servers.find(x=>x.id===id);
-    if(!native || s?.game!=='valheim'||!s.running||s.blocked||!password(id))throw Error('Unavailable');
-    const prompt=await dialog.showMessageBox(win,{type:'question',buttons:['Cancel','Copy password'],defaultId:0,cancelId:0,
-      message:'Join '+s.name+' on 127.0.0.1:'+s.port,
-      detail:'Use Join Game → Add server in Valheim. Copying the join password puts it on your Windows clipboard and may save it in clipboard history.'});
-    if(prompt.response!==1)return false;
+    const cross=s?.game==='valheim-crossplay';
+    if(!native || (!cross&&s?.game!=='valheim')||!s.running||s.blocked||!password(id))throw Error('Unavailable');
+    const code=cross&&manager.joinCode(id,s.pid);
+    if(cross&&!code)throw Object.assign(Error('Wait for PlayFab to confirm the current join code.'),{expose:true});
+    const prompt=await dialog.showMessageBox(win,{type:'question',buttons:cross?['Cancel','Copy code','Copy password']:['Cancel','Copy password'],defaultId:0,cancelId:0,
+      message:cross?'Join '+s.name+' with code '+code:'Join '+s.name+' on 127.0.0.1:'+s.port,
+      detail:(cross?'In Valheim choose Join Game → Join Code. This code changes when the session restarts. ':'Use Join Game → Add server in Valheim. ')+
+        'Copied values may be saved in Windows clipboard history. Share them privately.'});
+    if(prompt.response===0)return false;
     const current=manager.fleet().servers.find(x=>x.id===id);
-    if(!current?.running||current.pid!==s.pid)throw Error('Server changed');
-    clipboard.writeText(password(id));
-    return true;
+    if(!current?.running||current.pid!==s.pid||current.blocked||(cross&&manager.joinCode(id,s.pid)!==code))throw Object.assign(Error('The session changed. Reopen Join details.'),{expose:true});
+    const copyCode=cross&&prompt.response===1;
+    clipboard.writeText(copyCode?code:password(id));
+    return copyCode?'Join code copied':'Join password copied';
   });
   expose('action',body=>{
     if(body?.action==='preview')return manager.act(body,'Desktop');
@@ -174,6 +234,12 @@ async function init(){
     win.hide();return true;
   });
   await win.loadURL(ui);
+  if(!qa){
+    void Promise.resolve(control.start()).catch(()=>{});
+    watchTick=setInterval(()=>void links.tick(),60000);
+    watchTick.unref();
+    void links.tick();
+  }
   for(const s of manager.fleet().servers){
     if(!s.archived&&s.autoStart&&s.installed&&!s.reason&&!s.running)
       void queued(()=>manager.act({action:'start',id:s.id},'Startup')).catch(()=>{});
@@ -193,7 +259,7 @@ async function quit(){
     }
     if(manager.fleet().servers.some(s=>s.task))throw Error('Operation in progress.');
     for(const s of running)await manager.act({action:'stop',id:s.id},'Exit');
-    await manager.close();observer.close();tray?.destroy();done=true;app.quit();
+    await manager.close();clearInterval(watchTick);links?.close();control?.close();observer.close();tray?.destroy();done=true;app.quit();
   }catch(e){exiting=false;show();dialog.showErrorBox('Exit paused',e.expose?e.message:'Wait for operations to finish and check the activity log.');}
 }
 if(!app.requestSingleInstanceLock()){done=true;app.quit();}

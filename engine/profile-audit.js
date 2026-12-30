@@ -5,6 +5,7 @@
 const definitions = require('./games.json');
 const keys = new Map([
   ['valheim', 'valheim'],
+  ['valheimcrossplay', 'valheim-crossplay'],
   ['projectzomboid42', 'zomboid'],
   ['projectzomboid', 'zomboid'],
   ['unt', 'unturned'],
@@ -66,13 +67,14 @@ function auditProfile(profile, fleet = {}, peers = []) {
   if (def) {
     add('ok', 'Adapter', def.name + ' has a separate Node implementation.');
     nextStep = 'Configure an isolated instance and verify the game saves before use.';
+    if (adapter === 'valheim-crossplay') {
+      nextStep = 'Wait for an active PlayFab session before using Join details.';
+      add('info', 'PlayFab', 'Use the current join code. Loopback and LAN addresses cannot be used to join this relay.');
+    }
     if (adapter === 'unturned') {
       add('review', 'LAN preview', 'PEI only. Confirm a clean Shutdown and restore a test save before inviting players.');
       add('info', 'Network', 'The base UDP port is for queries. Game traffic uses the next port.');
     }
-  } else if (lower(p.code) === 'valheimcrossplay') {
-    nextStep = 'Implement and test the PlayFab backend and crossplay join flow separately.';
-    add('review', 'Variant', 'The Steam-only Valheim adapter cannot host this variant.');
   } else if (keys.has(lower(p.code))) {
     nextStep = 'Check the profile identity, installer and executable against the reviewed adapter.';
     add('review', 'Identity', 'The profile does not match the reviewed implementation.');

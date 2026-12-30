@@ -86,7 +86,7 @@ function environment() {
 }
 
 function supported(profile) {
-  const game = profiles.find(p => p.appId === profile?.appId);
+  const game = profiles.find(p => p.appId === profile?.appId && (!profile.id || p.id === profile.id));
   check(game, 'Choose a supported Steam game.');
   return game;
 }

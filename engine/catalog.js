@@ -150,10 +150,10 @@ function metadata(code, text, warnings) {
   const executableHint = executable(fields.get('startpath'));
   const behavior = lifecycle(text);
   // A matching adapter is a separate implementation, never a trust decision.
-  // Crossplay deliberately does not match the Steam Valheim adapter.
+  // Strict profile keys route the two Valheim variants separately.
   const customSettings = settingHints(text);
   const nativeAdapter = !warnings.length && (
-    (/^valheim$/i.test(code) && appId === 896660 && /^valheim_server\.exe$/i.test(executableHint)) ||
+    (/^valheim(?:crossplay)?$/i.test(code) && appId === 896660 && /^valheim_server\.exe$/i.test(executableHint)) ||
     (/^projectzomboid42$/i.test(code) && appId === 380870 && /^jre64\/bin\/java\.exe$/i.test(executableHint)));
   const migration = nativeAdapter ? 'Node adapter' :
     !appId ? 'Custom installer' :

@@ -19,10 +19,11 @@ test('verifies exact identities and distinguishes same-ID variants and aliases',
   assert.equal(auditProfile(v).adapter, 'valheim');
   assert.equal(auditProfile(z).adapter, 'zomboid');
   for (const patch of [
-    { source: 'community' }, { code: 'Val-heim' }, { code: 'ValheimCrossplay' },
+    { source: 'community' }, { code: 'Val-heim' },
     { appId: 1 }, { executableHint: 'other.exe' }, { steamAnonymous: false }, { nativeAdapter: false },
   ]) assert.equal(auditProfile({ ...v, ...patch }).adapter, null);
   const crossplay = auditProfile({ ...v, code: 'ValheimCrossplay' }, {}, [v]);
+  assert.equal(crossplay.adapter, 'valheim-crossplay');
   assert.match(crossplay.nextStep, /PlayFab/);
   assert.ok(crossplay.checks.some(c => c.label === 'Variants'));
 });
@@ -32,7 +33,7 @@ test('bundled metadata maps to the separately implemented adapters only', () => 
   const matches = profiles.map(p => [p.code, auditProfile(p).adapter]).filter(([,id]) => id);
   const codes = new Map(matches);
   assert.equal(codes.get('Valheim'), 'valheim');
-  assert.equal(codes.has('ValheimCrossplay'), false);
+  assert.equal(codes.get('ValheimCrossplay'), 'valheim-crossplay');
   assert.equal(codes.get('ProjectZomboid'), 'zomboid');
   assert.equal(codes.get('ProjectZomboid42'), 'zomboid');
   assert.equal(codes.get('UNT'), 'unturned');

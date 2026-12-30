@@ -9,6 +9,7 @@ const { once } = require('node:events');
 const { buildLaunch, profiles, checkPorts, queryPlayers } = require('../engine/games');
 
 const valheim = { game: 'valheim', name: 'Test realm', world: 'Field_1', port: 2456, slots: 10 };
+const crossplay = { ...valheim, game: 'valheim-crossplay' };
 const zomboid = { ...valheim, game: 'zomboid', port: 16261, slots: 32 };
 const credential = 'test-only-value';
 const unturned = { ...valheim, game: 'unturned', port: 27015, slots: 8 };
@@ -81,6 +82,39 @@ test('Valheim uses a private save directory, fixed arguments and a platform-safe
   assert.equal(policy, process.platform === 'win32' ? optedIn ? 'conpty' : 'manual' : 'sigint');
   assert.equal(spec.stopSignal, process.platform === 'linux' ? 'SIGINT' : optedIn ? 'CTRL_C_EVENT' : undefined);
   assert.equal(spec.stopLine, undefined);
+});
+
+test('Valheim Crossplay requires the reviewed relay profile and private shutdown support', async t => {
+  const root = fixture(t);
+  const def = profiles.find(p => p.id === crossplay.game);
+  assert.equal(def.appId, 896660);
+  assert.equal(def.crossplay, true);
+  assert.equal(def.maxSlots, 10);
+  const steam = await buildLaunch(root, { ...valheim, crossplay: true }, credential);
+  assert.ok(!steam.args.includes('-crossplay'));
+  await assert.rejects(buildLaunch(root, { ...crossplay, slots: 11 }, credential), /limit of 10/);
+  if (process.platform === 'win32' && !require('../engine/terminal').enabled()) {
+    assert.equal(def.shutdown, 'manual');
+    await assert.rejects(buildLaunch(root, crossplay, credential), /private console/);
+    return;
+  }
+  const data = path.join(root, 'game', 'valheim_server_Data');
+  const dlls = ['Managed/PlayFab.dll', 'Managed/PlayFabParty.dll'];
+  if (process.platform === 'win32') dlls.push('Plugins/x86_64/Party.dll');
+  for (const relative of dlls) {
+    const file = path.join(data, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    await assert.rejects(buildLaunch(root, crossplay, credential), /Game files missing/);
+    fs.writeFileSync(file, 'test-binary');
+  }
+  const launch = await buildLaunch(root, { ...crossplay, crossplay: false }, credential);
+  assert.equal(launch.stopSignal, process.platform === 'win32' ? 'CTRL_C_EVENT' : 'SIGINT');
+  assert.deepEqual(launch.args, [...steam.args, '-crossplay']);
+  assert.equal(launch.args[launch.args.indexOf('-public') + 1], '0');
+  assert.equal(launch.args[launch.args.indexOf('-savedir') + 1], path.join(root, 'data'));
+  assert.deepEqual(launch.redact, [credential]);
+  assert.equal(launch.lockRoot, root);
+  assert.equal(launch.file, steam.file);
 });
 
 test('Project Zomboid uses foreground JVM, seeds a closed world and never replaces existing settings', async t => {

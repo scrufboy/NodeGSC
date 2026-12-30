@@ -272,6 +272,9 @@ function isFactoryDefault(key) {
 }
 
 function isStockPath(key, unturned = false) {
+  // A Windows mod bootstrap belongs to one instance and must never be
+  // transferred as vendor stock, even when a staging tree contains one.
+  if (/^winhttp\.dll$/i.test(key)) return false;
   if (/^servers(?:\/|$)/i.test(key)) return false;
   if (/(^|\/)(?:\.|bepinex|doorstop|(?:mods?|oxide|umod|workshop|saves?|saved|worlds(?:_local)?|userdata|steamapps|cache|logs?|backups?|secrets?)(?:[._/ -]|$))/i.test(key)) return false;
   // Directories from a clean U3DS depot contain Unity native plugins,

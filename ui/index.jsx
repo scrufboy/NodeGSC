@@ -3,10 +3,67 @@ import {createRoot} from 'react-dom/client';
 import {Server,Boxes,Activity,Terminal,Clock3,HardDrive,History,Archive,Plus,Search,Play,Square,RotateCw,Settings2,
   ShieldCheck,ChevronRight,Check,X,Monitor,Cpu,MemoryStick,ArrowRight,PanelBottomClose,Database,Layers3,Users,ChevronsUpDown,Copy,Maximize2,Minimize2,CalendarClock,FolderClock,RefreshCw,LockKeyhole} from 'lucide-react';
 import './style.css';
+import Mods from './Mods';
+import {Discord} from './Discord';
+import {Control} from './Control';
+import {MessagesSquare,Puzzle} from 'lucide-react';
 import {Readiness} from './Readiness';
 import {SteamBranch,Maintenance} from './Maintenance';
 import {Library,Legacy} from './Library';
 const api=window.tower;
+function DiscordCenter({data}){
+ const [mode,setMode]=state('alerts');
+ return <><div className="row" style={{marginBottom:12}}>
+ <button className={mode==='alerts'?'primary':''} onClick={()=>setMode('alerts')}>Notifications</button>
+ <button className={mode==='commands'?'primary':''} onClick={()=>setMode('commands')}>Bot commands</button></div>
+ {mode==='alerts'?<Discord data={data}/>:<Control data={data}/>}</>;
+}
+function ModCenter({data,current}){
+ const servers=data.servers.filter(x=>!x.archived&&['valheim','valheim-crossplay'].includes(x.game));
+ const [chosen,pick]=state(current);
+ const s=servers.find(x=>x.id===chosen)||servers[0];
+ if(!s)return <section className="card pad"><h3>Valheim mods</h3><p>Add a Valheim Steam or Crossplay server to link a Gale or r2modman profile.</p><small>Choose an installed, stopped server to inspect packages and apply selected changes.</small></section>;
+ return <><label>Server <select value={s.id} onChange={e=>pick(e.target.value)}>{servers.map(x=><option value={x.id} key={x.id}>{x.name} · {game(data,x).name}</option>)}</select></label>
+  <LinkedMods key={s.id} s={s}/></>;
+}
+function LinkedMods({s}){
+ const [status,update]=state({}),[loader,setLoader]=state(null),[notice,tell]=state(''),[busy,work]=state(false);
+ const id=s.id;
+ effect(()=>{
+   let active=true;
+   const poll=()=>api.watch(id,'status').then(v=>{if(active)update(v)}).catch(()=>{if(active)tell('Cannot read monitoring status.')});
+   poll();const timer=setInterval(poll,5000);
+   return ()=>{active=false;clearInterval(timer)};
+ },[id]);
+ async function browse(){
+   const result=await api.mods(id,'choose');
+   if(result){setLoader(null);tell('');update(await api.watch(id,'status'));}
+   return result;
+ }
+ async function bootstrap(apply){
+   work(true);tell('');
+   try{
+     if(!apply)setLoader(await api.mods(id,'loader'));
+     else{
+       const result=await api.mods(id,'loaderApply',{revision:loader.revision});
+       if(result){setLoader(null);tell('Loader installed. Refresh the profile before selecting mods.');}
+     }
+   }catch(err){tell(err.message);}
+   finally{work(false);}
+ }
+ return <>
+  {status.unreadable&&<div className="error">Saved mod links could not be read. Monitoring is paused.</div>}
+  {(status.linked||notice)&&<section className="card pad"><div className="row"><b>BepInEx loader</b>
+   <button className="compact" disabled={busy||s.running||s.blocked||!!s.task} onClick={()=>bootstrap(false)}>Check loader</button>
+   {loader?.available&&!loader.installed&&<button className="compact" disabled={busy||s.running||s.blocked||!!s.task} onClick={()=>bootstrap(true)}>Review loader installation</button>}
+  </div><small>{notice||(loader?.installed?'Already installed':loader?.reason || (loader?.available?'Found '+loader.files+' files. Install the loader before adding plugins.':'Check a trusted Windows loader before installing plugins. Stop the server to install.'))}</small></section>}
+  <Mods server={s} chooseProfile={browse} refreshProfile={()=>api.mods(id,'refresh')}
+   watch={status.watch} watchEnabled={!!status.enabled}
+   setWatch={async enabled=>update(await api.watch(id,'settings',enabled))}
+   checkUpdates={async()=>update(await api.watch(id,'check'))}
+   applyMods={({revision,packages})=>api.mods(id,'apply',{revision,packages})}/>
+ </>;
+}
 const stamp=t=>t?new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}):'—';
 const time=t=>new Date(t).toLocaleTimeString('en-GB');
 const percent=x=>x==null?'—':(+x).toFixed(1)+'%';
@@ -127,7 +184,7 @@ function App(){
  }
  if(!data)return <div className="pad">{error||'Connecting to the local engine…'}</div>;
  const h=data.host, extern=h?.external||[];
- const pages=[['Servers',Server],['Game profiles',Boxes],['Backups',Database],['Activity',History],['Performance',Activity],['Readiness',ShieldCheck]];
+ const pages=[['Servers',Server],['Game profiles',Boxes],['Backups',Database],['Mods',Puzzle],['Discord',MessagesSquare],['Activity',History],['Performance',Activity],['Readiness',ShieldCheck]];
  const matching=active.filter(x=>[x.name,x.game,x.port,x.world,status(x),game(data,x).name].join(' ').toLowerCase().includes(query.toLowerCase()));
  if(order.field)matching.sort((a,b)=>String(a[order.field]??'').localeCompare(String(b[order.field]??''),undefined,{numeric:true})*order.dir);
  const selected=matching.filter(x=>checked.includes(x.id));
@@ -149,7 +206,8 @@ function App(){
  <div className="strip actions"><div><h2>{s.name}</h2><small>{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(s.branch||'public')+' · UDP '+s.port+'–'+(s.port+1)}</small></div>
  <div className="row">
  {archived?<button onClick={()=>run('recover')}>Return to servers</button>:<>
- {s.running&&s.game==='valheim'&&<button disabled={busy||s.blocked} onClick={()=>api.join(s.id).then(ok=>{if(ok)say('Join password copied')}).catch(e=>fail(e.message))}><Users/>Join details</button>}
+ {s.running&&['valheim','valheim-crossplay'].includes(s.game)&&<button disabled={busy||s.blocked||(s.game==='valheim-crossplay'&&!s.confirmed)} onClick={()=>api.join(s.id).then(ok=>{if(ok)say(ok)}).catch(e=>fail(e.message))}><Users/>{s.game==='valheim-crossplay'&&!s.confirmed?'Waiting for PlayFab':'Join details'}</button>}
+ {['valheim','valheim-crossplay'].includes(s.game)&&<button onClick={()=>go('Mods')}><Puzzle/>Manage mods</button>}
  {s.running?<><button onClick={()=>confirm('restart',{},s.backupOnStop?'Wait for a clean exit, back up the world, then start a new process. A failed backup pauses the restart.':'Restart without a backup? Backup on stop is disabled.')} disabled={busy}><RotateCw/>Restart</button><button className="stop" disabled={busy} onClick={()=>run('stop')}><Square/>Stop</button></>:<button className="primary" disabled={busy||!!s.reason} onClick={()=>run('start')}><Play/>Start</button>}
  {data.live&&s.game!=='practice'&&!s.running&&<>
  <button disabled={busy||s.blocked} onClick={()=>open({type:'password',s})}>Password</button>
@@ -184,12 +242,14 @@ function App(){
  {!matching.length&&<p className="pad">{query?'No matching servers.':archived?'No archived servers.':'Add a server to get started.'}</p>}</div></section></>}
  {s&&(expanded||matching.includes(s))?statusPanel:matching.length?<button onClick={()=>change(matching[0].id)}>View {matching[0].name}</button>:null}
  </>:page==='Game profiles'?<Library catalog={library.catalog} data={data} open={open}/>
+ :page==='Discord'?<DiscordCenter data={data}/>
+ :page==='Mods'?<ModCenter data={data} current={s?.id}/>
  :page==='Activity'?<EventLog rows={data.events}/>:page==='Backups'?<><select value={s?.id||''} onChange={e=>change(e.target.value)}>{active.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>{backups||<p>No servers available.</p>}<Legacy rows={library.legacy}/></>
  :page==='Readiness'?<Readiness/>:page==='Performance'?<>{summary}<div className="charts">{['cpu','ram'].map(k=><section key={k} className="card pad"><b>{k==='cpu'?'CPU utilization':'Physical memory'}</b><Graph big kind={k} vals={history.map(x=>k==='cpu'?x.cpuPercent:x.memoryMB/x.totalMB*100)}/><small>{history.length} recent samples · {k==='cpu'?percent(h?.cpuPercent):percent(h?.memoryMB/h?.totalMB*100)}</small></section>)}</div>
  <div className="card pad"><b><Monitor/>Local processes</b><Row k="Electron app · total working sets" v={mem(data.metrics.memoryMB)}/>{extern.map(p=><Row key={p.pid} k={p.name+' · PID '+p.pid+' · read-only'} v={percent(p.cpuPercent)+' CPU · '+mem(p.memoryMB)}/>)}<small>External process sample · {stamp(h?.sampledAt)} · refreshed every 20 seconds</small></div></>
  :<div className="card pad prefs"><b>Desktop preferences</b><label><input type="checkbox" checked={dense} onChange={()=>{density(!dense);localStorage.setItem('density',!dense?'compact':'standard')}}/> Compact server rows</label><label><input type="checkbox" checked={slow} onChange={()=>{mode(!slow);localStorage.setItem('refresh',!slow?'slow':'normal')}}/> Lower refresh rate · every 6 seconds</label>
  <Row k="Environment" v={data.portable?'Portable preview':'Isolated development'}/><Row k="SteamCMD" v={data.steam?'Configured':'Unavailable'}/>
- {data.portable&&<><p>Read installed WindowsGSM plugin metadata for this session. C# plugins stay on disk and are never executed.</p><button onClick={()=>api.profiles().then(result=>{if(result){loadLibrary(result);go('Game profiles');say(result.catalog.installedCount+' plugins found')}}).catch(e=>fail(e.message))}>Read plugins folder</button><p>Choose a dedicated local copy of SteamCMD for installing game files. The app checks Valve’s signature before each installation. Keep the tool separate from any other manager.</p><button onClick={()=>api.installer().then(async ok=>{if(ok){await refresh();say('SteamCMD verified')}}).catch(e=>fail(e.message))}>Choose SteamCMD</button></>}<Row k="External processes" v="Read-only"/><Row k="Network control" v="Off"/><Row k="Application version" v={data.version}/><p>Use Tray in the title bar to leave servers running. Closing the app asks before stopping managed processes.</p></div>}
+ {data.portable&&<><p>Read installed WindowsGSM plugin metadata for this session. C# plugins stay on disk and are never executed.</p><button onClick={()=>api.profiles().then(result=>{if(result){loadLibrary(result);go('Game profiles');say(result.catalog.installedCount+' plugins found')}}).catch(e=>fail(e.message))}>Read plugins folder</button><p>Choose a dedicated local copy of SteamCMD for installing game files. The app checks Valve’s signature before each installation. Keep the tool separate from any other manager.</p><button onClick={()=>api.installer().then(async ok=>{if(ok){await refresh();say('SteamCMD verified')}}).catch(e=>fail(e.message))}>Choose SteamCMD</button></>}<Row k="External processes" v="Read-only"/><Row k="Discord alerts" v={data.discord?'Enabled':'Off'}/><button onClick={()=>go('Discord')}>Manage Discord and bot access</button><Row k="Application version" v={data.version}/><p>Use Tray in the title bar to leave servers running. Closing the app asks before stopping managed processes.</p></div>}
  </main>
  {msg&&<div className="toast" role="status"><Check/>{msg}</div>}
  {modal&&(modal.type==='policy'?<Modal label="Maintenance schedule" close={close}><Maintenance server={modal.s} data={data} error={error} busy={busy} close={close} save={v=>run('policy',v,modal.s)}/></Modal>:modal.type==='password'?<Modal label="Set development password" close={close}><form className="editor" onSubmit={e=>{e.preventDefault();run('password',{password:new FormData(e.target).get('secret')},modal.s)}}>

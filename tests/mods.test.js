@@ -1,0 +1,213 @@
+'use strict';
+
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const os=require('node:os');
+const {preview,apply,versions,verifyManagedPlugins}=require('../engine/mods');
+
+async function file(at,value){
+  await fs.mkdir(path.dirname(at),{recursive:true});
+  await fs.writeFile(at,value);
+}
+async function exists(at){
+  try{await fs.lstat(at);return true;}catch(e){if(e.code==='ENOENT')return false;throw e;}
+}
+async function fixture(t){
+  const base=await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()),'lwc-mod-fixture-'));
+  t.after(async()=>{await fs.rm(base,{recursive:true,force:true});});
+  const root=path.join(base,'instance'), game=path.join(root,'game'), profile=path.join(base,'profile');
+  const src=path.join(profile,'BepInEx','plugins'), dst=path.join(game,'BepInEx','plugins');
+  await fs.mkdir(game,{recursive:true});
+  await fs.mkdir(src,{recursive:true});
+  const opts={root,profile};
+  const pkg=async(id,version='1.0.0',dependencies=[])=>{
+    const name=id.split('-')[1],folder=path.join(src,id);
+    await file(path.join(folder,'manifest.json'),JSON.stringify({name, version_number:version,dependencies,description:'private text'}));
+    await file(path.join(folder,name+'.dll'),version);
+    return folder;
+  };
+  const scan=()=>preview(opts);
+  const install=async(packages,revision)=>apply({...opts,packages,revision:revision||(await scan()).revision,stopped:true});
+  return {base,root,game,profile,src,dst,pkg,opts,scan,install};
+}
+
+test('r2modman package preview honors disabled packages and pins, excludes configs and metadata',async t=>{
+  const f=await fixture(t);
+  const ids=['Team-Sky','Team-Idle','LWC-Munin','Team-LWC_Ravens','Team-Risky','Team-Legacy'];
+  for(const id of ids)await f.pkg(id);
+  await file(path.join(f.profile,'mods.yml'),ids.map(id=>[
+    '- manifestVersion: 1','  name: '+id,'  authorName: Team','  enabled: '+(id!=='Team-Idle'),'  icon: private string',
+  ].join('\n')).join('\n'));
+  await file(path.join(f.src,'Team-Sky','nested','asset.bundle'),'asset');
+  await file(path.join(f.src,'Team-Sky','config','other.dll'),'excluded');
+  for(const name of ['install.ps1','config.cfg','profile.json','icon.png','cmd.exe']){
+    await file(path.join(f.src,'Team-Sky',name),'private text');
+  }
+  await file(path.join(f.src,'Team-Risky','LWC.private.dll'),'pinned');
+  await file(path.join(f.src,'Team-Legacy','Legacy.dll.old'),'disabled');
+  const settings=path.join(f.game,'BepInEx','config','settings.cfg');
+  await file(settings,'server value');
+  const p=await f.scan();
+  assert.equal(p.manager,'r2modman');
+  assert.equal(p.loader,false);
+  const map=Object.fromEntries(p.items.map(i=>[i.id,i.status]));
+  assert.deepEqual(map,{'LWC-Munin':'pinned','Team-Idle':'disabled','Team-LWC_Ravens':'pinned',
+    'Team-Legacy':'disabled','Team-Risky':'pinned','Team-Sky':'install'});
+  assert.doesNotMatch(JSON.stringify(p),/private|fixture|\.cfg|\.dll|\.ps1|\.exe/);
+  for(const id of ids.slice(1))await assert.rejects(f.install([id],p.revision));
+  assert.deepEqual(await f.install(['Team-Sky'],p.revision),{installed:1,updated:0,files:2});
+  assert.deepEqual((await fs.readdir(path.join(f.dst,'Team-Sky'))).sort(),['Sky.dll','nested']);
+  assert.equal(await fs.readFile(settings,'utf8'),'server value');
+  assert.equal(await fs.readFile(path.join(f.src,'Team-Sky','install.ps1'),'utf8'),'private text');
+});
+
+test('Gale hard-linked source is copied privately and disabled files are never installed',async t=>{
+  const f=await fixture(t);
+  await file(path.join(f.profile,'profile.json'),JSON.stringify({mods:[{name:'Team-Sleep',enabled:false}]}));
+  await file(path.join(f.game,'BepInEx','core','BepInEx.dll'),'fixture');
+  await f.pkg('Team-Sleep');
+  const folder=await f.pkg('Team-Active','1.0.0',['denikson-BepInExPack_Valheim-5.4.0']);
+  const cached=path.join(f.base,'cache.dll');
+  await fs.link(path.join(folder,'Active.dll'),cached);
+  const p=await f.scan();
+  assert.equal(p.manager,'Gale');
+  assert.equal(p.loader,true);
+  assert.equal(p.items.find(i=>i.id==='Team-Sleep').status,'disabled');
+  await f.install(['Team-Active'],p.revision);
+  const installed=path.join(f.dst,'Team-Active','Active.dll');
+  assert.equal((await fs.stat(installed)).nlink,1);
+  await fs.writeFile(cached,'cache changed');
+  assert.equal(await fs.readFile(installed,'utf8'),'1.0.0');
+});
+
+test('requires selected dependency versions and refuses missing dependencies, cycles and DLL conflicts',async t=>{
+  const f=await fixture(t);
+  await f.pkg('One-Core','1.0.0');
+  await f.pkg('Two-Thing','1.0.0',['One-Core-1.0.0']);
+  await f.pkg('Three-Need','1.0.0',['One-Core-2.0.0']);
+  await f.pkg('Cycle-A','1.0.0',['Cycle-B-1.0.0']);
+  await f.pkg('Cycle-B','1.0.0',['Cycle-A-1.0.0']);
+  await f.pkg('Duplicate-Core');
+  const p=await f.scan();
+  await assert.rejects(f.install(['Two-Thing'],p.revision),/dependenc/);
+  await assert.rejects(f.install(['Three-Need','One-Core'],p.revision),/too old/);
+  await assert.rejects(f.install(['Cycle-A','Cycle-B'],p.revision),/cycle/);
+  await assert.rejects(f.install(['One-Core','Duplicate-Core'],p.revision),/same filename/);
+  assert.equal(await exists(f.dst),false);
+  await f.install(['Two-Thing','One-Core'],p.revision);
+  assert.equal((await f.scan()).items.find(i=>i.id==='Two-Thing').status,'current');
+  await f.pkg('Two-Thing','1.1.0',['One-Core-1.0.0']);
+  assert.deepEqual(await f.install(['Two-Thing']),{installed:0,updated:1,files:1});
+});
+
+test('updates only unchanged managed folders, protecting custom content and downgrades',async t=>{
+  const f=await fixture(t);
+  await f.pkg('Team-A','2.0.0');await f.pkg('Team-B');await f.pkg('Team-C');await f.pkg('Team-D');
+  const unmanaged=path.join(f.dst,'Team-C','C.dll');
+  await file(unmanaged,'custom');
+  await file(path.join(f.dst,'D.dll'),'loose');
+  await f.install(['Team-A','Team-B']);
+  await f.pkg('Team-A','1.0.0'); await f.pkg('Team-B','2.0.0');
+  const local=path.join(f.dst,'Team-B','user.cfg');
+  await file(local,'save me');
+  const p=await f.scan();
+  assert.ok(p.items.every(i=>i.status==='protected'));
+  await assert.rejects(f.install(['Team-B'],p.revision));
+  assert.equal(await fs.readFile(unmanaged,'utf8'),'custom');
+  assert.equal(await fs.readFile(local,'utf8'),'save me');
+});
+
+test('requires stopped state and unchanged selection, rejects links, locks and overlap',async t=>{
+  const f=await fixture(t);
+  const folder=await f.pkg('Team-Sky');
+  const p=await f.scan();
+  await assert.rejects(apply({...f.opts,packages:['Team-Sky'],revision:p.revision,stopped:false}),/Stop/);
+  await assert.rejects(f.install(['../escape'],p.revision),/Choose/);
+  await file(path.join(folder,'Sky.dll'),'edited');
+  await assert.rejects(f.install(['Team-Sky'],p.revision),/changed/);
+  await assert.rejects(preview({root:f.root,profile:f.game}),/outside/);
+  for(const marker of ['.lwc-process.lock','.lwc-switch']){
+    const at=path.join(f.root,marker);await file(at,'held');
+    await assert.rejects(f.scan(),/locks/);await fs.unlink(at);
+  }
+  const target=path.join(f.base,'elsewhere');await fs.mkdir(target);
+  const junction=path.join(folder,'junction');
+  await fs.symlink(target,junction,process.platform==='win32'?'junction':'dir');
+  await assert.rejects(f.scan(),/Links/);await fs.unlink(junction);
+  await fs.mkdir(path.dirname(f.dst),{recursive:true});
+  await fs.symlink(target,f.dst,process.platform==='win32'?'junction':'dir');
+  await assert.rejects(f.scan(),/Links/);
+  assert.deepEqual(await fs.readdir(target),[]);
+});
+
+test('rollback restores the previous DLLs and index after a mid-batch switch failure',async t=>{
+  const f=await fixture(t);
+  await f.pkg('One-A'); await f.pkg('Two-B');
+  await f.install(['One-A','Two-B']);
+  const db=path.join(f.root,'.lwc-addons.json'),before=await fs.readFile(db);
+  await f.pkg('One-A','2.0.0');await f.pkg('Two-B','2.0.0');
+  const rename=fs.rename;
+  let failed=false;
+  t.mock.method(fs,'rename',async(a,b)=>{
+    if(!failed && path.basename(path.dirname(a))==='new' && path.basename(a)==='Two-B'){
+      failed=true;throw new Error('simulated private filesystem error');
+    }
+    return rename(a,b);
+  });
+  await assert.rejects(f.install(['One-A','Two-B']),e=>!e.message.includes('private'));
+  assert.equal(failed,true);
+  assert.deepEqual(await fs.readFile(db),before);
+  for(const id of ['One-A','Two-B']){
+    assert.equal(await fs.readFile(path.join(f.dst,id,id.split('-')[1]+'.dll'),'utf8'),'1.0.0');
+  }
+  assert.equal(await exists(path.join(f.root,'.lwc-switch')),false);
+  assert.ok((await f.scan()).items.every(i=>i.status==='update'));
+});
+
+test('watch and read-only preview allow a running instance, apply still refuses the lock',async t=>{
+  const f=await fixture(t);
+  await f.pkg('Team-Test');
+  await f.install(['Team-Test']);
+  await f.pkg('Team-Test','2.0.0');
+  await file(path.join(f.root,'.lwc-process.lock'),'held');
+  const p=await preview({...f.opts,running:true});
+  assert.equal(p.items[0].status,'update');
+  await assert.rejects(f.install(['Team-Test'],p.revision),/locks/);
+  const open=fs.open;
+  t.mock.method(fs,'open',async (name,...args)=>{
+    assert.match(name,/manifest\.json$|\.lwc-addons\.json$/);
+    return open(name,...args);
+  });
+  assert.deepEqual(await versions(f.opts),[{id:'Team-Test',installed:'1.0.0',staged:'2.0.0'}]);
+});
+
+test('loader activation accepts only verified plugin trees and empty plugin directories',async t=>{
+  const f=await fixture(t);
+  assert.equal(await verifyManagedPlugins(f.root),true);
+  await fs.mkdir(f.dst,{recursive:true});
+  assert.equal(await verifyManagedPlugins(f.root),true);
+  await f.pkg('Team-Active');
+  await f.install(['Team-Active']);
+  assert.equal(await verifyManagedPlugins(f.root),true);
+  const loose=path.join(f.dst,'unmanaged.dll');
+  await file(loose,'custom');
+  assert.equal(await verifyManagedPlugins(f.root),false);
+  await fs.unlink(loose);
+  await file(path.join(f.dst,'Team-Active','Active.dll'),'modified');
+  assert.equal(await verifyManagedPlugins(f.root),false);
+  await assert.rejects(f.install(['Team-Active']),error=>error.expose===true);
+});
+
+test('reserved namespace families and custom DLLs stay pinned across variant names',async t=>{
+  const f=await fixture(t);
+  const ids=['LivingWorldBeta-Map','ScruDev-Local','Team-LwcFixture','Team-Ordinary'];
+  for(const id of ids)await f.pkg(id);
+  await file(path.join(f.src,'Team-Ordinary','Living.World.Local.dll'),'private fixture');
+  const p=await f.scan();
+  assert.equal(p.items.length,4);
+  assert.ok(p.items.every(i=>i.status==='pinned'));
+  await assert.rejects(f.install(ids,p.revision));
+  assert.equal(await exists(f.dst),false);
+});

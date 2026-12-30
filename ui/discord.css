@@ -1,0 +1,56 @@
+.dsc, .dsc .dsc-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.dsc .dsc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dsc .dsc-grid:disabled { opacity: .68; }
+.dsc .dsc-stack.pad { gap: 11px; padding: 14px 16px; }
+.dsc .dsc-stack p, .dsc .dsc-stack small { margin: 0; }
+.dsc .strip, .dsc .row, .dsc .dsc-status, .dsc .dsc-reset { flex-wrap: wrap; }
+.dsc .dsc-status, .dsc .dsc-reset {
+  display: flex;
+  align-items: center;
+  gap: 7px 12px;
+  padding: 9px 16px;
+}
+.dsc .dsc-status { background: var(--rail); justify-content: space-between; }
+.dsc .dsc-status small.ok { color: var(--good); }
+.dsc .dsc-reset { padding: 0; }
+.dsc label { font-size: 13px; min-width: 0; }
+.dsc label:not(.row) { display: flex; flex-direction: column; gap: 6px; }
+.dsc input:not([type="checkbox"]), .dsc select { width: 100%; font-size: 13px; }
+.dsc .dsc-destination { display: flex; align-items: end; gap: 8px; }
+.dsc .dsc-destination label { flex: 1; }
+.dsc .dsc-destination button { min-height: 36px; }
+.dsc .dsc-fields, .dsc .dsc-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 12px;
+}
+.dsc .dsc-choices { grid-template-columns: repeat(auto-fit,minmax(133px,1fr)); }
+.dsc .dsc-choices label { cursor: pointer; gap: 7px; }
+.dsc .dsc-choices input { flex: 0 0 auto; }
+.dsc .dsc-example {
+  display: grid;
+  gap: 7px;
+  overflow-wrap: anywhere;
+  background: #12181f;
+  border-radius: 6px;
+  padding: 13px 14px;
+  border-left: 4px solid #51c59f;
+}
+.dsc .dsc-example[data-outcome="failed"] { border-color: #e16a70; }
+.dsc .dsc-example[data-outcome="skipped"] { border-color: #e1ae60; }
+.dsc .dsc-example b { color: var(--accent); font-size: 12.5px; }
+.dsc .dsc-example strong { font-size: 16px; }
+.dsc .dsc-example p { color: #c5cfdb; }
+.dsc .dsc-example small { margin-top: 4px; }
+@media (max-width: 990px) {
+  .dsc .dsc-grid { grid-template-columns: minmax(0,1fr); }
+}

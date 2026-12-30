@@ -41,7 +41,7 @@ test('an empty install shows the full reference and counts only unmatched discov
   const cross = local.find(p => p.code === 'ValheimCrossplay');
   assert.deepEqual([steam.adapter,steam.defaultPort,steam.queryPort,steam.defaultSlots], ['valheim',2456,2457,10]);
   assert.equal(cross.appId, steam.appId);
-  assert.equal(cross.adapter, null);
+  assert.equal(cross.adapter, 'valheim-crossplay');
   assert.deepEqual(local.filter(p => p.adapter === 'zomboid').map(p => p.code).sort(),
     ['ProjectZomboid','ProjectZomboid42']);
 });

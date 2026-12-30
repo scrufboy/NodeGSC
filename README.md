@@ -1,6 +1,6 @@
 # Serves-U-Right
 
-Developer preview · 0.1.0-dev.4 · Windows x64
+Developer preview · 0.1.0-dev.5 · Windows x64
 
 Serves-U-Right is a local desktop manager for dedicated game servers. Electron runs the Node.js supervisor and a React interface. Each instance keeps its game files, saves and backups separate.
 
@@ -8,12 +8,15 @@ Try the [portable Windows download](../../releases) or build from source. See th
 
 ## What the manager does
 
+- Set up [Valheim Crossplay and its optional loader](docs/Crossplay.md) and view the active code in a private desktop dialog.
 - Start and stop dedicated servers, watch process usage and inspect logs in a local desktop window.
 - Inspect public branch names and build IDs for 84 profiles with a bundled Steam ID. Results depend on what Steam exposes to anonymous clients.
 - Choose a public Steam branch for each new instance. Stage installs and share verified stock files across compatible instances without distributing personal saves.
 - Schedule offline backups and restarts. Require a recent empty-server reading before maintenance, or install an update between backup and relaunch.
 - Inspect the contents of a WindowsGSM plugin directory as metadata. The application never runs imported C#.
-- Check readiness and follow each operation in the activity log. Optional Discord webhooks send alerts. Remote commands are outside this build.
+- Check readiness and follow each operation in the activity log. [Discord settings](docs/Discord.md) control event alerts and routing. Use [bot commands](docs/Control.md) for strictly scoped remote actions.
+- Review Valheim packages from [Gale and r2modman](docs/Mods.md) and select updates for a stopped instance. Optional monitoring compares the installed, staged and published versions.
+- Follow the [adapter roadmap](docs/Adapter-roadmap.md) for unimplemented games.
 
 ## Run from source
 
@@ -42,7 +45,7 @@ The manager keeps its own snapshots and ZIPs inside the instance storage. Test a
 
 ## Scope
 
-Steam Valheim and Unturned LAN passed isolated Windows tests. Multiplayer joins remain untested. Project Zomboid Build 42 is experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
+Valheim Steam, Valheim Crossplay and Unturned LAN passed isolated Windows server tests. Multiplayer joins remain untested. Project Zomboid Build 42 is experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
 
 This source package contains no game depots, SteamCMD, game saves, credentials, third-party plugin source, desktop runtime or installed application binaries. Obtain games and tools separately under their respective terms.
 
