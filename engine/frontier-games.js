@@ -281,6 +281,9 @@ function launch({ cwd, server }, definition) {
       return interrupt(['-log', '-multihome=127.0.0.1', '-port=' + port,
         '-ini:Game:[/Script/Engine.GameSession]:MaxPlayers=' + slots]);
     case 'risingworld':
+      if (server.allowRisingWorldNetwork !== true) {
+        throw Object.assign(Error('Rising World requires external network permission for this server.'),{expose:true});
+      }
       // The plugin reserves the base port and keeps HTTP, RCON and visibility off.
       risingSettings(local,port);
       return quit(require('./game-ports').plan('risingworld',{

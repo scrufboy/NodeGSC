@@ -154,6 +154,11 @@ function Editor({s,data,preset,save,close,busy,error}){
  return <Modal label={s?'Server settings':'Add server'} close={close}><form className="editor" onSubmit={e=>{e.preventDefault();save(v)}}>
  <label>Game profile<select value={v.game} disabled={!!s} onChange={e=>set({...initial(data.games.find(g=>g.id===e.target.value)),name:v.name})}>{data.games.map(g=><option key={g.id} value={g.id}>{g.name}{g.id!=='practice'?(g.manual?' · local import':data.live?' · dedicated':' · configuration only'):''}</option>)}</select></label>
  <small>{game(data,v).description}</small>
+ {v.game==='risingworld'&&<div className="warning">
+  <label className="row"><input type="checkbox" checked={v.allowRisingWorldNetwork===true}
+    onChange={e=>set({...v,allowRisingWorldNetwork:e.target.checked})}/>Allow external networking for this Rising World server</label>
+  <small>Rising World connects to Steam and opens UDP sockets on all network interfaces, including VPNs, even with server listing disabled. Permission covers manual, scheduled and automatic starts until you revoke it here. Existing server.properties settings will be preserved.</small>
+ </div>}
  {game(data,v).trial?.result==='failed'&&<small className="warning">Launch failed during testing. {game(data,v).trial.note}</small>}
  {game(data,v).trial?.result==='partial'&&<small>Partial test · {game(data,v).trial.note}</small>}
  {game(data,v).storage==='installation'&&!game(data,v).externalSaves&&<small>Backups include all game files, saves and configuration. Use a new instance for version changes.</small>}
@@ -272,6 +277,7 @@ function App(){
  <div className="tabs">{['Console','Backups','Schedule','History'].map(p=><button className={p===tab?'sel':''} key={p} onClick={()=>choose(p)}>{p}</button>)}</div>
  {s.game!=='practice'&&game(data,s).storage!=='installation'&&!s.running&&s.installed&&data.servers.filter(x=>x.id!==s.id&&!x.running&&!x.archived&&x.game===s.game&&(x.branch||'')===(s.branch||'')&&x.installed).map(x=><button key={x.id} className="bare" onClick={()=>confirm('distribute',{source:x.id},'Copy verified stock files from '+x.name+' to '+s.name+'? Local configuration and world data are preserved.')}>Sync game files from {x.name}</button>)}
  {game(data,s).shutdown==='operator'&&<div className="warning">Save and exit from the server's own window before closing Node GSC. Automatic restarts are disabled.{game(data,s).externalSaves?' Use the game backup tools for external saves.':''}</div>}
+ {s.game==='risingworld'&&s.allowRisingWorldNetwork===true&&<div className="warning">External networking allowed for Rising World. UDP sockets can be available on every interface. Stop the server and select Edit to revoke permission.</div>}
  {s.reason&&<div className="warning"><LockKeyhole/>{s.reason} {data.portable&&!data.steam&&!game(data,s).manual&&s.game!=='practice'&&<button onClick={()=>go('Preferences')}>Set up SteamCMD</button>}</div>}
  {tab==='Console'?<div className="split"><Console key={s.id} s={s} logs={d.logs||[]} run={run}/>
  <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Last backup" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt||s.latest)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>

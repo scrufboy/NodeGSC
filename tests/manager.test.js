@@ -16,6 +16,53 @@ async function fixture(t){
   t.after(async()=>{await m.close();if(path.dirname(home)===process.cwd()&&fs.realpathSync.native(home)===home)fs.rmSync(home,{recursive:true,force:true,maxRetries:3});});
   return {m,opts,home,failNext:()=>{fail=true;}};
 }
+test('Rising World network approval is per server, explicit, durable and revocable',async t=>{
+  const {m,opts,failNext}=await fixture(t);
+  const input={...config,game:'risingworld',port:44214,slots:4,autoStart:true};
+  const create={action:'create',...input};
+  for(const allowRisingWorldNetwork of [1,'true',null,[],{}])
+    await assert.rejects(m.act({...create,allowRisingWorldNetwork}),/Invalid Rising World/);
+  await assert.rejects(m.act({...create,allowRisingWorldNetwork:true},'Discord'),/desktop server settings/);
+  await assert.rejects(m.act({...create,game:'practice',allowRisingWorldNetwork:true}),/only for Rising World/);
+  const {id}=await m.act(create,'Desktop');
+  const edit={action:'edit',...input,id};
+  const current=()=>m.fleet().servers.find(s=>s.id===id);
+  assert.equal(current().allowRisingWorldNetwork,false);
+  for(const actor of ['Startup','Schedule','Discord','Owner','Desktop']){
+    for(const action of ['start','restart']){
+      await assert.rejects(m.act({action,id},actor),/allow external networking/);
+      await assert.rejects(m.act({action,id,allowRisingWorldNetwork:true},actor),/desktop server settings/);
+    }
+  }
+  await assert.rejects(m.act({...edit,allowRisingWorldNetwork:true},'Startup'),/desktop server settings/);
+  await assert.rejects(m.act({action:'policy',id,allowRisingWorldNetwork:true},'Desktop'),/desktop server settings/);
+  const revision=current().revision;
+  failNext();
+  await assert.rejects(m.act({...edit,allowRisingWorldNetwork:true},'Desktop'));
+  assert.equal(current().allowRisingWorldNetwork,false);
+  await m.act({...edit,allowRisingWorldNetwork:true,revision},'Desktop');
+  await m.act({...edit,name:'Renamed server'});
+  await m.act({action:'policy',id,backupSchedule:'0 12 * * *'});
+  assert.equal(current().allowRisingWorldNetwork,true);
+  await assert.rejects(m.act({...edit,allowRisingWorldNetwork:false,revision}),/Settings changed/);
+  const peer=await m.act({...create,port:44220,name:'Other server'});
+  assert.equal(m.fleet().servers.find(s=>s.id===peer.id).allowRisingWorldNetwork,false);
+  await m.close();
+  const again=await createManager(opts);
+  try {
+    assert.equal(again.fleet().servers.find(s=>s.id===id).allowRisingWorldNetwork,true);
+    await again.act({...edit,allowRisingWorldNetwork:false},'Desktop');
+    await assert.rejects(again.act({action:'start',id},'Startup'),/allow external networking/);
+  } finally { await again.close(); }
+  const old=opts.read();
+  delete old.servers[0].allowRisingWorldNetwork;
+  old.servers[1].allowRisingWorldNetwork='true';
+  const legacy=await createManager({...opts,read:()=>old});
+  try {
+    assert.ok(legacy.fleet().servers.every(s=>s.allowRisingWorldNetwork===false&&s.autoStart));
+  } finally {await legacy.close();}
+});
+
 test('local Zomboid mode persists across edits, scheduling and manager reload',async t=>{
   const {m,opts}=await fixture(t);
   const z={...config,game:'zomboid',slots:1,port:16261};

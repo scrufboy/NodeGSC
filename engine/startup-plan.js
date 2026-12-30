@@ -14,6 +14,7 @@ function blocker(row) {
   if (row.running === true) return running;
   if (row.running !== false || row.pid != null) return unavailable;
   if (row.installed !== true) return 'Install the server before starting it.';
+  if (row.game==='risingworld' && row.allowRisingWorldNetwork!==true) return 'Rising World needs external network permission.';
   if (row.reason) return 'Check the server’s startup requirements.';
   return '';
 }
@@ -21,7 +22,7 @@ function blocker(row) {
 function sameSettings(a, b) {
   // Older stores can lack a revision. Never approve a replacement instance
   // or an edited launch configuration using the initial snapshot.
-  return ['revision', 'game', 'world', 'name', 'port', 'slots', 'branch']
+  return ['revision', 'game', 'world', 'name', 'port', 'slots', 'branch', 'allowRisingWorldNetwork']
     .every(key => a[key] === b[key]);
 }
 

@@ -64,6 +64,7 @@ function fixture(t, id) {
   const exe = def.executable.win32;
   put(exe, image());
   const server = { game: id, port: 31000, slots: 4, name: 'Test Realm', world: 'Realm_1' };
+  if (id==='risingworld') server.allowRisingWorldNetwork=true;
   const project = { nightingale: 'NWX', windrose: 'R5', scum: 'SCUM', soulmask: 'WS' }[id];
   if (project) put(project + '/Content/Paks/world.pak');
   if (id === 'cubicodyssey') put(cubic + '.sample');
@@ -122,6 +123,19 @@ for (const [id, args] of Object.entries(expected)) {
     assert.throws(() => f.run());
   });
 }
+
+test('Rising World permission is required before creating or inspecting owner settings', t => {
+  const f = fixture(t,'risingworld');
+  for(const allowRisingWorldNetwork of [undefined,null,'true',1,{},false]){
+    assert.throws(()=>f.run({allowRisingWorldNetwork}),/network permission/);
+    assert.equal(fs.existsSync(f.at('server.properties')),false);
+  }
+  f.put('server.properties','ExtraOwnerSetting='+pwd+'\r\nServer_IP=0.0.0.0\r\n');
+  const original=f.read('server.properties');
+  assert.throws(()=>f.run({allowRisingWorldNetwork:false}),/network permission/);
+  assert.throws(()=>f.run({allowRisingWorldNetwork:true}),/Server_IP/);
+  assert.equal(f.read('server.properties'),original);
+});
 
 test('Rising World agrees on loopback and port in both settings and launch arguments', t => {
   const f = fixture(t, 'risingworld'), file = 'server.properties';

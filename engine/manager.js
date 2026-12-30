@@ -19,9 +19,17 @@ const occupied = s => reservation(profile(s)||{},s.port);
 const steamManaged = s => !practice(s)&&!!profile(s)?.appId&&!profile(s).manual;
 const nowISO = () => new Date().toISOString();
 const required = (condition, message) => { if (!condition) throw Object.assign(new Error(message),{expose:true}); };
+const networkBlocked = s => s.game==='risingworld' && s.allowRisingWorldNetwork!==true;
+const networkNotice = 'Rising World opens UDP sockets on all interfaces. Select Edit to allow external networking for this server.';
 function hosting(game, input, previous, slots) {
+  required(input.allowRisingWorldNetwork===undefined||game==='risingworld','This network permission is only for Rising World.');
   if (game !== 'zomboid') {
     required(input.zomboidMode === undefined,'Hosting mode is only available for Project Zomboid.');
+    if (game==='risingworld') {
+      const allow=input.allowRisingWorldNetwork;
+      required(allow===undefined||typeof allow==='boolean','Invalid Rising World network permission.');
+      return {allowRisingWorldNetwork:allow===undefined?previous?.allowRisingWorldNetwork===true:allow};
+    }
     return {};
   }
   const { mode } = require('./zomboid');
@@ -89,6 +97,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
   const announced=new Map();
   for (const [i,server] of state.servers.entries()) {
     server.slot??=i+1;
+    if(server.game==='risingworld')server.allowRisingWorldNetwork=server.allowRisingWorldNetwork===true;
     Object.assign(server, hosting(server.game,server,null,server.slots));
   }
   const password=s=>credentials ? credentials(s.id) : process.env['LWC_PASSWORD_'+s.port];
@@ -188,6 +197,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       if(!live&&!(profile(s).manual&&chooseFolder)) reason='Native games are disabled in practice mode.';
       else if(!installed&&profile(s).manual) reason='Import a trusted Windows dedicated server folder before starting.';
       else if(!installed) reason='Install the game files first.';
+      else if(networkBlocked(s)) reason=networkNotice;
       else if(['manual','unsupported'].includes(profile(s).shutdown)) reason='No verified graceful stop on this platform.';
       else if(profile(s).requiresPassword!==false&&!password(s)) reason='Set a private server password before starting.';
     }
@@ -288,6 +298,13 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     }
     required(['create','edit','policy','archive','recover','start','stop','restart','backup','restore','distribute','install','importFolder','update','command'].includes(action),'Unknown action.');
     const s=action==='create'?{id:randomUUID(),revision:0}:get(id);
+    // Launch requests, maintenance and remote actions cannot grant access.
+    // A restart must be rejected before it can stop the existing process.
+    if(body.allowRisingWorldNetwork!==undefined){
+      required((action==='create'||action==='edit')&&(actor==='Owner'||actor==='Desktop'),
+        'Change the Rising World network permission in desktop server settings.');
+    }
+    if(action==='start'||action==='restart')required(!networkBlocked(s),networkNotice);
     const source=action==='distribute'?get(body.source):null;
     required(!source || (source!==s && source.game===s.game && !practice(s)),'Choose a different installation of this game.');
     required(!source||(s.branch||'')===(source.branch||''),'Use a source on the same Steam branch.');

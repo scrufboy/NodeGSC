@@ -10,6 +10,23 @@ const row = (id, fields) => ({
   ...fields,
 });
 
+test('Rising World requires approval on both sign-in snapshots, even on older stores',async()=>{
+  const start=[], reasons=[];
+  const make=(id,allow)=>row(id,{game:'risingworld',revision:undefined,allowRisingWorldNetwork:allow});
+  let first=true;
+  const results=await runStartup({
+    fleet:()=>{const initial=first;first=false;
+      return {servers:[make('legacy'),make('invalid','true'),make('denied',false),
+        make('revoked',initial),make('late',!initial),make('approved',true)]};
+    },
+    start:s=>start.push(s.id),onSkip:(_,why)=>reasons.push(why),
+  });
+  assert.deepEqual(start,['approved']);
+  assert.deepEqual(results.map(x=>x.status),['skipped','skipped','skipped','skipped','skipped','started']);
+  assert.equal(reasons.filter(s=>s.includes('network permission')).length,3);
+  assert.equal(reasons.filter(s=>s.includes('changed')).length,2);
+});
+
 test('only explicit active selections run, once per ID, serially in initial fleet order', async () => {
   const servers = [
     row('manual', { autoStart: false }), row('archived', { archived: true }),
