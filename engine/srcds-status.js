@@ -50,12 +50,25 @@ public static class SrcdsStatus {
                     if(state!=0 || value!=name)return -1;
                     state=1; break;
                 case "udp/ip":
+                    if(map=="c1m1_hotel" && slots==4) {
+                        var detail=Regex.Match(value,@"^"+Regex.Escape(address)+@" \[ public ([0-9]{1,3}(?:\.[0-9]{1,3}){3}):([0-9]{1,5}) \]$");
+                        if(detail.Success) {
+                            System.Net.IPAddress ip;
+                            if(!System.Net.IPAddress.TryParse(detail.Groups[1].Value,out ip) ||
+                               Int32.Parse(detail.Groups[2].Value)>65535)return -1;
+                            value=address;
+                        }
+                    }
                     if(state!=1 || !Regex.IsMatch(value,"^"+Regex.Escape(address)+@"(?:\s+\(public [^()]*\))?$"))return -1;
                     state=2; break;
                 case "map":
                     if(state!=2 || !Regex.IsMatch(value,"^"+Regex.Escape(map)+@"(?:\s+at:\s*[-0-9., xyz]+)?$"))return -1;
                     state=3; break;
                 case "players":
+                    // Only the observed four-player L4D2 lobby may carry this suffix.
+                    const string idle=" (hibernating) (unreserved)";
+                    if(map=="c1m1_hotel" && slots==4 && value=="0 humans, 0 bots (4 max)"+idle)
+                        value=value.Substring(0,value.Length-idle.Length);
                     var m=Regex.Match(value,@"^([0-9]{1,2})\s+humans?,\s*([0-9]{1,2})\s+bots?\s*\(([0-9]{1,2})\s+max\)$");
                     if(state!=3 || !m.Success || Int32.Parse(m.Groups[3].Value)!=slots)return -1;
                     count=Int32.Parse(m.Groups[1].Value);

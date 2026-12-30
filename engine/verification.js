@@ -3,6 +3,7 @@
 // Only a verified local launch may receive a tested badge. Never read these
 // results from imported plugin data or a server's stored configuration.
 const windows = new Map([
+  ['l4d2', [222860, 'tested', 'Left 4 Dead 2 build 26770943 loaded c1m1_hotel. The private Windows console confirmed 0 of 4 co-op slots. One quit released its lock and loopback ports. UDP queries and client joins remain unverified.']],
   ['ins', [237410, 'partial', 'Insurgency build 20000984 started, but a listener bound beyond loopback. One quit released all ports and the lock. Use an isolated network until map readiness and private binding are confirmed.']],
   ['nmrih', [317670, 'failed', 'No More Room in Hell build 24996675 passed installation. The server reported a Steam library error and exited before map readiness. No client joined.']],
   ['risingworld', [339010, 'partial', 'Windows build 27483588 created a world and quit cleanly. A listener did not match the private address and port plan. Check network isolation before launching. Player joins and recovery are unverified.']],

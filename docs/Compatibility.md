@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **18 profiles passed isolated Windows tests on 17 distinct adapters.** The remaining 81 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **19 profiles passed isolated Windows tests on 18 distinct adapters.** The remaining 80 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -19,6 +19,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [All seven GoldSrc profiles](HLDS.md) loaded their assigned maps on loopback and stopped cleanly. The six failed first launches were retested on fresh installations. The private Windows console reader also returned the correct empty count on Condition Zero. The network query did not answer.
 - [Vintage Story](Dedicated-games.md) passed local TCP and UDP checks, a 9,846-file backup and recovery, and a second launch from the restored world. Authentication and client joins remain untested.
 - [Zombie Panic! Source](Source-games.md#zombie-panic-source) loaded the map and stopped on loopback. Player polling is disabled. Counts, password enforcement and client joins remain unverified.
+- [Left 4 Dead 2](Source-games.md#additional-windows-trials) passed the four-slot co-op launch, private console check and clean shutdown on loopback.
 - [Additional Source trials](Source-games.md#additional-windows-trials) found a non-loopback listener in Insurgency and an early exit in No More Room in Hell.
 - [Rising World](Frontier-games.md#rising-world-trial) created a world and quit cleanly. The listener check failed before readiness.
 - [Terraria](Dedicated-games.md) generated two worlds, stopped cleanly and recovered a test world. The Windows server opened wildcard sockets despite its IP setting. Relaunch and private networking remain unverified.
@@ -90,7 +91,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Hytale | `Hytale` | Local import | Experimental |
 | Insurgency | `INS` | SteamCMD | Experimental, partial test, check network isolation |
 | Insurgency: Sandstorm | `INSS` | SteamCMD | Experimental |
-| Left 4 Dead 2 | `L4D2` | SteamCMD | Experimental |
+| Left 4 Dead 2 | `L4D2` | SteamCMD | Tested locally |
 | Longvinter | `Longvinter` | Local import | Experimental |
 | Minecraft: All the Mods 10 | `ATM10` | Local import | Experimental |
 | Minecraft: Bedrock Edition | `MCBE` | Local import | Experimental |

@@ -73,6 +73,7 @@ The dashboard uses private status responses only for display. Empty-only schedul
 
 Insurgency, Left 4 Dead 2, No More Room in Hell and both Team Fortress 2 profiles select a separate `cfg/node-gsc.cfg` for their first map. The manager leaves the vendor configuration intact. It verifies the expected map and executable when selecting the Windows console for shutdown. The two Team Fortress 2 profiles share a map but use different executables.
 
+- Left 4 Dead 2 build 26770943 loaded `c1m1_hotel` in co-op mode. The private console matched the configured name, map and endpoint, including the extra public address field and the empty lobby markers. The manager confirmed zero of four players in about 24.5 seconds. One quit exited with code zero in 6.8 seconds and released the lock, one UDP endpoint and two TCP listeners. All three were on loopback. The UDP query did not return a count. No client joined.
 - Insurgency build 20000984 passed installation and started. A listener bound beyond loopback, so the trial stopped before checking the map. One quit exited with code zero and released the lock and sockets. Use an isolated network.
 - No More Room in Hell build 24996675 passed installation. Windows reported that the Steam support library could not load. The process exited with code -1 before map readiness. Specifying the game's Steam ID in the private process environment did not resolve it.
 

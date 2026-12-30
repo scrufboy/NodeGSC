@@ -154,6 +154,11 @@ $keys=[SrcdsStatus].GetMethod('StatusKeys',$flags)
 foreach ($row in ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:FIXTURES))|ConvertFrom-Json)) {
   $parse.Invoke($null,@([string]$row,'Test server','127.0.0.1:37112','dm_lockdown',[int]8))
 }
+$lobby="hostname: Test server"+[char]10+"udp/ip  : 127.0.0.1:37112 [ public 192.0.2.8:37112 ]"+[char]10+"map     : c1m1_hotel"+[char]10+"players : 0 humans, 0 bots (4 max) (hibernating) (unreserved)"
+foreach($row in @($lobby,($lobby+' junk'),$lobby.Replace('0 humans','1 human'),$lobby.Replace('0 bots','1 bot'),$lobby.Replace('4 max','8 max'),$lobby.Replace('unreserved','reserved'),$lobby.Replace('192.0.2.8','999.0.2.8'),$lobby.Replace('127.0.0.1','0.0.0.0'),$lobby.Replace('37112 [','37113 ['),$lobby.Replace('37112 ]','99999 ]'))) {
+  $parse.Invoke($null,@([string]$row,'Test server','127.0.0.1:37112','c1m1_hotel',[int]4))
+}
+$parse.Invoke($null,@($lobby.Replace('c1m1_hotel','dm_lockdown'),'Test server','127.0.0.1:37112','dm_lockdown',[int]4))
 $a=[string[]]@('header','old status','')
 $b=[string[]]@('header','old status','status','fresh','')
 if($read.Invoke($null,@($a,2,$a,2,100)) -ne ''){exit 2}
@@ -163,7 +168,7 @@ if($read.Invoke($null,@($a,2,$b,4,100)) -ne ("status"+[char]10+"fresh"+[char]10)
   const {stdout}=await execute(ps,[...args.slice(0,-1),Buffer.from(probe,'utf16le').toString('base64')],
     {...options,env:{...options.env,GSC_SRCDS:'',TEMP:f.root,TMP:f.root,FIXTURES:Buffer.from(JSON.stringify(samples)).toString('base64')}});
   const [keys,...values]=stdout.trim().split(/\s+/);
-  assert.deepEqual(values.map(Number),[2,0,1,...Array(samples.length-3).fill(-1)]);
+  assert.deepEqual(values.map(Number),[2,0,1,...Array(samples.length-3).fill(-1),0,...Array(10).fill(-1)]);
   const bytes=Buffer.from(keys,'base64');
   assert.equal(bytes.length,280);
   for(let i=0;i<14;i++) {
