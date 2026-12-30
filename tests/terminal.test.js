@@ -74,7 +74,8 @@ test('Windows private console delivers Ctrl+C to a synthetic child with no shell
   assert.equal(fs.existsSync(lock), false);
 });
 
-test('fixed private shutdown saves in the console child and rejects unrelated input', {
+for (const [signal,command] of [['CONPTY_SHUTDOWN','Shutdown'],['CONPTY_QUIT','quit']])
+test('fixed private '+command+' saves in the console child and rejects unrelated input', {
   timeout: 35000, skip: process.platform !== 'win32' && 'Requires Windows ConPTY',
 }, async t => {
   optIn(t, '1');
@@ -93,13 +94,14 @@ test('fixed private shutdown saves in the console child and rejects unrelated in
   const child = [
     "const fs = require('node:fs');",
     "const rl = require('node:readline').createInterface({input:process.stdin,terminal:false});",
-    "rl.once('line', line => {fs.writeFileSync('exit-command',line);process.exit(line==='Shutdown'?0:32);});",
+    "rl.once('line', line => {fs.writeFileSync('exit-command',line);process.exit(line==='"+command+"'?0:32);});",
     "setTimeout(()=>process.exit(31),12000);",
     "console.log('CAN_ACCEPT_COMMAND');",
   ].join(' ');
-  const spec={file:process.execPath,args:['-e',child],cwd:root,env:{},stopSignal:'CONPTY_SHUTDOWN',timeoutMs:16000};
+  const spec={file:process.execPath,args:['-e',child],cwd:root,env:{},stopSignal:signal,timeoutMs:16000};
   await assert.rejects(manager.start('u',{...spec,stopLine:'other'}),/Invalid launch/);
-  await manager.start('u',{...spec,stopLine:'Shutdown'});
+  await assert.rejects(manager.start('u',{...spec,stopLine:command==='quit'?'Shutdown':'quit'}),/Invalid launch/);
+  await manager.start('u',{...spec,stopLine:command});
   const began=Date.now();
   while(!manager.logs('u').some(line=>line.includes('CAN_ACCEPT_COMMAND'))){
     if(Date.now()-began>9000||!manager.status('u').running)assert.fail('No readiness marker');
@@ -110,5 +112,5 @@ test('fixed private shutdown saves in the console child and rejects unrelated in
   assert.equal(end.running,false);
   assert.equal(end.lastExit.expected,true);
   assert.equal(end.lastExit.code,0);
-  assert.equal(fs.readFileSync(path.join(root,'exit-command'),'utf8'),'Shutdown');
+  assert.equal(fs.readFileSync(path.join(root,'exit-command'),'utf8'),command);
 });

@@ -12,6 +12,7 @@ const help={
   protected:'Existing, edited or conflicting files are preserved. Downgrades are blocked.',
   unsupported:'Requires a package manifest, version, dependency list and plugin DLL.',
 };
+const quantity=(n,label)=>n+' '+label+(n===1?'':'s');
 const actionable=item=>['install','update'].includes(item.status) && !item.missing?.length;
 
 export default function Mods({server,...actions}){
@@ -57,7 +58,7 @@ function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnable
         const done=await applyMods({revision:review.revision,packages:selected});
         if(!active.current)return;
         reset(null);
-        success(done.installed+' added · '+done.updated+' updated · '+done.files+' files verified. Start the server separately when ready.');
+        success(done.installed+' added · '+done.updated+' updated · '+quantity(done.files,'file')+' verified. Start the server separately when ready.');
         if(refreshProfile){
           try{const fresh=await refreshProfile();if(active.current&&fresh)reset(fresh);}
           catch{if(active.current)fail('Changes were applied. Choose the profile again to refresh this view.');}
@@ -94,7 +95,7 @@ function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnable
       </div>
       <small>Opting in saves the profile location locally and checks Thunderstore’s public Valheim catalog. Downloads and installation stay manual.</small>
       {watchEnabled&&watch&&<>
-        <small>{watch.count||0} updates · Last check {new Date(watch.checkedAt).toLocaleString()}{watch.onlineAt?' · Catalog '+new Date(watch.onlineAt).toLocaleString():''}</small>
+        <small>{quantity(watch.count||0,'update')} · Last check {new Date(watch.checkedAt).toLocaleString()}{watch.onlineAt?' · Catalog '+new Date(watch.onlineAt).toLocaleString():''}</small>
         {watch.error&&<p className="addonMissing">{watch.error}</p>}
         {!review&&watch.items?.filter(i=>i.status!=='current').slice(0,8).map(i=><small key={i.id}>{i.id} · Installed {i.installed||'—'} · Staged {i.staged||'—'} · Available {i.available||'—'}</small>)}
       </>}
@@ -107,8 +108,8 @@ function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnable
     {review&&<>
       <div className="addonSummary">
         <strong><Package/>{review.manager}</strong>
-        <span>{rows.length} packages</span>
-        <span>{updates.length} updates</span>
+        <span>{quantity(rows.length,'package')}</span>
+        <span>{quantity(updates.length,'update')}</span>
         <span>{rows.filter(i=>i.status==='install'&&actionable(i)).length} available to add</span>
         {review.skipped>0&&<span>{review.skipped} unrecognized entries skipped</span>}
       </div>
@@ -132,7 +133,7 @@ function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnable
               onChange={e=>choose(e.target.checked?[...selected,item.id]:selected.filter(id=>id!==item.id))}/>
             <div><strong>{item.id}</strong>
             <small>Installed {item.installed||'—'} · Staged {item.version||'—'} · Available {watchEnabled?versions.get(item.id.toLowerCase())?.available||'—':'Off'}
-              {item.files>0&&' · '+item.files+' files'}{item.ignored>0&&' · '+item.ignored+' unsupported files excluded'}</small>
+              {item.files>0&&' · '+quantity(item.files,'file')}{item.ignored>0&&' · '+quantity(item.ignored,'unsupported file')+' excluded'}</small>
             {help[item.status]&&<small>{help[item.status]}</small>}
             {!!item.dependencies?.length&&<small>Requires {item.dependencies.map(d=>d.id+' ≥ '+d.version).join(', ')}</small>}
             {!!missing&&<small className="addonMissing">Missing or unavailable · {item.missing.map(d=>d.id).join(', ')}</small>}
@@ -149,7 +150,7 @@ function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnable
       <label className="addonConsent"><input type="checkbox" checked={consent} disabled={blocked||!chosen.length}
         onChange={e=>trust(e.target.checked)}/>I trust these packages and checked server compatibility. Their DLLs can run with server permissions on the next launch.</label>
       <div className="addonHead">
-        <small>{chosen.length} approved · {chosen.reduce((n,i)=>n+i.files,0)} files · No automatic restart</small>
+        <small>{chosen.length} approved · {quantity(chosen.reduce((n,i)=>n+i.files,0),'file')} · No automatic restart</small>
         <button type="button" className="primary" disabled={blocked||server.running||!consent||!chosen.length||needs.size>0||unavailable.size>0} onClick={()=>run('apply')}>Apply approved</button>
       </div>
     </>}

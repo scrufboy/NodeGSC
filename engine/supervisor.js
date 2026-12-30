@@ -160,13 +160,14 @@ function createSupervisor({ onExit = () => {} } = {}) {
     if (closing) throw new Error('The supervisor is shutting down.');
     if (active.has(id)) throw new Error('Server already running.');
     const privateShutdown = process.platform === 'win32' && stopSignal === 'CONPTY_SHUTDOWN';
-    const useTerminal = privateShutdown || (process.platform === 'win32' && stopSignal === 'CTRL_C_EVENT');
+    const privateQuit = process.platform === 'win32' && stopSignal === 'CONPTY_QUIT';
+    const useTerminal = privateQuit || privateShutdown || (process.platform === 'win32' && stopSignal === 'CTRL_C_EVENT');
     const useInterrupt = process.platform !== 'win32' && stopSignal === 'SIGINT';
     if (!id || String(id).length > 200 || !path.isAbsolute(file) || !path.isAbsolute(cwd) || !path.isAbsolute(lockRoot) ||
         !Array.isArray(args) || args.some(arg => typeof arg !== 'string' || arg.includes('\0')) ||
         !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600000 ||
         (stopLine != null && stopLine !== '' && !validLine(stopLine)) ||
-        (privateShutdown ? stopLine !== 'Shutdown' : (stopSignal && (stopLine || !(useTerminal || useInterrupt)))) ||
+        (privateQuit ? stopLine !== 'quit' : privateShutdown ? stopLine !== 'Shutdown' : (stopSignal && (stopLine || !(useTerminal || useInterrupt)))) ||
         !Array.isArray(redact) || redact.some(value => typeof value !== 'string')) {
       throw new Error('Invalid launch settings.');
     }
@@ -251,7 +252,13 @@ function createSupervisor({ onExit = () => {} } = {}) {
     }
     if (entry.stopping) return entry.stopping;
     // On Windows Node maps SIGINT to abrupt termination. Never use it there.
-    if (entry.stopSignal === 'CONPTY_SHUTDOWN' && process.platform === 'win32') {
+    if (entry.stopSignal === 'CONPTY_QUIT' && process.platform === 'win32') {
+      try {
+        if (entry.child.quitSource() !== true) throw new Error();
+      } catch {
+        throw new Error('Private quit command unavailable. Server left running.');
+      }
+    } else if (entry.stopSignal === 'CONPTY_SHUTDOWN' && process.platform === 'win32') {
       try {
         if (entry.child.shutdownUnturned() !== true) throw new Error();
       } catch {

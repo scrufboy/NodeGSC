@@ -150,6 +150,11 @@ function App(){
   try {
    const r=await api.fleet();
    if(seq!==request.current)return;
+   if(!data && !sid){
+     const initial=r.servers.find(x=>!x.archived&&x.running&&x.game!=='practice')||
+       r.servers.find(x=>!x.archived&&x.autoStart&&x.game!=='practice');
+     if(initial)select(initial.id);
+   }
    set(r);
    const selected=r.servers.find(x=>x.id===target);
    if(selected){const next=await api.detail(target);if(seq===request.current)details({id:target,...next})}

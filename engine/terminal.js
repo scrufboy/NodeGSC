@@ -59,6 +59,14 @@ function spawnTerminal(file, args, { cwd, env }) {
     return true;
   };
 
+  // The Source adapter opts in to precisely one private console command.
+  // Receiving it is not evidence of an exit. The supervisor waits for the PID.
+  child.quitSource = () => {
+    if (disconnected || streamError) throw new Error('Private console unavailable.');
+    terminal.write('quit\r');
+    return true;
+  };
+
   terminal.on('error', report);
   terminal.onData(data => { if (!disconnected) child.stdout.write(data); });
   terminal.onExit(({ exitCode }) => {
