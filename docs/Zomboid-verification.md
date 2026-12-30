@@ -1,0 +1,28 @@
+# Serves-U-Right | Project Zomboid Build 42 verification
+
+## Windows x64, 29 December 2026
+
+The bundled `ProjectZomboid` and `ProjectZomboid42` entries both resolved to the `zomboid` adapter for dedicated server app `380870`. The harness compared their complete launch plans for the same fresh world before applying any test overrides. This covers one shared implementation.
+
+[The Indie Stone released Build 42.23 on 14 December](https://projectzomboid.com/blog/news/2026/12/build-42-23-released/). Anonymous SteamCMD discovery returned `public` build `27379959` and `pre-release` build `27293642`. The test downloaded only the public Windows server. SteamCMD completed validation, and the new local manifest reported the expected app, state 4 and build `27379959`. The server shipped with a bundled 64-bit Java runtime and a no-Steam launcher. The harness checks the launcher as text and runs the JVM directly through the existing supervisor.
+
+### Observed outcome
+
+**Passed on the second fresh world.** The first JVM took longer than the initial three-minute startup deadline. It processed the queued `quit` and exited cleanly. I verified the process and lock were gone, kept that synthetic session separate under the ignored test root, and prepared empty folders for a second world in the same depot. The final harness allows seven minutes for startup.
+
+| Check | Observed result |
+| --- | --- |
+| Version and ownership | The running server reported 42.23.0. The supervisor PID, lock record, owner and JVM executable agreed. |
+| Network | The non-Steam server was ready on IPv4 loopback. The harness observed no wildcard or non-loopback endpoint on its PID. |
+| Save and quit | The explicit `save` command was followed by a fresh, non-empty `map_t.bin`. Console `quit` returned exit code 0 with no signal. The lock cleared and both candidate ports were free. |
+| Recovery | A 74-file snapshot restored successfully. The restored world file matched its SHA-256 digest. The automatic safety snapshot retained the file added after backup. |
+| Regression | 18 focused tests passed, including five fixtures inside the private harness. |
+
+The stock server reported an unrecognised `-statistic` argument and script or asset diagnostics on startup. The flag also appears in the supplied launcher. These did not prevent the observed save and recovery. A follow-up can examine the flag and the depot's asset diagnostics separately.
+
+## Test boundaries
+
+- The private probe uses the bundled adapter and a fresh single-slot world. Its launch overrides disable Steam, select IPv4 loopback and keep the Java home, temporary files and game cache inside the test directory. See the [developer's dedicated server options](https://theindiestone.com/forums/topic/19587-dedicated-server-command-line-options/).
+- The test JVM has a 2 GiB maximum heap and two active processors. These are test settings for an empty world. The adapter's 8 GiB ceiling and the supplied launcher's 16 GiB settings are unchanged. The test checks for 5 GiB available memory, 6 GiB free commit capacity and 24 GiB free disk space. These are local safety thresholds.
+- It checks for an occupied port pair, verifies the child image and lock, inspects sockets by process ID, sends `save` over stdin, checks a fresh world timestamp, then sends `quit`. It requires a clean exit, released ownership and free ports before snapshotting. The restore check compares the saved file digest and locates a new test-only file in the automatic safety snapshot.
+- Scope excludes Steam-enabled hosting, remote clients, player counts, performance, the packaged desktop and the production installer. All generated files remain local to the ignored development area. The scripts and evidence contain no live configuration or game data.

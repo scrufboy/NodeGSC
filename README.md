@@ -18,6 +18,12 @@ Try the [portable Windows download](../../releases) or build from source. See th
 - Review Valheim packages from [Gale and r2modman](docs/Mods.md) and select updates for a stopped instance. Optional monitoring compares the installed, staged and published versions.
 - Follow the [adapter roadmap](docs/Adapter-roadmap.md) for unimplemented games.
 
+## Development checks after dev.5
+
+- [Project Zomboid 42.23.0](docs/Zomboid-verification.md) passed a local save and recovery test with Steam disabled.
+- [Garry’s Mod verification](docs/Source-verification.md) covers the first candidate in the Source family. The isolated prototype lives in `next`. Run `node --test next/source.test.js` for fixture checks. The prototype has no launch controls in the release.
+- The [Discord and Ravens integration matrix](docs/Integration-gaps.md) records which Windows features still require a game-side bridge.
+
 ## Run from source
 
 Use a current Windows x64 machine with Node.js 24 x64 and npm 11. Open PowerShell in this folder. The dependency install needs internet access for npm packages and the Electron runtime. Stop if any step fails.

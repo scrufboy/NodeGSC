@@ -5,7 +5,7 @@ The catalogue includes **99 profiles**. A profile can represent a game, edition,
 ## What the tests cover
 
 - **Tested locally** covers Valheim Steam, Valheim Crossplay and Unturned LAN on Windows. An unlisted Valheim world started, saved, shut down cleanly and relaunched after backup and restore. Unturned loaded PEI, answered a query with zero players, accepted Shutdown through a private Windows console and produced a verified backup and restore. The test used a loopback bind for gameplay. Its query port listened on all interfaces. Valheim Crossplay registered a PlayFab lobby and received an active session code on Windows. Open **Join details** in the running manager to see it. Use the code and password from a client with crossplay enabled. No multiplayer client has joined during these tests.
-- **Experimental** covers two Project Zomboid profiles that share the Build 42 adapter. Automated tests use sample files to check installation, launch settings and save protection. Confirm clean shutdown and world recovery in an isolated game before relying on this adapter.
+- **Experimental** covers two Project Zomboid profiles that share the Build 42 adapter. [An isolated 42.23.0 server](Zomboid-verification.md) passed startup, save, clean shutdown and a 74-file backup and restore on Windows using a loopback-only test configuration. The Steam-enabled launch, multiplayer joins and production installer still need separate verification.
 - **Metadata only** means the catalogue can identify the profile. A listing alone does not establish installation, access or compatibility.
 
 ## Steam builds
