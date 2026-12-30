@@ -6,7 +6,8 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { constants } = require('node:fs');
-const { createHash } = require('node:crypto');
+const crypto = require('node:crypto');
+const { createHash } = crypto;
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const MB = 1024 * 1024;
 const marker = '.lwc-loader.json';
@@ -132,7 +133,78 @@ async function idle(root, switching = false) {
     (switching || !await stat(path.join(root, work))), 'Stop the server and resolve outstanding operations first.');
 }
 const integrity = 'The managed loader changed. Keep the instance stopped and review its files.';
-async function verifyInstalled(root, game, bep, core, known) {
+const qosError = 'ServersideQoL requires the approved plugin and patcher pair. Keep the server stopped for review.';
+const qosPackage = 'ArgusMagnus-ServersideQoL';
+const qosPlugin = 'ServersideQoL.dll';
+const qosPatcher = 'ServersideQoL.Patchers.dll';
+const qosPins = Object.freeze({
+  schema: 1,
+  pluginSha256: 'da1c62dd401fc333f1a7a32b55d97b3a984e514ec108ae38a9ac55e5e2087ec2',
+  patcherSha256: '5bcd52c436ad4fa8af7f01d4fa8d896792ada0fb7e686a8985a02a2400124964',
+});
+
+// The Gale patcher tree is exclusive. The companion may be in its original
+// Gale folder or the managed package layout, never both. No caller supplies
+// relative paths or hashes for the files to trust.
+async function inspectServersideQoL(bep) {
+  try {
+    await absolute(bep);
+    check(path.basename(bep) === 'BepInEx', qosError);
+    let folder = path.join(bep, 'patchers');
+    for (const name of ['gale', qosPackage, qosPatcher]) {
+      await directory(folder);
+      const entries = await fs.readdir(folder);
+      check(entries.length === 1 && entries[0] === name, qosError);
+      folder = path.join(folder, name);
+    }
+    const patcher = await read(folder, false, 20480);
+    check(patcher.length === 20480 && crypto.hash('sha256', patcher, 'hex') === qosPins.patcherSha256, qosError);
+
+    const plugins = path.join(bep, 'plugins');
+    let companion, count = 0;
+    async function walk(dir, depth) {
+      check(depth <= 8, qosError);
+      await directory(dir);
+      const entries = await fs.readdir(dir);
+      const relative = path.relative(plugins, dir);
+      const selected = relative === qosPackage || relative === path.join('gale', qosPackage);
+      const names = new Set();
+      for (const name of entries) {
+        const key = name.toLowerCase();
+        check(++count <= 12000 && !names.has(key) && !/[. ]$|[:\\]/.test(name), qosError);
+        names.add(key);
+        const file = path.join(dir, name), info = await stat(file);
+        check(info && key !== qosPatcher.toLowerCase(), qosError);
+        if (info.isDirectory()) {
+          check(!selected && key !== qosPlugin.toLowerCase(), qosError);
+          await walk(file, depth + 1);
+        } else {
+          check(info.nlink === 1n, qosError);
+          if (key === qosPlugin.toLowerCase()) {
+            check(selected && name === qosPlugin && !companion, qosError);
+            companion = file;
+          } else if (selected) check(/\.(?:json|png|md)$/i.test(name), qosError);
+        }
+      }
+      if (selected) check(entries.includes(qosPlugin), qosError);
+    }
+    await walk(plugins, 0);
+    check(companion, qosError);
+    const plugin = await read(companion, false, 343040);
+    check(plugin.length === 343040 && crypto.hash('sha256', plugin, 'hex') === qosPins.pluginSha256, qosError);
+    return { ...qosPins };
+  } catch { throw new LoaderError(qosError); }
+}
+
+async function verifyServersideQoL(bep, approval) {
+  check(approval && Object.getPrototypeOf(approval) === Object.prototype &&
+    Object.keys(approval).length === 4 && Object.hasOwn(approval, 'approved') && approval.approved === true &&
+    Object.entries(qosPins).every(([key, value]) => Object.hasOwn(approval, key) && approval[key] === value), qosError);
+  await inspectServersideQoL(bep);
+  return true;
+}
+
+async function verifyInstalled(root, game, bep, core, known, proposed) {
   check(known?.schema === 2 && Array.isArray(known.libraries) &&
     known.libraries.length <= allowed.size, integrity);
   const hashes = new Map(known.libraries);
@@ -164,10 +236,12 @@ async function verifyInstalled(root, game, bep, core, known) {
   check(found.get('assembly') === 'UnityEngine.CoreModule.dll' && found.get('type') === 'GameObject' &&
     found.get('method') === '.cctor', integrity);
   const patchers = path.join(bep, 'patchers');
-  check(!await directory(patchers, true) || !(await fs.readdir(patchers)).length, integrity);
+  if (Object.hasOwn(known, 'serversideQoL')) await verifyServersideQoL(bep, known.serversideQoL);
+  else if (proposed) await verifyServersideQoL(bep, proposed);
+  else check(!await directory(patchers, true) || !(await fs.readdir(patchers)).length, integrity);
   check(await require('./mods').verifyManagedPlugins(root), integrity);
 }
-async function target(root, switching = false) {
+async function target(root, switching = false, proposed) {
   await absolute(root);
   await idle(root, switching);
   const game = path.join(root, 'game');
@@ -194,7 +268,7 @@ async function target(root, switching = false) {
     // an existing file or expose its settings.
     const known = JSON.parse((await read(receipt, false, 65536)).toString());
     check(exists && await directory(core) && await directory(config), conflict);
-    await verifyInstalled(root, game, bep, core, known);
+    await verifyInstalled(root, game, bep, core, known, proposed);
     return { installed: true };
   }
   check(!await stat(path.join(game, bootstrap)) && !await stat(path.join(game, 'doorstop_config.ini')), conflict);
@@ -208,6 +282,25 @@ async function target(root, switching = false) {
   const state = path.join(root, '.lwc-addons.json');
   const addons = await stat(state) ? sha(await read(state, false, 4 * MB)) : null;
   return { game, bep, core, config, receipt, exists, checksum: stock.checksum, addons };
+}
+
+// Review-only administrative preflight. No package selection, installation,
+// receipt update or launch is authorized by obtaining this evidence.
+async function reviewServersideQoL(root, switching = false) {
+  try {
+    await absolute(root);
+    check(typeof switching === 'boolean', integrity);
+    const lock = path.join(root, work);
+    if (switching) await directory(lock);
+    const before = switching && await stat(lock);
+    check((await target(root, switching, { ...qosPins, approved: true })).installed, integrity);
+    await idle(root, switching);
+    if (switching) {
+      const after = await stat(lock);
+      check(before?.isDirectory() && after?.isDirectory() && before.dev === after.dev && before.ino === after.ino, integrity);
+    }
+    return { ...qosPins };
+  } catch (error) { throw clean(error); }
 }
 
 async function inspect(root, profile, switching = false) {
@@ -322,4 +415,4 @@ async function verifyStart(root) {
   } catch (error) { throw clean(error); }
 }
 
-module.exports = { preview, apply, verifyStart };
+module.exports = { preview, apply, verifyStart, inspectServersideQoL, verifyServersideQoL, reviewServersideQoL };

@@ -1,13 +1,5 @@
 # Run Node GSC before sign-in
 
-## Monitor an existing WindowsGSM Valheim server
-
-The optional local dashboard card shows the selected server separately from service-owned installations. It never starts, stops, imports or updates that source. Use the original manager to control it. A process match confirms that the saved PID currently belongs to Valheim. It does not prove a successful crossplay connection.
-
-Place a private `external-valheim.json` in the Node GSC folder under local application data. Use the integer `slot`, the absolute `serverRoot` containing the numbered server folders, and the absolute `saveRoot` selected by the server’s savedir option. Do not include a password or launch arguments. The dashboard reads the display name, map, port, crossplay status and counts from the selected installation. It checks for the matching modern world folder, including the db2 and fwl2 pair, and a default BepInEx layout. The source path stays outside the renderer.
-
-For a stopped source, run `./service/Check-ValheimSource.ps1 -Slot 2 -AsJson` with the selected slot number. The inventory supports slots 1 and 2 with local saves or numbered external save folders. Do not attempt a handoff when it reports conflicts. Startup automation, occupied ports and loader patchers require review. Creating a new Node server from the catalog leaves the existing Windows world and mods behind. No live transfer or patcher adoption is offered by this check.
-
 The Windows x64 service owns the fleet. One Node.js worker handles the servers. The .NET 10 host relays Windows service controls. Electron runs only when you open the local dashboard. Closing it leaves the worker and servers running. Stop games from the dashboard before maintenance.
 
 This service supports practice, Valheim and Valheim crossplay. The wider game catalog, desktop mod tools and connection setup are still available in the standalone application. Do not run the same game, ports or saves under two managers. Disable [portable startup](../docs/Windows-startup.md) before the handoff.
@@ -41,3 +33,24 @@ Close the portable app and stop its games. Use `.\service\Import-StoppedFleet.ps
 ## Open the dashboard
 
 Run `npm run dashboard` from the built checkout. Set each Valheim server password in the dashboard and start it manually once to check readiness. Enable automatic startup only for servers that should start with Windows. Confirm game connectivity and backups before retiring the previous manager. The console fixture alone cannot establish startup after a real reboot or compatibility with a live game.
+
+## Monitor an existing WindowsGSM Valheim server
+
+The optional local dashboard card shows the selected server separately from service-owned installations. It never starts, stops, imports or updates that source. Use the original manager to control it. A process match confirms that the saved PID currently belongs to Valheim. It does not prove a successful crossplay connection.
+
+Place a private `external-valheim.json` in the Node GSC folder under local application data. Use the integer `slot`, the absolute `serverRoot` containing the numbered server folders, and the absolute `saveRoot` selected by the server’s savedir option. Do not include a password or launch arguments. The dashboard reads the display name, map, port, crossplay status and counts from the selected installation. It checks for the matching modern world folder, including the db2 and fwl2 pair, and a default BepInEx layout. The source path stays outside the renderer.
+
+For a stopped source, run `./service/Check-ValheimSource.ps1 -Slot 2 -AsJson` with the selected slot number. The inventory supports slots 1 and 2 with local saves or numbered external save folders. Do not attempt a handoff when it reports conflicts. Startup automation, occupied ports and loader patchers require review. Creating a new Node server from the catalog leaves the existing Windows world and mods behind. No live transfer or patcher adoption is offered by this check.
+
+## Approve the ServersideQoL 2.6.2 patcher
+
+Only the exact reviewed DLL pair is supported. This is an optional local operation for an existing Node GSC Valheim service instance that already has a managed BepInEx loader. It leaves world data, settings, passwords and all unrelated mods untouched. Keep both servers stopped throughout the operation. Disable automatic startup, restart and scheduled tasks for the affected instances. Close the original manager and stop the service after saving.
+
+The source is the selected WindowsGSM installation’s second slot, with Gale’s original plugin and patcher folders. The slot number passed on the command line selects the separate **destination**. Use the same operator profile for the preflight and the elevated PowerShell 7 session. Review the result of the first command before using the approval switch.
+
+```powershell
+node service/authorize-serversideqol.cjs --slot <destination-number>
+node service/authorize-serversideqol.cjs --slot <destination-number> --approve-serversideqol
+```
+
+The loader checks both hashes before starting. A new version, a missing companion, an extra patcher or a redirected path blocks launch. Re-review changed files before approving another version. Never start both managers against the same saves or ports. A successful file check alone does not establish game compatibility.

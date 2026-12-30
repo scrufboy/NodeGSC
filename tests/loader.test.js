@@ -183,3 +183,149 @@ test('Gale source hard links are read only and a late ownership failure rolls ba
   assert.equal(fs.existsSync(path.join(input.root, '.lwc-switch')), false);
   assert.deepEqual(fs.readFileSync(native), fixtureBytes(true));
 });
+
+const qosId = 'ArgusMagnus-ServersideQoL';
+const proof = {
+  schema: 1,
+  pluginSha256: 'da1c62dd401fc333f1a7a32b55d97b3a984e514ec108ae38a9ac55e5e2087ec2',
+  patcherSha256: '5bcd52c436ad4fa8af7f01d4fa8d896792ada0fb7e686a8985a02a2400124964',
+};
+const grant = { ...proof, approved: true };
+async function qosFixture(t) {
+  const f = await fixture(t);
+  const { root, profile } = f.input;
+  await loader.apply(f.consent);
+  const selected = path.join(profile, 'BepInEx', 'plugins', qosId);
+  const pluginBytes = Buffer.alloc(343040, 0x51);
+  const patcherBytes = Buffer.alloc(20480, 0x52);
+  write(path.join(selected, 'manifest.json'), JSON.stringify({
+    name: 'ServersideQoL', version_number: '2.6.2', dependencies: [],
+  }));
+  write(path.join(selected, 'ServersideQoL.dll'), pluginBytes);
+  const plan = await mods.preview(f.input);
+  await mods.apply({ ...f.input, packages: [qosId], revision: plan.revision, stopped: true });
+  const bep = path.join(f.game, 'BepInEx');
+  const plugin = path.join(bep, 'plugins', qosId, 'ServersideQoL.dll');
+  const patcher = path.join(bep, 'patchers', 'gale', qosId, 'ServersideQoL.Patchers.dll');
+  write(patcher, patcherBytes);
+  const receipt = path.join(root, '.lwc-loader.json');
+  const original = fs.readFileSync(receipt);
+  const approve = (value = grant) => write(receipt, JSON.stringify({ ...JSON.parse(original), serversideQoL: value }));
+  // Only the two exact inert sentinels stand for reviewed bytes. Every other
+  // hash, including the actual add-on and loader receipts, uses real SHA-256.
+  const crypto = require('node:crypto'), hash = crypto.hash;
+  const stub = t.mock.method(crypto, 'hash', (algorithm, bytes, encoding) => {
+    if (algorithm === 'sha256' && encoding === 'hex' && Buffer.isBuffer(bytes)) {
+      if (bytes.equals(pluginBytes)) return proof.pluginSha256;
+      if (bytes.equals(patcherBytes)) return proof.patcherSha256;
+    }
+    return hash(algorithm, bytes, encoding);
+  });
+  return { ...f, root, bep, plugin, patcher, receipt, original, approve, stub };
+}
+
+test('ServersideQoL review is read-only and launch requires explicit per-instance paired approval', async t => {
+  const { root, bep, input, receipt, original, approve } = await qosFixture(t);
+  assert.deepEqual(await loader.inspectServersideQoL(bep), proof);
+  assert.equal(await loader.verifyServersideQoL(bep, grant), true);
+  assert.deepEqual(await loader.reviewServersideQoL(root), proof);
+  assert.deepEqual(fs.readFileSync(receipt), original);
+  await assert.rejects(loader.verifyStart(root, grant), /managed loader/);
+  for (const invalid of [null, true, proof, { ...grant, approved: false }, { ...grant, approved: 1 },
+    { ...grant, schema: 2 }, { ...grant, pluginSha256: proof.patcherSha256 },
+    { ...grant, patcherSha256: proof.pluginSha256 }, { ...grant, path: '../alternate' }]) {
+    approve(invalid);
+    await assert.rejects(loader.verifyStart(root), /ServersideQoL/);
+    await assert.rejects(loader.reviewServersideQoL(root), /ServersideQoL/);
+  }
+  approve();
+  assert.equal(await loader.verifyStart(root), true);
+  assert.equal((await loader.preview(input)).installed, true);
+});
+
+test('ServersideQoL checks both files on every launch including same-size changes and hard links', async t => {
+  const { root, temp, plugin, patcher, approve, stub } = await qosFixture(t);
+  approve();
+  for (const file of [plugin, patcher]) {
+    const bytes = fs.readFileSync(file);
+    write(file, Buffer.alloc(bytes.length, 1));
+    await assert.rejects(loader.verifyStart(root), /ServersideQoL/);
+    fs.unlinkSync(file);
+    await assert.rejects(loader.verifyStart(root), /ServersideQoL/);
+    write(file, bytes);
+    const link = path.join(temp, 'alias');
+    fs.linkSync(file, link);
+    await assert.rejects(loader.verifyStart(root), /ServersideQoL/);
+    fs.unlinkSync(link);
+  }
+  assert.equal(await loader.verifyStart(root), true);
+  stub.mock.restore();
+  await assert.rejects(loader.verifyStart(root), /ServersideQoL/);
+});
+
+test('ServersideQoL rejects patcher siblings, additional DLLs, duplicates and linked paths', async t => {
+  const { root, bep, plugin, patcher, approve, temp } = await qosFixture(t);
+  approve();
+  for (const extra of ['patchers/other.txt', 'patchers/gale/other.dll',
+    'patchers/gale/' + qosId + '/extra.dll', 'plugins/' + qosId + '/extra.dll',
+    'plugins/ServersideQoL.dll', 'plugins/ServersideQoL.Patchers.dll']) {
+    const file = path.join(bep, extra);
+    write(file, fs.readFileSync(plugin));
+    await assert.rejects(loader.verifyStart(root), /ServersideQoL/);
+    fs.unlinkSync(file);
+  }
+  const duplicate = path.join(bep, 'plugins', 'gale', qosId, 'ServersideQoL.dll');
+  write(duplicate, fs.readFileSync(plugin));
+  await assert.rejects(loader.verifyStart(root), /ServersideQoL/);
+  fs.unlinkSync(duplicate);
+  fs.rmdirSync(path.dirname(duplicate));
+  fs.rmdirSync(path.dirname(path.dirname(duplicate)));
+  for (const folder of [path.dirname(patcher), path.dirname(plugin)]) {
+    const moved = path.join(temp, 'moved');
+    fs.renameSync(folder, moved);
+    fs.symlinkSync(moved, folder, process.platform === 'win32' ? 'junction' : 'dir');
+    await assert.rejects(loader.verifyStart(root), /ServersideQoL/);
+    fs.unlinkSync(folder);
+    fs.renameSync(moved, folder);
+  }
+  assert.equal(await loader.verifyStart(root), true);
+});
+
+test('Gale source pair evidence cannot substitute for managed plugin receipts or trusted paths', async t => {
+  const { root, bep, plugin, temp, approve } = await qosFixture(t);
+  approve();
+  const gale = path.join(bep, 'plugins', 'gale');
+  fs.mkdirSync(gale);
+  fs.renameSync(path.dirname(plugin), path.join(gale, qosId));
+  write(path.join(gale, qosId, 'README.md'), 'metadata');
+  assert.deepEqual(await loader.inspectServersideQoL(bep), proof);
+  await assert.rejects(loader.reviewServersideQoL(root), /managed loader/);
+  await assert.rejects(loader.verifyStart(root), /managed loader/);
+  await assert.rejects(loader.inspectServersideQoL(bep + path.sep + '..' + path.sep + 'BepInEx'),
+    error => /ServersideQoL/.test(error.message) && !error.message.includes(temp));
+  fs.renameSync(path.join(gale, qosId), path.join(gale, 'other'));
+  await assert.rejects(loader.inspectServersideQoL(bep), /ServersideQoL/);
+});
+
+test('ServersideQoL locked review still enforces stopped state, stock, bootstrap and add-on integrity', async t => {
+  const { root, game, target, approve } = await qosFixture(t);
+  const work = path.join(root, '.lwc-switch');
+  const running = path.join(root, '.lwc-process.lock');
+  await assert.rejects(loader.reviewServersideQoL(root, true));
+  fs.mkdirSync(work);
+  await assert.rejects(loader.reviewServersideQoL(root), /Stop the server/);
+  assert.deepEqual(await loader.reviewServersideQoL(root, true), proof);
+  write(running, 'held');
+  await assert.rejects(loader.reviewServersideQoL(root, true), /Stop the server/);
+  fs.unlinkSync(running);
+  approve();
+  await assert.rejects(loader.verifyStart(root), /Stop the server/);
+  for (const file of [target, path.join(game, 'valheim_server.exe'), path.join(root, '.lwc-addons.json')]) {
+    const bytes = fs.readFileSync(file);
+    write(file, '{}');
+    await assert.rejects(loader.reviewServersideQoL(root, true));
+    write(file, bytes);
+  }
+  fs.rmdirSync(work);
+  assert.equal(await loader.verifyStart(root), true);
+});

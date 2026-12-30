@@ -5,7 +5,8 @@ param(
     [ValidateSet(1,2)][int]$Slot=2,
     [Alias('Path')][string]$ServerPath,
     [string]$SaveDirectory,
-    [switch]$AsJson
+    [switch]$AsJson,
+    [ValidateRange(1024,65534)][int]$HandoffPort
 )
 
 function Assert-ValheimPlain([string]$Location,[switch]$Folder) {
@@ -110,6 +111,32 @@ function Test-ValheimInventory([array]$Before,[array]$After) {
     return $true
 }
 
+# A content match allows an operator to review the pair. Inventory never grants startup.
+function Get-ValheimPatcherStatus([string]$Bep,[int]$Number,[array]$Plugins,[array]$Patchers) {
+    if(!$Patchers.Count){return 'none'}
+    if($Number -ne 2 -or $Patchers.Count -ne 1){return 'unsupported'}
+    $package='gale\ArgusMagnus-ServersideQoL'
+    $folder="$Bep\plugins\$package"
+    $plugin=@($Plugins|Where-Object Name -eq 'ServersideQoL.dll')
+    $other=@($Plugins|Where-Object {
+        ($_.FullName.StartsWith("$folder\",[StringComparison]::OrdinalIgnoreCase) -and
+         ($_.DirectoryName -cne $folder -or ($_.Extension -notin '.json','.png','.md' -and
+          $_.FullName -cne "$folder\ServersideQoL.dll"))) -or
+         $_.Name -eq 'ServersideQoL.Patchers.dll'
+    })
+    if($plugin.Count -ne 1 -or $other.Count -or $plugin[0].FullName -cne "$folder\ServersideQoL.dll" -or
+        $Patchers[0].FullName -cne "$Bep\patchers\$package\ServersideQoL.Patchers.dll"){return 'unsupported'}
+    $current="$Bep\patchers"
+    foreach($name in 'gale','ArgusMagnus-ServersideQoL','ServersideQoL.Patchers.dll'){
+        $entries=@(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop)
+        if($entries.Count -ne 1 -or $entries[0].Name -cne $name){return 'unsupported'}
+        $current=$entries[0].FullName
+    }
+    if((Get-FileHash -LiteralPath $plugin[0].FullName -Algorithm SHA256).Hash -cne 'DA1C62DD401FC333F1A7A32B55D97B3A984E514EC108AE38A9AC55E5E2087EC2' -or
+        (Get-FileHash -LiteralPath $Patchers[0].FullName -Algorithm SHA256).Hash -cne '5BCD52C436AD4FA8AF7F01D4FA8D896792ADA0FB7E686A8985A02A2400124964'){return 'unsupported'}
+    return 'pinned-pair'
+}
+
 function Get-ValheimConflicts([int]$Port) {
     $net=[Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
     $ports=@($Port,($Port+1))
@@ -185,6 +212,7 @@ function Get-ValheimSourceSummary([string]$Source,[string]$AllowedSaves,[int]$Nu
             Configs=Measure-ValheimGroup $game $settings
             Patchers=Measure-ValheimGroup $game $patchers
             PatcherDlls=@($patchers|Where-Object Extension -eq '.dll').Count
+            PatcherStatus=Get-ValheimPatcherStatus $bep $Number $mods $patchers
             AutoStart=$selection.AutoStart; AutoRestart=$selection.AutoRestart
             Crossplay=$selection.Crossplay; Public=$selection.Public
             Port=$selection.Port; QueryPort=($selection.Port+1); OccupiedPorts=$network.OccupiedPorts
@@ -208,10 +236,30 @@ function Get-ValheimSourceSummary([string]$Source,[string]$AllowedSaves,[int]$Nu
         if($result.ManagerOpen){$result.Blockers+='WindowsGSM is open.'}
         if($result.AutoStart -or $result.AutoRestart){$result.Blockers+='Source startup or restart is enabled.'}
         if($result.OccupiedPorts.Count){$result.Blockers+='Game or query port already in use.'}
-        if($result.Patchers.Files){$result.Blockers+='Managed loader requires an empty patchers directory.'}
+        if($result.PatcherStatus -eq 'pinned-pair'){$result.Blockers+='Verified ServersideQoL pair requires separate approval on the stopped destination.'}
+        elseif($result.Patchers.Files){$result.Blockers+='Unrecognized patcher files. Managed startup blocked.'}
         $result.Blockers+='Review the loader, plugin ownership, visibility and destination before handoff.'
         return $result
     }catch{throw "Valheim source preflight blocked at $phase. Check for running processes, missing or linked files, conflicting settings or interrupted saves."}
+}
+
+function Assert-ValheimStoppedPid([string]$Source) {
+    $saved=Join-Path $Source 'cache\pid'
+    if(!(Test-Path -LiteralPath $saved -ErrorAction Stop) -or
+       (Assert-ValheimPlain $saved).Length -gt 64 -or
+       [IO.File]::ReadAllText($saved) -cnotmatch '\A-1(?:\r?\n)?\z'){
+        throw 'The saved PID does not confirm a stopped source.'
+    }
+}
+
+# Also called at the transaction boundary by the local, opt-in adoption tool.
+function Assert-ValheimHandoffStopped([string]$Source,[int]$TargetPort) {
+    $svc=Get-CimInstance -ClassName Win32_Service -Filter "Name='NodeGSC'" -ErrorAction Stop
+    $hostFile=Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Node GSC Service\host\NodeGSC.ServiceHost.exe'
+    if($svc.State -ne 'Stopped' -or $svc.StartName -ine 'NT SERVICE\NodeGSC' -or $svc.PathName -cne ('"'+$hostFile+'"')){throw 'Stop the expected service first.'}
+    $net=Get-ValheimConflicts $TargetPort
+    if($net.Running -or $net.ManagerOpen -or $net.OccupiedPorts.Count){throw 'Destination in use.'}
+    Assert-ValheimStoppedPid $Source
 }
 
 if($MyInvocation.InvocationName -eq '.'){return}
@@ -222,5 +270,20 @@ if($Slot -ne $local.slot){throw "Slot differs from selected local source"}
 $approved=Join-Path $local.serverRoot ([string]$Slot)
 if($ServerPath -and $ServerPath -ne $approved){throw "Slot path mismatch"}
 if($SaveDirectory -and $SaveDirectory -ne $local.saveRoot){throw "Save path mismatch"}
+$exe=Join-Path (Split-Path -Parent $local.serverRoot) "WindowsGSM.exe"
+if($PSBoundParameters.ContainsKey('HandoffPort')){
+    try{
+        if($Slot -ne 2 -or $ServerPath -or $SaveDirectory){throw 'Unsupported source.'}
+        [void](Assert-ValheimPlain $exe)
+        if((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -cne '911AF52E21F85EB5CD0F0F78DB8068486478775AA19BDE265E416EEB8B6E4D9D'){throw 'Installation changed.'}
+        Assert-ValheimHandoffStopped $approved $HandoffPort
+        $report=Get-ValheimSourceSummary $approved (Split-Path -Parent $local.saveRoot) 2 $local.saveRoot
+        if($report.GameRunning -or $report.ManagerOpen -or $report.OccupiedPorts.Count -or
+            $report.AutoStart -or $report.AutoRestart -or $report.PatcherStatus -cne 'pinned-pair'){throw 'Check the stopped source.'}
+        Assert-ValheimHandoffStopped $approved $HandoffPort
+        [Console]::WriteLine('READY')
+        return
+    }catch{throw 'Stopped handoff refused. Review source identity, patcher inventory, service state, startup, saved PID and ports.'}
+}
 $report=Get-ValheimSourceSummary $approved (Split-Path -Parent $local.saveRoot) $Slot $local.saveRoot
 if($AsJson){$report|ConvertTo-Json -Depth 4}else{$report}

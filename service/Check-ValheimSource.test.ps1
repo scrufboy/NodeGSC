@@ -39,6 +39,23 @@ $lines=@('servermap="PrivateWorld"','serverport="2461"','autostart="1"','autores
 $text=$lines -join [Environment]::NewLine
 try{
     Set-ValheimFixture $file $text
+    $savedPid="$source\cache\pid"
+    $refused=$false
+    try{Assert-ValheimStoppedPid $source}catch{$refused=$true}
+    Assert-ValheimTest $refused 'missing stopped PID evidence'
+    foreach($ending in '',[string][char]10,([string][char]13+[char]10)){
+        Set-ValheimFixture $savedPid ('-1'+$ending)
+        Assert-ValheimStoppedPid $source
+    }
+    Assert-ValheimTest $true 'exact stopped PID sentinel with optional LF or CRLF'
+    foreach($bad in '',"$PID",'4294967295','0','-2','-01',' -1','-1 ',('-1'+[char]10+'-1')){
+        Set-ValheimFixture $savedPid $bad
+        $refused=$false
+        try{Assert-ValheimStoppedPid $source}catch{$refused=$true}
+        if(!$refused){throw 'Unsafe saved PID accepted'}
+    }
+    Assert-ValheimTest $true 'live, stale, malformed and other PID values blocked'
+    Set-ValheimFixture $savedPid '-1'
     foreach($entry in 'valheim_server.exe','winhttp.dll','doorstop_config.ini','BepInEx\core\BepInEx.dll',
         'BepInEx\core\BepInEx.Preloader.dll','BepInEx\plugins\Fixture\A.dll','BepInEx\plugins\B.dll.disabled',
         'BepInEx\patchers\C.dll','BepInEx\config\Fixture.cfg'){
@@ -55,6 +72,36 @@ try{
     Assert-ValheimTest (($report|ConvertTo-Json -Depth 5) -notmatch 'Secret|Canary|PrivateWorld|serverparam|password|Synthetic saves') 'redaction'
     $repeat=Invoke-ValheimCheck
     Assert-ValheimTest (($report|ConvertTo-Json -Compress -Depth 4) -ceq ($repeat|ConvertTo-Json -Compress -Depth 4)) 'deterministic inventory'
+    Assert-ValheimTest ($report.PatcherStatus -eq 'unsupported' -and ($report.Blockers -match 'Unrecognized').Count -eq 1) 'unknown patcher stays blocked'
+    [IO.File]::Delete("$game\BepInEx\patchers\C.dll")
+    Assert-ValheimTest ((Invoke-ValheimCheck).PatcherStatus -eq 'none') 'empty patcher inventory'
+    $pluginPath="$game\BepInEx\plugins\gale\ArgusMagnus-ServersideQoL\ServersideQoL.dll"
+    $patcherPath="$game\BepInEx\patchers\gale\ArgusMagnus-ServersideQoL\ServersideQoL.Patchers.dll"
+    Set-ValheimFixture $pluginPath 'wrong plugin'
+    Set-ValheimFixture $patcherPath 'wrong patcher'
+    Assert-ValheimTest ((Invoke-ValheimCheck).PatcherStatus -eq 'unsupported') 'names alone do not establish trust'
+    & {
+        # Synthetic digest provider, scoped to this fixture only.
+        function Get-FileHash([string]$LiteralPath,[string]$Algorithm){
+            if($Algorithm -cne 'SHA256'){throw 'Unexpected hash selection'}
+            if($LiteralPath -ceq $pluginPath){return @{Hash='DA1C62DD401FC333F1A7A32B55D97B3A984E514EC108AE38A9AC55E5E2087EC2'}}
+            if($LiteralPath -ceq $patcherPath){return @{Hash='5BCD52C436AD4FA8AF7F01D4FA8D896792ADA0FB7E686A8985A02A2400124964'}}
+            throw 'Unexpected source'
+        }
+        $paired=Invoke-ValheimCheck
+        Assert-ValheimTest ($paired.PatcherStatus -eq 'pinned-pair' -and !$paired.HandoffApproved -and
+            ($paired.Blockers -match 'separate approval').Count -eq 1) 'matching pair requires explicit authorization'
+        Assert-ValheimTest ((Get-ValheimPatcherStatus "$game\BepInEx" 1 @(Get-ValheimList "$game\BepInEx\plugins") @(Get-ValheimList "$game\BepInEx\patchers")) -eq 'unsupported') 'different source slot'
+        Set-ValheimFixture "$game\BepInEx\plugins\gale\ArgusMagnus-ServersideQoL\Other.dll"
+        Assert-ValheimTest ((Invoke-ValheimCheck).PatcherStatus -eq 'unsupported') 'extra DLL in companion folder'
+        [IO.File]::Delete("$game\BepInEx\plugins\gale\ArgusMagnus-ServersideQoL\Other.dll")
+        Set-ValheimFixture "$game\BepInEx\patchers\Extra.dll"
+        Assert-ValheimTest ((Invoke-ValheimCheck).PatcherStatus -eq 'unsupported') 'additional patcher veto'
+        [IO.File]::Delete("$game\BepInEx\patchers\Extra.dll")
+    }
+    [IO.File]::Delete($pluginPath)
+    [IO.File]::Delete($patcherPath)
+    Set-ValheimFixture "$game\BepInEx\patchers\C.dll" 'Secret Canary'
     Set-ValheimFixture "$world\a.chunk" 'modified'
     $modified=Invoke-ValheimCheck
     Assert-ValheimTest ($report.World.Sha256 -ne $modified.World.Sha256 -and $report.Plugins.Sha256 -eq $modified.Plugins.Sha256) 'chunk changes affect only the world digest'
