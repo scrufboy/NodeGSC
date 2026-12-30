@@ -27,14 +27,14 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 ## Included in this beta
 
 - Follow the [live-test queue for all 99 profiles](docs/Live-test-queue.md). See [GoldSrc startup](docs/HLDS.md) for the first-launch fix and [Terraria networking notes](docs/Dedicated-games.md) before hosting.
-- 99 profiles use 98 launch adapters. 25 profiles on 24 distinct adapters passed local Windows checks. 74 are experimental. The two Project Zomboid entries share one runtime.
+- 99 profiles use 98 launch adapters. 29 profiles on 28 distinct adapters passed local Windows checks. 70 are experimental. The two Project Zomboid entries share one runtime.
 - [Seven attended profiles](docs/Attended-games.md) need a person at the game console. ASKA, Dragonhold and The Riftbreaker require separate backups of external saves.
 - GoldSrc checks legacy and modern player replies against the selected mod, map and capacity. Incomplete replies leave player counts unknown.
 - [GoldSrc](docs/HLDS.md) prepares the selected game’s ID on first launch. Console player counts are display-only. Restart protection requires a fresh network query matching the configured Source or GoldSrc server.
 - [Game plugins](docs/Game-plugins.md) contains 191 converted recipes. 94 link to managed profiles, 96 open experimental attended Windows servers and one provides a Linux runner. The plugin catalogue is derived from ✪Ohmcodes™✪ and community contributions. See [attribution and license](engine/game-ports.json).
 - Windows profiles include [Source and GoldSrc](docs/Source-games.md), [Minecraft](docs/Minecraft-games.md), [ARK, Conan and Space Engineers](docs/Hosting-games.md) and [eight other dedicated servers](docs/Dedicated-games.md). Check each profile for installer, port and shutdown requirements.
 - [Jedi Academy, FiveM, RedM and Hytale](docs/Sandbox-games.md) use prepared local server folders.
-- [Windows installation checks](docs/Live-test-queue.md#windows-installation-results) cover six dedicated downloads. The folder picker reports missing setup before copying the installation. Rising World still opened wildcard UDP sockets on two ports.
+- [Windows installation checks](docs/Live-test-queue.md#windows-installation-results) cover six dedicated downloads. The folder picker reports missing setup before copying the installation. Rising World requires per-server networking permission and passed world recovery.
 - Local imports use a native folder picker. Import only trusted, licensed software. A full installation backup includes the running software, mods, state and possibly private configuration. Keep archives private. New full-install profiles require a fresh instance for version changes.
 - [Windows startup](docs/Windows-startup.md) in the portable build. Enable tray startup at sign-in from Preferences. Choose which servers start in each server editor.
 - On sign-out the app attempts graceful stops and configured backups. For a planned restart use Stop and exit first. Windows can override shutdown delays.

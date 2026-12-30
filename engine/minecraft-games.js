@@ -23,12 +23,12 @@ const definitions = Object.freeze(choices.map(([code, file, label]) => {
   return Object.freeze({
     id: code.toLowerCase(), code, name, appId, manual: true, storage: 'installation',
     defaultPort: jvm ? 25565 : 19132, defaultSlots: jvm ? 20 : 10, maxSlots: 254,
-    queryOffset: 0, ...(jvm ? { transport: 'tcp' } : {}),
+    queryOffset: 0, transport: jvm ? 'tcp' : code === 'MCBE' ? 'both' : 'udp',
     requiresPassword: false, passwordLabel: 'No join password', slotMode: 'initial-config',
     executable: Object.freeze({ win32: file, linux: 'unsupported' }),
     shutdown: Object.freeze({ win32: 'stdin', linux: 'unsupported' }),
     description: label + '. Import a trusted Windows folder. ' +
-      (code === 'MCBE' ? 'Requires an authenticated allowlist. Listens on network interfaces.' :
+      (code === 'MCBE' ? 'Require an authenticated allowlist. Current Bedrock uses NetherNet with TCP signaling and network-wide UDP sockets.' :
         'Loopback only. ' + (jvm ? 'Include a local Java runtime and your accepted eula.txt.' : 'Complete setup first.')) +
       ' Stop sends stop.',
   });
@@ -279,6 +279,25 @@ function settings(cwd, id, { port, slots, world, name }) {
     fs.writeFileSync(file, raw, { flag: 'wx', mode: 0o600, flush: true });
   }
   const parsed = properties(files(cwd).read('server.properties'));
+  if (id === 'mcbe') {
+    const transport = parsed.get('transport');
+    if (transport) {
+      check(transport.key === 'transport' && ['raknet','nethernet'].includes(transport.value),
+        'Check transport in server.properties. Use nethernet on current Bedrock servers.');
+    }
+    // Modern servers use TCP signaling. Older servers use the additional
+    // port for IPv6. Never overwrite the operator's transport or bind address.
+    if (transport?.value === 'nethernet') {
+      delete required['server-portv6'];
+      required['server-udp-ports'] = port + 1;
+      const ip = parsed.get('server-ip');
+      if (ip) check(ip.key === 'server-ip' && (!ip.value || require('node:net').isIP(ip.value)),
+        'Check server-ip in server.properties. Use a numeric signaling address.');
+    } else if (parsed.has('server-udp-ports')) {
+      check(transport?.value === 'raknet',
+        'Set transport=nethernet explicitly in server.properties when configuring server-udp-ports.');
+    }
+  }
   for (const key of optional) if (parsed.has(key)) required[key] = false;
   for (const [key, expected] of Object.entries(required)) {
     const entry = parsed.get(key);

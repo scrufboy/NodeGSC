@@ -34,8 +34,8 @@ const definitions = Object.freeze([
     'Import a licensed vanilla server. Loopback lobby with local profile. Name and slots are pinned on first start. Leave its Windows console visible for Stop.'),
   define('DAYZ', 223350, 'DayZServer_x64.exe', 2302, 16, 60, 3, 5, 'udp', true,
     'Import Chernarus with a private nodegsc-dayz.cfg. Query is +3. Restrict inbound access. Leave the server window visible for Stop. Keep backups private.'),
-  define('BT', 1026340, 'DedicatedServer.exe', 27015, 8, 16, 1, 2, 'udp', true,
-    'Import vanilla Barotrauma with a private server XML and local savepath. Finish the current round before Stop sends quit. Verify campaign saves and keep backups private.'),
+  define('BT', 1026340, 'DedicatedServer.exe', 27015, 8, 16, 1, 2, 'both', true,
+    'Import vanilla Barotrauma with a private server XML and local savepath. UDP can listen on every interface. Finish the current round before Stop sends quit. Verify campaign saves and keep backups private.'),
 ]);
 
 function check(ok) { if (!ok) throw Error('Invalid server input.'); }

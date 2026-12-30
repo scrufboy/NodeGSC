@@ -150,7 +150,7 @@ $flags=[Reflection.BindingFlags]'NonPublic,Static'
 $parse=[SrcdsStatus].GetMethod('Parse',$flags)
 $read=[SrcdsStatus].GetMethod('Fresh',$flags)
 $keys=[SrcdsStatus].GetMethod('StatusKeys',$flags)
-[Convert]::ToBase64String($keys.Invoke($null,$null))
+[Convert]::ToBase64String($keys.Invoke($null,@($false)))
 foreach ($row in ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:FIXTURES))|ConvertFrom-Json)) {
   $parse.Invoke($null,@([string]$row,'Test server','127.0.0.1:37112','dm_lockdown',[int]8))
 }
@@ -177,5 +177,53 @@ if($read.Invoke($null,@($a,2,$b,4,100)) -ne ("status"+[char]10+"fresh"+[char]10)
     assert.equal(bytes.readUInt32LE(offset+4),1-i%2);
     assert.equal(bytes.readUInt16LE(offset+10),ch.toUpperCase().charCodeAt(0));
     assert.equal(bytes.readUInt16LE(offset+14),ch.charCodeAt(0));
+  }
+});
+
+test('Insurgency hibernation requires a separate matching current-map reply',windows,async t=>{
+  const f=fixture(t);
+  const execute=promisify(cp.execFile);
+  const calls=t.mock.method(cp,'execFile',(file,args,opts,callback)=>callback(null,'0'));
+  assert.equal(await f.probe({map:'market',slots:16}),0);
+  const [ps,args,options]=calls.mock.calls[0].arguments;
+  calls.mock.restore();
+  assert.ok(args.at(-1).length<32000);
+  const source=Buffer.from(args.at(-1),'base64').toString('utf16le').split('$request=[Text.Encoding]')[0];
+  const idle='status\nhostname: Test server\nudp/ip  : 127.0.0.1:37112\nplayers : 0 humans, 0 bots (16/0 max) (hibernating)\n';
+  const rows=[idle,idle.replace('0 bots','1 bot'),idle.replace('0 humans','1 human'),idle.replace('16/0','16/1'),
+    idle.replace('16/0','32/0'),idle.replace('Test server','Other'),idle.replace('37112','37113'),
+    idle.replace('127.0.0.1','0.0.0.0'),idle+idle,idle.replace('status\n',''),idle.replace(' (hibernating)',''),
+    idle.replace('players','map : other\nplayers'),idle.replace('players','map : market\nplayers')];
+  const fresh='host_map\n"host_map" = "market.bsp" ( def. "" )                                            - Current map name.\n';
+  const maps=[fresh,fresh.replace('market','market2'),fresh.replace('market','other'),fresh+fresh,
+    'chat '+fresh,fresh+'extra',fresh.replace('host_map\n',''),''];
+  const probe=source+String.raw`
+$flags=[Reflection.BindingFlags]'NonPublic,Static'
+$parse=[SrcdsStatus].GetMethod('Parse',$flags)
+$map=[SrcdsStatus].GetMethod('Market',$flags)
+$keys=[SrcdsStatus].GetMethod('StatusKeys',$flags)
+[Convert]::ToBase64String($keys.Invoke($null,@($true)))
+$cases=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:FIXTURES))|ConvertFrom-Json
+foreach($row in $cases.rows) {
+  $parse.Invoke($null,@([string]$row,'Test server','127.0.0.1:37112','market',[int]16))
+}
+$parse.Invoke($null,@([string]$cases.rows[0],'Test server','127.0.0.1:37112','market',[int]32))
+$parse.Invoke($null,@([string]$cases.rows[0],'Test server','127.0.0.1:37112','dm_lockdown',[int]16))
+foreach($reply in $cases.maps) { [int]$map.Invoke($null,@([string]$reply)) }
+`;
+  assert.doesNotMatch(probe,/::Read\(|Get-Process|GSC_SRCDS/);
+  const {stdout}=await execute(ps,[...args.slice(0,-1),Buffer.from(probe,'utf16le').toString('base64')],
+    {...options,env:{...options.env,GSC_SRCDS:'',TEMP:f.root,TMP:f.root,FIXTURES:Buffer.from(JSON.stringify({rows,maps})).toString('base64')}});
+  const [keys,...values]=stdout.trim().split(/\s+/);
+  assert.deepEqual(values.map(Number),[-2,...Array(rows.length+1).fill(-1),1,...Array(maps.length-1).fill(0)]);
+  const bytes=Buffer.from(keys,'base64');
+  assert.equal(bytes.length,360);
+  for(let i=0;i<18;i++) {
+    const offset=i*20,ch='host_map\r'[Math.floor(i/2)];
+    assert.equal(bytes.readUInt16LE(offset),1);
+    assert.equal(bytes.readUInt32LE(offset+4),1-i%2);
+    assert.equal(bytes.readUInt16LE(offset+10),ch==='_'?189:ch.toUpperCase().charCodeAt(0));
+    assert.equal(bytes.readUInt16LE(offset+14),ch.charCodeAt(0));
+    assert.equal(bytes.readUInt32LE(offset+16),ch==='_'?16:0);
   }
 });

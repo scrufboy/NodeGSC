@@ -10,13 +10,15 @@ These seven experimental profiles run one foreground process per private install
 | Source SDK Base 2013 | Prepared 244310 folder with mod and map | 27015 TCP and UDP | `quit` |
 | Arma 3 | Prepared 233780 folder | 2302–2306 UDP | Native window close |
 | DayZ | Prepared 223350 folder | 2302–2306 UDP, query 2305 | Native window close |
-| Barotrauma | Prepared 1026340 folder | 27015–27016 UDP | `quit` after the round |
+| Barotrauma | Prepared 1026340 folder | 27015–27016 TCP + UDP | `quit` after the round |
 
 Start on an isolated test machine with inbound traffic blocked. These are reservation ranges. Check actual sockets and exposure before allowing connections. Steam, BattlEye and publisher services can contact external systems. Unlisted servers can still be reachable. Use trusted licensed installations, complete publisher setup yourself and check game terms. The file checks cover selected binaries, content and settings. They cannot certify a publisher or sandbox executable code.
 
 **Keep full backups private.** A snapshot or ZIP can include licensed game files, passwords, identity tokens, player data and logs. Restrict access to the instance, exports and restore staging. Never put those files in a public release. Use unique join credentials. No credential is added to these launch arguments. Use a simple ASCII display name of at most 63 characters. Only Avorion and SDK2013 use World to select content.
 
 ## Avorion
+
+On build 27407071 the console reported startup complete and the galaxy log confirmed a Steam connection. The unlisted four-slot test used UDP on all interfaces at +2 and +3 and a dynamic TCP listener on loopback. A second run with the same galaxy accepted `/stop` and released all sockets. A client join and game port traffic remain unverified.
 
 The manager starts `bin/AvorionServer.exe` directly with a dedicated data path under `galaxies/`. World selects a galaxy. The manager supplies the name, 1–32 slots, Steam authentication, private and unlisted flags. It pins master, Steam query and game query to the next three ports. Some clients check 27003 specifically. Verify the generated galaxy’s `server.ini`, actual ports and join policy on first use. Keep existing game settings under review when changing profiles.
 
@@ -68,6 +70,8 @@ See [DayZ server configuration and graceful shutdown guidance](https://community
 The supervisor checks the tracked child is still active. The helper accepts only the two server names above and the separately supported `Over_The_Top_WWI.exe` and `TABG.exe`. It checks the local x64 image in `game/`, then uses a fixed Windows PowerShell request to check the live PID, desktop session, full image path and window handle. [Process.CloseMainWindow](https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.process.closemainwindow) asks the program to close. A missing, disabled or mismatched window fails the request. There is no force fallback. A successful request alone cannot establish a completed save. Wait for clean exit and lock release. Resolve modal prompts in person.
 
 ## Barotrauma
+
+On build 27568457, a passworded, authenticated lobby with public listing and UPnP off reached server startup. Two UDP sockets on the game port bound to all interfaces and one TCP socket on that port bound to loopback. No listener appeared on the query port. A single `quit` returned code zero and released the process and ports. Campaign saves and player joins remain unverified.
 
 Use a prepared vanilla `DedicatedServer.exe` folder. In `config_player.xml` set the `config` root’s `savepath` attribute to `nodegsc-saves` and create `nodegsc-saves/Multiplayer/` inside the installation. Retain the local vanilla content package. The adapter supports simple attribute-based XML with double quotes and no comments, DTDs or custom entities.
 

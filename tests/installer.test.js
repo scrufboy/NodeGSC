@@ -85,7 +85,7 @@ function setup(t) {
     assert.equal(read(world), 'keep');
     assert.ok(!fs.readdirSync(parent).some(item => item.startsWith('.lwc-install-')));
   };
-  return { options, root, steam, dir, events, runs, lookups, response, clean };
+  return { options, root, steam, dir, events, runs, lookups, response, clean, world };
 }
 
 const manifestPath = 'steamapps/appmanifest_896660.acf';
@@ -395,6 +395,23 @@ test('Unturned verifies its depot and separates private Servers from updates, di
   assert.equal(read(save), 'version two');
   clean();
 });
+
+test('incomplete dedicated depots give specific recovery guidance and leave saves alone',
+  {skip:process.platform!=='win32'}, async t => {
+    const { options, dir, response, clean, world, runs } = setup(t);
+    for (const [id, reason] of [['nucleardawn',/ndsrv\.exe.*downtown\.bsp.*Import server folder/],
+      ['ror2',/1180761.*retail client/]]) {
+      options.profile = profiles.find(game => game.id === id);
+      response.app = options.profile.appId;
+      response.binary = '';
+      response.media = id === 'nucleardawn' ? { 'steamclient.dll':'runtime only' } : {};
+      await assert.rejects(install(options), reason);
+      assert.deepEqual(fs.readdirSync(dir), []);
+      assert.equal(read(world), 'keep');
+      clean();
+    }
+    assert.equal(runs.length,2);
+  });
 
 test('Project Zomboid requires a JVM, game JAR and distributable scripts before promotion', async t => {
   const { options, root, dir, response, clean } = setup(t);

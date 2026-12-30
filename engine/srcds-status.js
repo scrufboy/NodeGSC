@@ -1,7 +1,7 @@
 'use strict';
 
 // Some Windows SRCDS builds detach from the initial pseudoconsole.
-// Never address the foreground window. Only a fixed status request is allowed.
+// Never address the foreground window. Fixed status and INS host_map reads only.
 // Console text and player identities stay inside the short-lived helper.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -37,6 +37,7 @@ public static class SrcdsStatus {
 
     [DllImport("kernel32.dll")] static extern bool GetNumberOfConsoleInputEvents(SafeFileHandle input, out uint pending);
 
+    const int NeedCurrentMap = -2;
     // Require a single complete response from the new rows.
     static int Parse(string text, string name, string address, string map, int slots) {
         int state=0, count=-1;
@@ -50,6 +51,7 @@ public static class SrcdsStatus {
                     if(state!=0 || value!=name)return -1;
                     state=1; break;
                 case "udp/ip":
+                    if(map=="market" && value!=address)return -1;
                     if(map=="c1m1_hotel" && slots==4) {
                         var detail=Regex.Match(value,@"^"+Regex.Escape(address)+@" \[ public ([0-9]{1,3}(?:\.[0-9]{1,3}){3}):([0-9]{1,5}) \]$");
                         if(detail.Success) {
@@ -65,6 +67,12 @@ public static class SrcdsStatus {
                     if(state!=2 || !Regex.IsMatch(value,"^"+Regex.Escape(map)+@"(?:\s+at:\s*[-0-9., xyz]+)?$"))return -1;
                     state=3; break;
                 case "players":
+                    // INS omits the map while hibernating. Require a second
+                    // fresh response from the same locked console.
+                    if(state==2 && map=="market" && slots==16 && text.StartsWith("status\n") &&
+                       value=="0 humans, 0 bots (16/0 max) (hibernating)") {
+                        count=NeedCurrentMap; state=4; break;
+                    }
                     // Only the observed four-player L4D2 lobby may carry this suffix.
                     const string idle=" (hibernating) (unreserved)";
                     if(map=="c1m1_hotel" && slots==4 && value=="0 humans, 0 bots (4 max)"+idle)
@@ -123,13 +131,13 @@ public static class SrcdsStatus {
         return "";
     }
 
-    static byte[] StatusKeys() {
+    static byte[] StatusKeys(bool currentMap) {
         // Win32 INPUT_RECORD has a 4-byte header and a 16-byte event union.
         // Emit key down and up for each character, including Enter.
-        const string text = "status\r";
-        byte[] scans = { 31, 20, 30, 20, 22, 31, 28 };
-        byte[] keys = new byte[20 * 14];
-        for (int i = 0; i < 14; i++) {
+        string text = currentMap ? "host_map\r" : "status\r";
+        var scans = currentMap ? new byte[]{35,24,31,20,12,50,30,25,28} : new byte[]{31,20,30,20,22,31,28};
+        byte[] keys = new byte[40 * text.Length];
+        for (int i = 0; i < text.Length * 2; i++) {
             int offset = i * 20;
             keys[offset] = 1;
             keys[offset + 4] = (byte)(1 - i % 2);
@@ -137,8 +145,13 @@ public static class SrcdsStatus {
             keys[offset + 10] = (byte)Char.ToUpperInvariant(text[i / 2]);
             keys[offset + 12] = scans[i / 2];
             keys[offset + 14] = (byte)text[i / 2];
+            if (text[i / 2]=='_') { keys[offset+10]=189; keys[offset+16]=16; } // Shift + minus
         }
         return keys;
+    }
+
+    static bool Market(string fresh) {
+        return Regex.IsMatch(fresh,@"\Ahost_map\n""host_map"" = ""market\.bsp"" \( def\. """" \)\s+- Current map name\.\s*\z");
     }
 
     public static int Read(Process child, IntPtr window, string file, string expected,
@@ -150,21 +163,29 @@ public static class SrcdsStatus {
             using(var input=CreateFile("CONIN$",0xC0000000,3,IntPtr.Zero,3,0,IntPtr.Zero))
             using(var output=CreateFile("CONOUT$",0x80000000,3,IntPtr.Zero,3,0,IntPtr.Zero)) {
                 if(input.IsInvalid || output.IsInvalid || !Owned(child,window,file,expected))return -1;
-                int oldY,height;
-                var before=Rows(output,out oldY,out height);
-                uint pending,sent;
-                if(!Regex.IsMatch(before[before.Length-1],@"^\s*[\]>]?\s*$") ||
-                    !GetNumberOfConsoleInputEvents(input,out pending) || pending!=0 ||
-                    !Owned(child,window,file,expected))return -1;
-                if(!WriteConsoleInputW(input,StatusKeys(),14,out sent) || sent!=14)return -1;
-                for(int i=0;i<12;i++){
-                    System.Threading.Thread.Sleep(120);
-                    if(!Owned(child,window,file,expected))return -1;
-                    int y,h;
-                    var after=Rows(output,out y,out h);
-                    if(height!=h)return -1;
-                    int count=Parse(Fresh(before,oldY,after,y,h),name,address,map,slots);
-                    if(count>=0 && Owned(child,window,file,expected))return count;
+                for(int pass=0;pass<2;pass++) {
+                    int oldY,height;
+                    var before=Rows(output,out oldY,out height);
+                    uint pending,sent;
+                    if(!Regex.IsMatch(before[before.Length-1],@"^\s*[\]>]?\s*$") ||
+                        !GetNumberOfConsoleInputEvents(input,out pending) || pending!=0 ||
+                        !Owned(child,window,file,expected))return -1;
+                    var keys=StatusKeys(pass==1);
+                    uint n=(uint)(keys.Length/20);
+                    if(!WriteConsoleInputW(input,keys,n,out sent) || sent!=n)return -1;
+                    int count=-1;
+                    for(int i=0;i<12;i++){
+                        System.Threading.Thread.Sleep(120);
+                        if(!Owned(child,window,file,expected))return -1;
+                        int y,h;
+                        var after=Rows(output,out y,out h);
+                        if(height!=h)return -1;
+                        string fresh=Fresh(before,oldY,after,y,h);
+                        count=pass==1 ? (Market(fresh)?0:-1) : Parse(fresh,name,address,map,slots);
+                        if(count==NeedCurrentMap)break;
+                        if(count>=0 && Owned(child,window,file,expected))return count;
+                    }
+                    if(count!=NeedCurrentMap)return -1;
                 }
                 return -1;
             }

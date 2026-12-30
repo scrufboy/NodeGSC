@@ -262,6 +262,7 @@ test('DayZ never puts join credentials in argv or changes the prepared local mis
 
 test('Barotrauma requires local vanilla campaign storage and coherent authenticated UDP settings', t => {
   const f = fixture(t, 'bt');
+  assert.equal(definitions.find(d=>d.id==='bt').transport,'both');
   const plan = f.spec();
   assert.deepEqual(plan.args, []);
   assert.equal(plan.stopSignal, 'CONPTY_QUIT');

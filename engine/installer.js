@@ -285,7 +285,12 @@ async function install({ root, profile, steam, progress, branch: input, verifySt
       catch { throw new Error('SteamCMD did not confirm a complete installation. Check the tool and retry.'); }
       if(complete(destination,game))break;
     }
-    check(complete(destination, game), 'SteamCMD did not supply the required game files.');
+    const missing = game.id === 'nucleardawn' && game.appId === 111710
+      ? 'SteamCMD did not supply a complete Nuclear Dawn server. Check ndsrv.exe, the x86 engine, server DLL and downtown.bsp. Use Import server folder on a new default-branch instance with a complete dedicated distribution.'
+      : game.id === 'ror2' && game.appId === 1180760
+        ? 'SteamCMD did not supply the Risk of Rain 2 dedicated server. Check Windows depot 1180761 for an empty build. The retail client cannot replace it.'
+        : 'SteamCMD did not supply the required game files.';
+    check(complete(destination, game), missing);
     const buildId=await recordBuild(destination, game, branch, expectedBuild, previousBuild);
     let validateRuntime;
     if (!existing && !branch && game.id==='nmrih' && game.appId===317670) {

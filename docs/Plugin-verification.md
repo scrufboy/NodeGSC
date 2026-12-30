@@ -10,10 +10,14 @@ The 94 mapped entries use existing server profiles. See the [live Windows result
 
 ## Windows server trials
 
-20 of 191 plugin entries have passed a local start and normal shutdown through their mapped server. These overlap the 99 bundled profiles. Both Project Zomboid entries select the same runtime. The client join path is untested. In the desktop app, select **Plugin details → Plugin tested locally** to find these entries.
+24 of 191 plugin entries have passed a local start and normal shutdown through their mapped server. These overlap the 99 bundled profiles. Both Project Zomboid entries select the same runtime. The client join path is untested. In the desktop app, select **Plugin details → Plugin tested locally** to find these entries.
 
 | Plugin | Observed locally |
 | --- | --- |
+| Avorion | Build 27407071 connected to Steam and completed startup with listing disabled and four slots. UDP ports +2 and +3 used all interfaces. A repeat launch with the same galaxy ended with /stop, exit code zero and no held sockets. No client joined. |
+| Barotrauma | Build 27568457 started with a password, authentication required, listing off and UPnP off. UDP used all interfaces and TCP used loopback on the game port. One quit released the process and sockets. Campaign saves, client joins and the query port remain unverified. |
+| Bedrock Dedicated Server | Bedrock 1.26.66.1 initialized a world, signed in to NetherNet, accepted a loopback TCP connection and saved on stop with exit code zero. UDP 7551 bound on all interfaces. Gameplay UDP, client joins and recovery remain unverified. |
+| Rising World | Build 27483588 reached dedicated readiness and created a named world. UDP gameplay used loopback at base + 1. Steam initialization opened UDP sockets on all interfaces. One quit released the lock and listeners. All 15 world databases matched after restore. No client joined. |
 | Automobilista2 | Sports Play build 27532689 used only the loopback UDP game port. The restored settings matched the backup byte for byte. Both starts ended with Ctrl+C and exit code 0. |
 | Counter-Strike: 1.6 | de_dust2 loaded on loopback. The console reported 0 of 2 players. One quit released the game process, lock and ports. |
 | Counter-Strike: Condition Zero | de_dust2_cz loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count. |
@@ -23,7 +27,7 @@ The 94 mapped entries use existing server profiles. See the [live Windows result
 | Project Zomboid Server B42 | Both plugins resolved to the same Build 42.23.0 server. It saved, quit, restored 78 files, relaunched on loopback and saved and quit again. Steam hosting was disabled. |
 | Half-Life 2: Deathmatch | Build 27426654 loaded dm_lockdown with 0 of 2 players. Five TCP and UDP sockets stayed on loopback. One normal quit released the server. |
 | Half-Life: Opposing Force | op4_bootcamp loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count. |
-| Insurgency | Insurgency build 20000984 started on two loopback UDP ports and one loopback TCP listener with the game TCP port reserved. One quit released the process, lock and sockets. The live console confirmed market and an empty server. The UDP query did not answer. No client joined. |
+| Insurgency | Insurgency build 20000984 confirmed market.bsp via host_map and 0 of 16 humans via the private console. Two UDP sockets and one TCP listener stayed on loopback. A normal quit released the lock, sockets and TCP reservation. The UDP query did not answer. No client joined. |
 | Left 4 Dead 2 | Build 26770943 loaded c1m1_hotel on loopback. Console and manager agreed on 0 of 4 players. One quit released all ports and the lock. |
 | No More Room in Hell | Broadway loaded with the matched Valve runtime. Console reported 0 of 8 players. All five sockets stayed on loopback and one quit released them. |
 | Project Zomboid | Both plugins resolved to the same Build 42.23.0 server. It saved, quit, restored 78 files, relaunched on loopback and saved and quit again. Steam hosting was disabled. |

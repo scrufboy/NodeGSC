@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **25 profiles passed isolated Windows tests on 24 distinct adapters.** The remaining 74 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **29 profiles passed isolated Windows tests on 28 distinct adapters.** The remaining 70 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -23,9 +23,10 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [Zombie Panic! Source](Source-games.md#zombie-panic-source) loaded the map and stopped on loopback. Player polling is disabled. Counts, password enforcement and client joins remain unverified.
 - [Team Fortress 2](Source-games.md#additional-windows-trials) passed separate 32-bit and 64-bit tests. Each server loaded ctf_2fort with 24 slots and quit cleanly.
 - [Left 4 Dead 2](Source-games.md#additional-windows-trials) passed the four-slot co-op launch, private console check and clean shutdown on loopback.
-- [Additional Source trials](Source-games.md#additional-windows-trials) confirmed Broadway and a clean quit in No More Room in Hell after aligning Steam runtime libraries. The Insurgency game console confirmed `market` with zero players. Its three listeners stayed on loopback and a normal quit released the TCP reservation.
+- [Additional Source trials](Source-games.md#additional-windows-trials) confirmed Broadway and a clean quit in No More Room in Hell after aligning Steam runtime libraries. The Insurgency console confirmed `market.bsp` and 0 of 16 humans. Its three listeners stayed on loopback and a normal quit released the TCP reservation.
 - [Automobilista 2](Arena-games.md) loaded a private Sports Play configuration, bound the UDP game port on loopback and accepted Ctrl+C. The configuration was restored byte for byte and loaded again. A race and player joins remain untested.
-- [Rising World](Frontier-games.md#rising-world-trial) still bound two UDP sockets to all interfaces with matching loopback settings and launch arguments. One quit released the process and ports. Use an isolated network.
+- [Rising World](Frontier-games.md#rising-world-trial) reached readiness and restored all 15 world databases. Explicit permission is required because Steam can open UDP sockets on every interface.
+- [Avorion and Barotrauma](Strategy-games.md) passed unlisted startup and shutdown tests. [Bedrock](Minecraft-games.md) signed in to NetherNet and accepted a TCP connection. All three used wildcard UDP sockets.
 - [Terraria](Dedicated-games.md#terraria-on-windows) loaded the restored world with `-nogns` on direct TCP. Only a loopback listener was present. A single exit saved the world and released the port.
 - Synthetic storage tests cover every catalogue row. They recover the selected scope for 91 whole installations, four data folders and one Unturned Servers folder. Three games with external saves explicitly refuse managed recovery.
 - [Seven profiles require an operator](Attended-games.md). Save and exit in the game window. These profiles have no scheduled restart or unattended startup. Three have external saves and require independent backups.
@@ -58,8 +59,8 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | ASKA | `ASKA` | Local import | Experimental, operator, external saves |
 | Astro Colony | `AstroColony` | SteamCMD | Experimental |
 | Automobilista 2 | `Automobilista2` | Local import | Tested locally, Sports Play |
-| Avorion | `AVORION` | SteamCMD | Experimental |
-| Barotrauma | `BT` | Local import | Experimental |
+| Avorion | `AVORION` | SteamCMD | Tested locally, unlisted galaxy |
+| Barotrauma | `BT` | Local import | Tested locally, private lobby only |
 | Beasts of Bermuda | `BoB` | SteamCMD | Experimental |
 | Blackwake | `BW` | Local import | Experimental |
 | Brink | `Brink` | Local import | Experimental |
@@ -78,7 +79,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Deathmatch Classic | `DMC` | SteamCMD | Tested locally |
 | Dragonhold | `Dragonhold` | Local import | Experimental, operator, external saves |
 | Echoes of Elysium | `EchoesofElysium` | Local import | Experimental, operator |
-| Eco | `ECO` | SteamCMD | Experimental |
+| Eco | `ECO` | SteamCMD | Experimental, launch failed, authentication |
 | Empyrion – Galactic Survival | `EGS` | Local import | Experimental |
 | Enshrouded | `Enshrouded` | SteamCMD | Experimental |
 | Factorio | `Factorio` | Local import | Experimental |
@@ -98,7 +99,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Left 4 Dead 2 | `L4D2` | SteamCMD | Tested locally |
 | Longvinter | `Longvinter` | Local import | Experimental |
 | Minecraft: All the Mods 10 | `ATM10` | Local import | Experimental |
-| Minecraft: Bedrock Edition | `MCBE` | Local import | Experimental |
+| Minecraft: Bedrock Edition | `MCBE` | Local import | Tested locally, NetherNet signaling only |
 | Minecraft: Forge | `ForgeMC` | Local import | Experimental |
 | Minecraft: Java Edition | `MC` | Local import | Experimental |
 | Minecraft: NeoForge | `NeoForge` | Local import | Experimental |
@@ -119,8 +120,8 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Red Dead Redemption 2 (RedM) | `REDM` | Local import | Experimental |
 | Reign of Kings | `ROK` | Local import | Experimental, operator |
 | Ricochet | `RCC` | SteamCMD | Tested locally |
-| Rising World | `RisingWorld` | SteamCMD | Experimental, partial test, check network isolation |
-| Risk of Rain 2 | `ROR2` | SteamCMD | Experimental |
+| Rising World | `RisingWorld` | SteamCMD | Tested locally, external networking requires permission |
+| Risk of Rain 2 | `ROR2` | SteamCMD | Experimental, empty public depot |
 | RuneScape: Dragonwilds | `RunescapeDragonwilds` | Local import | Experimental, operator |
 | Rust | `RUST` | SteamCMD | Experimental |
 | SCP: Secret Laboratory | `SCPSL` | Local import | Experimental |

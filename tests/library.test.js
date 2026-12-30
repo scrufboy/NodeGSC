@@ -15,7 +15,7 @@ test('Windows evidence belongs to a specific runtime and Steam ID', () => {
   }
   assert.equal(trial({id:'valheim-crossplay',appId:896660}).result, 'tested');
   assert.equal(trial({id:'terraria',appId:null}).result, 'tested');
-  assert.equal(trial({id:'risingworld',appId:339010}).result,'partial');
+  assert.equal(trial({id:'risingworld',appId:339010}).result,'tested');
   assert.equal(trial({id:'risingworld',appId:339011}),null);
   assert.equal(trial({id:'zomboid',appId:380870}).result, 'tested');
   assert.equal(trial({id:'unrecognized',appId:90}), null);
@@ -25,12 +25,12 @@ test('only witnessed Windows runs are marked tested and all other trials have a 
   const {bundled} = await collect();
   const list = new Map(profiles.map(game=>[game.id,game.trial]));
   const tested = bundled.filter(p=>list.get(p.adapter)?.result==='tested').map(p=>p.code).sort();
-  assert.deepEqual(tested, ['Automobilista2','CS','CSCZ','CSS','DMC','DOD','DODS','GMOD','HL2DM','HLOF','INS','L4D2','NMRIH','ProjectZomboid','ProjectZomboid42','RCC','TF2','TF2_64bit','TFC','Terraria','UNT','VTS','Valheim','ValheimCrossplay','ZPS']);
+  assert.deepEqual(tested, ['AVORION','Automobilista2','BT','CS','CSCZ','CSS','DMC','DOD','DODS','GMOD','HL2DM','HLOF','INS','L4D2','MCBE','NMRIH','ProjectZomboid','ProjectZomboid42','RCC','RisingWorld','TF2','TF2_64bit','TFC','Terraria','UNT','VTS','Valheim','ValheimCrossplay','ZPS']);
   const outcomes = bundled.map(p=>list.get(p.adapter)?.result);
   const codes=result=>bundled.filter(p=>list.get(p.adapter)?.result===result).map(p=>p.code).sort();
-  assert.deepEqual(codes('failed'),[]);
-  assert.deepEqual(codes('partial'),['RisingWorld']);
-  assert.equal(outcomes.filter(r=>!r).length,73);
+  assert.deepEqual(codes('failed'),['ECO']);
+  assert.deepEqual(codes('partial'),[]);
+  assert.equal(outcomes.filter(r=>!r).length,69);
   for (const info of list.values()) {
     if (!info) continue;
     assert.ok(['tested','partial','failed'].includes(info.result));

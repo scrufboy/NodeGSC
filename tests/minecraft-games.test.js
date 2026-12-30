@@ -259,6 +259,26 @@ test('rejects redirected runtime directories, shared executables and linked worl
   assert.equal(fs.existsSync(f.at('server.properties')), false);
 });
 
+test('Bedrock reserves TCP signaling and UDP, preserving explicit NetherNet configuration', async t => {
+  const f=fixture(t,'mcbe');
+  assert.equal(def('mcbe').transport, 'both');
+  const common=f.read('server.properties').replace('server-portv6=31235\n','');
+  const config=common+'transport=nethernet\nserver-ip=127.0.0.1\nserver-udp-ports=31235\n';
+  f.put('server.properties',config);
+  assert.equal((await f.run()).stopLine,'stop');
+  assert.equal(f.read('server.properties'),config);
+  for (const broken of [
+    config.replace('31235','31337'), config.replace('31235','31235-31238'),
+    config.replace('nethernet','unknown'), config.replace('127.0.0.1','not an IP'),
+    config.replace('server-udp-ports=31235\n',''), config+'Transport=raknet\n',
+    config.replace('transport=nethernet','server-portv6=31235'),
+  ]) {
+    f.put('server.properties',broken);
+    await assert.rejects(f.run(),/server.properties/);
+    assert.equal(f.read('server.properties'),broken);
+  }
+});
+
 test('Bedrock requires owner-supplied private controls and both UDP ports, with no fabricated EULA', async t => {
   const f = fixture(t, 'mcbe');
   assert.equal(f.valid(), true);

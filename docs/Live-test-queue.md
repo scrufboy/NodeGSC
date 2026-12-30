@@ -4,7 +4,7 @@ Check [game compatibility](Compatibility.md) for the latest results before choos
 
 ## Windows checks on 2026-12-30
 
-Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **73 profiles still need a live server trial.** Of those, 49 require a prepared folder and 24 use SteamCMD. The two groups include 60 entries with verified Steam build IDs and 13 without an app ID.
+Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **69 profiles still need a first live server trial.** Of those, 47 require a prepared folder and 22 use SteamCMD. The two groups include 57 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 29 local passes, 1 failed and 0 partial trials.
 
 The Steam build column records anonymous branch lookups for all 84 entries with a Steam ID. It uses `public` except for the `latest_experimental` edition of 7 Days to Die. A folder import can have a Steam ID without supporting automated installation. A build number does not confirm access to the files or a successful launch.
 
@@ -26,12 +26,12 @@ For a fresh SteamCMD instance that stores the entire installation together, Node
 
 Six anonymous Windows downloads supplied the expected server executables. All six were missing required setup. Node GSC now checks the listed files or directories before it starts copying the selected folder. If setup is missing, the error identifies what to prepare. Full validation of the private copy still runs before installation.
 
-**Prepared** means a test copy passed the import workflow and the manager built a launch command for the expected executable. Automobilista 2 subsequently passed a [local Sports Play trial](Arena-games.md#automobilista-2-local-trial). The other five have no live result. The trials used disposable local settings. A configuration accepted by Node GSC still needs validation in the game.
+**Prepared** means a test copy passed the import workflow and the manager built a launch command for the expected executable. Automobilista 2 subsequently passed a [local Sports Play trial](Arena-games.md#automobilista-2-local-trial). Barotrauma also passed a local lobby trial. Check the compatibility table for subsequent runs. The trials used disposable local settings. A configuration accepted by Node GSC still needs validation in the game.
 
 | Profile | Windows SteamCMD app | Public build checked | What the download lacked | Windows checks |
 | --- | ---: | ---: | --- | --- |
 | Automobilista 2 | `1338040` | 27532689 | `server.cfg` with loopback binding, HTTP off and matching consecutive ports | Sports Play tested locally |
-| Barotrauma | `1026340` | 27568457 | `config_player.xml`, private `serversettings.xml` and `nodegsc-saves/Multiplayer` | Prepared |
+| Barotrauma | `1026340` | 27568457 | `config_player.xml`, private `serversettings.xml` and `nodegsc-saves/Multiplayer` | Private lobby tested locally |
 | Core Keeper | `1963720` | 27381648 | Private `keeper` directory | Prepared |
 | SCP Secret Laboratory | `996560` | 26443947 | LocalAdmin setup including `hoster_policy.txt`, local AppData and port-specific configuration | Stock files only |
 | Windrose | `4129620` | 24913903 | `R5/ServerDescription.json` with nested protected direct settings | Prepared |
@@ -106,7 +106,7 @@ Use a prepared, licensed distribution and separate disposable world. Java varian
 | `ForgeMC` Minecraft: Forge | Folder `jre/bin/java.exe` | — | 25565–25566 TCP | Use an installed Forge distribution. Verify one matching Windows argument file, local runtime libraries and successful mod initialization. | stop |
 | `NeoForge` Minecraft: NeoForge | Folder `jre/bin/java.exe` | — | 25565–25566 TCP | Verify the installed NeoForge argument file and loader version. Confirm the selected world and mod list survive a restart. | stop |
 | `ATM10` Minecraft: All the Mods 10 | Folder `jre/bin/java.exe` | — | 25565–25566 TCP | Require a prepared All the Mods 10 pack and matching NeoForge libraries. Budget beyond the 8 GiB heap. Verify registration finishes before testing a save. | stop |
-| `MCBE` Minecraft: Bedrock Edition | Folder `bedrock_server.exe` | — | 19132–19133 UDP | Require a licensed Bedrock package, packs, online authentication and a prepared allowlist. Disable LAN discovery and check both IPv4 and IPv6 listeners on an isolated network. | stop |
+| `MCBE` Minecraft: Bedrock Edition | Folder `bedrock_server.exe` | — | 19132–19133 TCP + UDP | Require a licensed package, packs, online authentication and a prepared allowlist. Disable LAN discovery. Check NetherNet signaling and allow for additional UDP endpoints. Test player traffic separately. | stop |
 | `MCPE` Minecraft: Pocket Edition (PocketMine-MP) | Folder `bin/php/php.exe` | — | 19132–19133 UDP | Finish PocketMine-MP setup first. Check custom PHP, `php.ini`, PHAR and YAML. Require Xbox authentication, loopback IPv4 and disabled IPv6 and query. | stop |
 
 ## Dedicated installations
@@ -178,7 +178,7 @@ Confirm that a recent save exists before sending a close request or interrupt. N
 | `PlanesOfPain` Plains of Pain | Folder `PlainsOfPain.exe` | 26641755 | 7777–7778 UDP | Check protected JSON, game and query ports, world identifiers and the selected save namespace. Confirm autosave lands in the named folder. | Ctrl+C |
 | `CubicOdyssey` Cubic Odyssey | SteamCMD `3858450` | 27574003 | 27001–27015 UDP | Use a private Adventure lobby. Confirm local settings, protect the lobby key and inspect the full 15-port UDP range. | quit |
 | `Nightingale` Nightingale | SteamCMD `3796810` | 22204011 | 7777–7778 UDP | Require a loopback realm. Restrict the first join, which may import a realm. Verify the expected realm is the one recovered. | Ctrl+C |
-| `RisingWorld` Rising World | SteamCMD `339010` | 27483588 | 4254–4255 TCP + UDP | Require the Unity edition, hidden server, RCON off and loopback. Use the base query port and check gameplay at +1. Confirm the named world. | quit |
+| `RisingWorld` Rising World | SteamCMD `339010` | 27483588 | 4254–4255 TCP + UDP | Require the Unity edition, hidden server, RCON off and loopback. Review the external network permission first. Use the base query port and check gameplay at +1. Confirm the named world. | quit |
 | `SCUM` SCUM | Folder `SCUM/Binaries/Win64/SCUMServer.exe` | 27055135 | 7777–7779 UDP | Prepare protected `ServerSettings.ini` with matching name and slots. Isolate the network listener. Keep query +2 outside 27020–27050. | Ctrl+C |
 | `Shatterline` Shatterline | Folder `Bin.Release.Dedicated/Shatterline_Server.exe` | 21296018 | 30090–30091 UDP | Prepare the protected playlist JSON. Match name, game port and limits, then verify the chosen playlist. Bans expire on restart. | quit |
 | `Soulmask` Soulmask | SteamCMD `3017310` | 27775439 | 8777–8779 TCP + UDP | Load `Level01_Main` on loopback. Verify the query port at +1 and separately check access to the maintenance port at +2. | Ctrl+C |
@@ -214,7 +214,7 @@ Verify matching native settings before starting. Treat a pinned configuration mi
 | `ONSET` Onset | Folder `OnsetServer.exe` | 8141104 | 7775–7777 TCP + UDP | Verify the trusted local quit hook before starting. Require a private network even with localhost selected. Check file port, query +1 and game +2. | quit |
 | `ARMA3` Arma 3 | Folder `arma3server_x64.exe` | 25600558 | 2302–2306 UDP | Use a licensed vanilla installation and private profile. Check pinned name and slots, loopback lobby, BattlEye and a visible close target. | Window |
 | `DAYZ` DayZ | Folder `DayZServer_x64.exe` | 27258642 | 2302–2306 UDP | Verify protected Chernarus configuration, BattlEye and private profile. Restrict inbound traffic. Check query +3 and wait for persistence before closing. | Window |
-| `BT` Barotrauma | Folder `DedicatedServer.exe` | 27568457 | 27015–27016 UDP | Use vanilla Barotrauma, private XML and local save path. Finish the round, save and verify that the campaign reopens. | quit |
+| `BT` Barotrauma | Folder `DedicatedServer.exe` | 27568457 | 27015–27016 TCP + UDP | Use vanilla Barotrauma, private XML and local save path. Finish the round, save and verify that the campaign reopens. | quit |
 | `BoB` Beasts of Bermuda | SteamCMD `882430` | 27636487 | 7777–7778 TCP + UDP | Require Forest Island and Life Cycle mode. Check loopback game and query ports, normalized server name and native player limit. | Ctrl+C |
 | `HumanitZ` HumanitZ | Folder `HumanitZServer/Binaries/Win64/HumanitZServer-Win64-Shipping.exe` | 26604244 | 7777–7778 TCP + UDP | Prepare `GameServerSettings.ini` with restricted access and reviewed RCON. Match slots. Verify distinct game and query listeners and a current save. | Ctrl+C |
 | `NoOneSurvived` No One Survived | Folder `WRSH/Binaries/Win64/WRSHServer.exe` | 25595893 | 7777–7778 TCP + UDP | Use the direct WRSH dedicated build with private `Game.ini`. Check native capacity and both game and query ports before testing world recovery. | Ctrl+C |

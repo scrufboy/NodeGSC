@@ -6,7 +6,7 @@ Each instance backs up its entire `game/` installation. Keep snapshots private. 
 
 ## Risk of Rain 2 acquisition
 
-Use SteamCMD for the dedicated tool, app `1180760`. The [public depot listing](https://steamdb.info/app/1180760/depots/) showed **0 B** at review time. If the install supplies no server files, leave the instance stopped. A successful Steam login or install message alone cannot establish readiness.
+Use SteamCMD for the dedicated tool, app `1180760`. The [public depot listing](https://steamdb.info/app/1180760/depots/) showed **0 B** at review time. If the install supplies no server files, leave the instance stopped. A successful Steam login or install message alone cannot establish readiness. A Windows trial of public build 20243729 produced no server on 2026-12-30. Steam also declined an anonymous request for the older file manifest 3312175474158318315. The installer reports which depot to check and leaves the instance untouched.
 
 Folder import is disabled for this profile. The [historical dedicated depot](https://steamdb.info/depot/1180761/) and [Windows client depot](https://steamdb.info/depot/632361/) share the executable name `Risk of Rain 2.exe`, Unity data layout, `RoR2.dll` and `Config/server_startup.cfg`. A folder name, editable app manifest, headless setting or added `server.cfg` cannot verify which edition supplied the binaries. Do not substitute the client. A future import route needs independent evidence tying the supplied files to a trusted dedicated build.
 
