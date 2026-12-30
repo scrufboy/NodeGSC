@@ -134,11 +134,28 @@ test('TF2 quit uses the locked x86 or x64 server and its exact map',windows,asyn
     await assert.rejects(stop('2fort'),/SRCDS/);
     if(image==='srcds_win64')await assert.rejects(stop('de_dust2'),/SRCDS/);
     await stop('ctf_2fort');
+    assert.equal(calls.mock.calls.at(-1).arguments[2].timeout,30000);
     const request=JSON.parse(Buffer.from(calls.mock.calls.at(-1).arguments[2].env.GSC_HLDS,'base64'));
     assert.equal(request.image,image);
     assert.equal(request.action,'quit');
   }
   assert.equal(calls.mock.callCount(),2);
+});
+
+test('an SRCDS console timeout never retries or signals the game',windows,async t=>{
+  const f=fixture(t);
+  const {requestSrcdsClose}=require('../engine/hlds-close');
+  const exe=path.join(f.dir,'game','srcds_win64.exe');
+  fs.writeFileSync(exe,'synthetic');
+  const cmd=t.mock.method(cp,'execFile',(_file,_args,options,cb)=>{
+    assert.equal(options.timeout,30000);
+    cb(Object.assign(new Error('timeout'),{killed:true}));
+  });
+  const signal=t.mock.method(process,'kill',()=>{throw Error('No signals');});
+  await assert.rejects(requestSrcdsClose(f.pid,exe,f.dir,f.id,'ctf_2fort'),/No forced termination/);
+  assert.equal(cmd.mock.callCount(),1);
+  assert.equal(signal.mock.callCount(),0);
+  assert.ok(fs.existsSync(f.lock));
 });
 
 test('read-only HLDS status keeps missing, malformed or stale counts unknown', windows,async t=>{

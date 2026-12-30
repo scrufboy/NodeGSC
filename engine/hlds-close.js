@@ -178,8 +178,12 @@ async function consoleAction(pid, exe, lockRoot, id, operation) {
     const input = { pid, owner: process.pid, created, exe, file, raw, image, ...operation };
     const args = ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',
       Buffer.from(script, 'utf16le').toString('base64')];
+    // SRCDS shutdown has a 60 s deadline. A pending player read may
+    // consume 20 s. Leave time for one console attach under load and
+    // the game to finish. Never send a second quit on uncertain delivery.
+    const timeout = operation.srcds && operation.action === 'quit' ? 30000 : 20000;
     const options = {
-      windowsHide: true, shell: false, timeout: 20000, maxBuffer: 8192, cwd: path.dirname(ps),
+      windowsHide: true, shell: false, timeout, maxBuffer: 8192, cwd: path.dirname(ps),
       env: { SystemRoot: root, windir: root, PSModulePath: path.join(path.dirname(ps), 'Modules'),
         TEMP: process.env.TEMP, TMP: process.env.TMP,
         GSC_HLDS: Buffer.from(JSON.stringify(input)).toString('base64') },

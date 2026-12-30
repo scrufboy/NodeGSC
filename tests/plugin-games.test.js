@@ -5,7 +5,16 @@ const path=require('node:path'),fs=require('node:fs');
 const {definitions,complete,reservation}=require('../engine/plugin-games');
 const {hostProfiles,buildLaunch}=require('../engine/games');
 const {plugins}=require('../engine/game-ports.json');
+const {plan,inspect}=require('../engine/game-ports');
 const {createManager,settings}=require('../engine/manager');
+
+const modFiles={
+  bms:'bms/bin/server.dll',doi:'doi/bin/server.dll',dystopia:'dystopia/bin/server.dll',
+  hldm:'valve/dlls/hl.dll',insmod:'insurgency/bin/server.dll',l4d:'left4dead/bin/server.dll',
+  mcv:'vietnam/bin/win64/server.dll',pvkii:'pvkii/bin/server.dll',
+  svencoop:'svencoop/dlls/server.dll',tf2_vr:'tfvr/bin/x64/server.dll',
+};
+const maps={hldm:'crossfire',svencoop:'_server_start',l4d:'l4d_hospital01_apartment',mcv:'mcv_camp'};
 
 function directory(t){
   const root=fs.mkdtempSync(path.join(fs.realpathSync.native(__dirname),'qa-plugin-'));
@@ -28,6 +37,19 @@ function fixture(root,p){
   header.write('PE',128); header.writeUInt16LE(0x8664,132);
   header.writeUInt16LE(2,150);header.writeUInt16LE(0x20b,152);
   fs.writeFileSync(executable,header);
+  if(modFiles[p.code]){
+    const file=path.join(cwd,modFiles[p.code]);
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    header.writeUInt16LE(0x2002,150);
+    fs.writeFileSync(file,header);
+    if(maps[p.code]){
+      const map=path.join(cwd,p.sourceDir,'maps',maps[p.code]+'.bsp');
+      fs.mkdirSync(path.dirname(map),{recursive:true});
+      const bytes=Buffer.alloc(1040);
+      if(['hldm','svencoop'].includes(p.code))bytes.writeUInt32LE(30);else bytes.write('VBSP');
+      fs.writeFileSync(map,bytes);
+    }
+  }
   if (p.runtime) {
     const file=path.resolve(p.code==='cryofall'?path.dirname(executable):cwd,p.runtime);
     fs.mkdirSync(path.dirname(file),{recursive:true});
@@ -36,6 +58,50 @@ function fixture(root,p){
   return cwd;
 }
 const form=g=>({game:g.id,name:'QA Instance',world:'WorldOne',port:g.defaultPort,slots:g.defaultSlots});
+test('only the ten reviewed attended mod directories get a fixed local plan and matching DLL checks',async t=>{
+  assert.deepEqual(plugins.filter(p=>p.sourceDir).map(p=>p.code).sort(),Object.keys(modFiles).sort());
+  for(const [code,library] of Object.entries(modFiles)){
+    const p=plugins.find(p=>p.code===code);
+    const g=definitions.find(g=>g.pluginCode===code);
+    assert.equal(p.sourceDir,library.split('/')[0]);
+    const root=directory(t),dir=fixture(root,p);
+    assert.ok(inspect(dir,code).ready,code);
+    const fields={port:27300,name:'QA Instance',maxPlayers:g.defaultSlots};
+    const args=plan(code,fields);
+    assert.deepEqual(plan(code,{...fields,ip:'0.0.0.0',gslt:'test',map:'elsewhere',param:['+sv_lan','0']}),args);
+    for(const [flag,value] of [['-game',p.sourceDir],['+sv_lan','1'],['+map',p.map],
+      [['hldm','svencoop'].includes(code)?'+ip':'-ip','127.0.0.1'],[code==='hldm'?'+port':'-port','27300']]){
+      assert.equal(args.filter(a=>a===flag).length,1,code+' '+flag);
+      assert.equal(args[args.indexOf(flag)+1],value,code+' '+flag);
+    }
+    assert.ok(args.includes('-nomaster')&&args.includes('-console'));
+    assert.equal(args.some(a=>/^(?:-steam|-secure|-condebug|\+sv_setsteamaccount)$/i.test(a)),false);
+    if(process.platform==='win32'){
+      const result=await buildLaunch(root,settings({...form(g),port:fields.port}));
+      assert.deepEqual(result.args,args,code);
+      assert.equal(result.stopSignal,'OPERATOR_EXIT');
+    }
+    if(maps[code]){
+      const file=path.join(dir,p.sourceDir,'maps',maps[code]+'.bsp');
+      const valid=fs.readFileSync(file);
+      fs.unlinkSync(file);
+      assert.equal(inspect(dir,code).ready,false);
+      fs.writeFileSync(file,Buffer.alloc(1100));
+      assert.equal(complete(dir,g),false);
+      fs.writeFileSync(file,valid);
+      assert.equal(complete(dir,g),true);
+    }
+    const lib=path.join(dir,library);
+    const bytes=fs.readFileSync(lib);
+    fs.renameSync(lib,path.join(dir,'other.dll'));
+    assert.equal(inspect(dir,code).ready,false);
+    fs.copyFileSync(path.join(dir,p.executable),lib);
+    assert.equal(complete(dir,g),false);
+    bytes.writeUInt16LE(0x14c,132);bytes.writeUInt16LE(0x10b,152);
+    fs.writeFileSync(lib,bytes);
+    assert.equal(complete(dir,g),false);
+  }
+});
 test('plugin profiles are distinct, attached to the host and have no inherited trial',()=>{
   assert.equal(definitions.length,96);
   assert.equal(hostProfiles.length,194);

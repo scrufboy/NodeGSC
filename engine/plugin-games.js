@@ -6,6 +6,9 @@ const path=require('node:path'), fs=require('node:fs');
 const {plugins}=require('./game-ports.json');
 const approved=new Map();
 const definitions=[];
+// Other mods can mount inherited or packed maps. Restrict the loose BSP
+// requirement to layouts with known standalone copies of the chosen map.
+const looseMaps=new Set(['hldm','svencoop','l4d','mcv']);
 const trustedFile = file => typeof file==='string' && file.split('/').every(part =>
   /^[a-z0-9_][a-z0-9_ .-]*$/i.test(part) && !/[ .]$/.test(part) && !/^(?:aux|prn|con|nul|com\d|lpt\d)(?:\.|$)/i.test(part));
 for(const p of plugins) {
@@ -14,6 +17,8 @@ for(const p of plugins) {
       !/^[a-z0-9_-]+$/.test(p.code) || (p.runtime && !trustedFile(p.runtime)) ||
       !Number.isInteger(p.port) || p.port<1024 || p.port>65534) throw Error('Invalid Windows plugin '+p.code);
   const id='port-'+p.code;
+  if(p.sourceDir&&(!/^[a-z0-9_]+$/.test(p.sourceDir)||!/^[a-z0-9_]+$/i.test(p.map)))
+    throw Error('Invalid game directory or map.');
   const args=JSON.stringify(p.recipe);
   const mode=args.includes('{maxPlayers}')?'launch':'display';
   const offset=(p.query || p.port)-p.port;
@@ -21,6 +26,10 @@ for(const p of plugins) {
   const instructions=[
     'Experimental Windows plugin. Use an isolated test environment. Set passwords and access controls in the server configuration before starting. A game may advertise publicly or listen on every interface.',
     'Stay at the console and use the game to save and exit. Back up external saves separately.',
+    p.sourceDir?'Requests loopback, LAN mode and no master registration. Verify all listeners and check game settings for overrides.':'',
+    p.sourceDir&&!looseMaps.has(p.code)?'Verify that '+p.sourceDir+' can load '+p.map+' from its maps or mounted content.':'',
+    p.code==='tf2_vr'?'Prepare the Team Fortress 2 base files first.':'',
+    p.code==='dystopia'?'Requires a legacy distribution with srcds.exe in the server root.':'',
     !args.includes('{port}')?'Match the configured server port to the reservation here.':'',
     p.query && !args.includes('{queryPort}')?'Check the query port in the game configuration.':'',
     needsWorld?'Enter the game map or world identifier in World.':'',
@@ -61,7 +70,7 @@ function regular(root,rel) {
   return item;
 }
 // Inspect the PE signature and image type without loading the image.
-function program(file) {
+function machineType(file,dll=false) {
   const fd=fs.openSync(file,'r');
   try {
     const head=Buffer.alloc(64);
@@ -69,16 +78,34 @@ function program(file) {
     const offset=head.readUInt32LE(60);
     if (offset<64 || fs.readSync(fd,head,0,64,offset)!==64 || head.readUInt32LE()!==0x4550) return false;
     const flags=head.readUInt16LE(22), machine=head.readUInt16LE(4), magic=head.readUInt16LE(24);
-    return !!(flags&2) && !(flags&0x2000) &&
-      ((machine===0x8664 && magic===0x20b)||(machine===0x14c && magic===0x10b));
+    if (!(flags&2) || !!(flags&0x2000)!==dll) return false;
+    return ((machine===0x8664 && magic===0x20b)||(machine===0x14c && magic===0x10b)) && machine;
   } finally { fs.closeSync(fd); }
+}
+function checkMod(folder,p,machine) {
+  const mod=p.sourceDir;
+  const gold=p.code==='hldm'||p.code==='svencoop';
+  const library={hldm:'dlls/hl.dll',svencoop:'dlls/server.dll',mcv:'bin/win64/server.dll',
+    tf2_vr:'bin/x64/server.dll'}[p.code] || 'bin/server.dll';
+  if(machineType(regular(folder,mod+'/'+library),true)!==machine)return false;
+  if(!looseMaps.has(p.code))return true;
+  const file=regular(folder,mod+'/maps/'+p.map+'.bsp');
+  const fd=fs.openSync(file,'r');
+  try {
+    const head=Buffer.alloc(4);
+    if(fs.readSync(fd,head,0,4,0)!==4)return false;
+    const size=fs.fstatSync(fd).size;
+    return gold?size>124&&head.readUInt32LE(0)===30:size>1036&&head.toString('latin1')==='VBSP';
+  } finally {fs.closeSync(fd);}
 }
 function complete(folder,game) {
   const row=lookup(game);
   if(!row) return false;
   try {
     if(!path.isAbsolute(folder)||path.relative(folder,fs.realpathSync.native(folder))||
-        !fs.lstatSync(folder).isDirectory()||!program(regular(folder,row.p.executable)))return false;
+        !fs.lstatSync(folder).isDirectory())return false;
+    const machine=machineType(regular(folder,row.p.executable));
+    if(!machine||(row.p.sourceDir&&!checkMod(folder,row.p,machine)))return false;
     const {runtime,code}=row.p;
     if(runtime)regular(folder,code==='cryofall'?'Binaries/Server/'+runtime:runtime);
     if(['fabricmc','spigot'].includes(code)){
