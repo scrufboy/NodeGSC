@@ -22,15 +22,8 @@ function pollVisible(refresh,ms){
  sync();
  return ()=>{document.removeEventListener('visibilitychange',sync);clearInterval(timer)};
 }
-function DiscordCenter({data,copyStatus}){
+function DiscordCenter({data}){
  const [mode,setMode]=state('alerts');
- if(data.verifiedCopy)return <section className="card pad prefs">
-   <b>Discord alerts</b>
-   <Row k="Notifications" v={copyStatus?(copyStatus.discord.enabled?'Enabled':'Off'):'Unavailable'}/>
-   <Row k="Delivery status" v={copyStatus?title(copyStatus.discord.status):'Unavailable'}/>
-   <Row k="Last check" v={copyStatus?stamp(copyStatus.at):'—'}/>
-   <p>The local coordinator manages notifications. This view is read-only.</p>
- </section>;
  if(data.service)return <section className="card pad prefs">
    <b>Service connections</b>
    <ServiceStatus label="Discord alerts" source="discord"/>
@@ -343,8 +336,7 @@ function App(){
    if(['recover','archive'].includes(action)){archive(false);change('')}
    await refresh(res.id);
    close();
-   if(action==='selectOwner')say('Host change requested. Wait for the coordinator to confirm.');
-   else if(action!=='command')say(title(action)+' complete'+(res.note?' · '+res.note:''));
+   if(action!=='command')say(title(action)+' complete'+(res.note?' · '+res.note:''));
    return true;
   }catch(e){fail(e.message);return false}finally{work(false)}
  }
@@ -357,10 +349,8 @@ function App(){
  }
  if(!data)return <div className="pad">{error||'Connecting to the local engine…'}</div>;
  const locked=service&&(!s?.serviceManaged||disconnected);
- const copyStatus=data.verifiedCopy&&!disconnected?data.copyStatus:null;
- const players=x=>data.verifiedCopy&&disconnected?'—':x.players??'—';
  const native=service&&['valheim','valheim-crossplay'].includes(s?.game);
- const editable=x=>!service||(!disconnected&&!data.verifiedCopy&&x.serviceManaged);
+ const editable=x=>!service||(!disconnected&&x.serviceManaged);
  const canAdd=!service||(!disconnected&&data.games.some(g=>g.serviceCreate));
  const h=data.host, extern=h?.external||[];
  const pages=[['Servers',Server],['Game profiles',Boxes],['Backups',Database],['Mods',Puzzle],['Discord',MessagesSquare],['Activity',History],['Performance',Activity],['Readiness',ShieldCheck]];
@@ -382,12 +372,12 @@ function App(){
  {!!d.zips?.length&&<div className="zip"><ShieldCheck/> {d.zips.length} ZIP archives · {d.zips[0].name}</div>}
  {d.backups?.length?d.backups.map(x=>x.invalid?<div key={x.name} className="warning"><LockKeyhole/>Unreadable snapshot · {x.name} · Restore unavailable</div>:<div className="entry backup" key={x.name}><ShieldCheck/><div><strong>{stamp(x.createdAt)}</strong><small>{x.files} files · {x.size.toLocaleString()} bytes</small></div><button disabled={locked||game(data,s).externalSaves||s.running||s.blocked||!!s.task||busy||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice'&&!s.offlineRecovery)} onClick={()=>confirm('restore',{name:x.name},'Restore the world from '+stamp(x.createdAt)+'? A safety snapshot will preserve the current world first.')}>Restore</button></div>):<small className="pad">No backups recorded for this world.</small>}</div>;
  const statusPanel=s&&<section className="card serverDetail">
- <div className="strip actions"><div><h2>{s.name}</h2><small>{s.game!=='practice'&&trialStatus(game(data,s),s)+' · '}{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(s.zomboidMode==='loopback'?'This PC only':game(data,s).manual?'Local':s.branch||'public')+' · '+(game(data,s).transport==='both'?'TCP/UDP':(game(data,s).transport||'udp').toUpperCase())+' '+portLabel(game(data,s),s.port)}{data.verifiedCopy&&<> · Players {players(s)} / {s.slots}</>}</small></div>
+ <div className="strip actions"><div><h2>{s.name}</h2><small>{s.game!=='practice'&&trialStatus(game(data,s),s)+' · '}{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(s.zomboidMode==='loopback'?'This PC only':game(data,s).manual?'Local':s.branch||'public')+' · '+(game(data,s).transport==='both'?'TCP/UDP':(game(data,s).transport||'udp').toUpperCase())+' '+portLabel(game(data,s),s.port)}</small></div>
  <div className="row">
  {locked?<small>Read-only service instance</small>:archived?<button onClick={()=>run('recover')}>Return to servers</button>:<>
- {(!service||data.verifiedCopy)&&s.running&&['valheim','valheim-crossplay'].includes(s.game)&&<button disabled={busy||s.blocked||(s.game==='valheim-crossplay'&&!s.confirmed)} onClick={()=>api.join(s.id).then(ok=>{if(ok)say(ok)}).catch(e=>fail(e.message))}><Users/>{s.game==='valheim-crossplay'&&!s.confirmed?'Waiting for PlayFab':'Join details'}</button>}
+ {!service&&s.running&&['valheim','valheim-crossplay'].includes(s.game)&&<button disabled={busy||s.blocked||(s.game==='valheim-crossplay'&&!s.confirmed)} onClick={()=>api.join(s.id).then(ok=>{if(ok)say(ok)}).catch(e=>fail(e.message))}><Users/>{s.game==='valheim-crossplay'&&!s.confirmed?'Waiting for PlayFab':'Join details'}</button>}
  {['valheim','valheim-crossplay'].includes(s.game)&&<button onClick={()=>go('Mods')}><Puzzle/>{service?'Mod status':'Manage mods'}</button>}
- {s.running&&game(data,s).shutdown==='operator'?<strong>Save and exit in the game window</strong>:s.running?<><button onClick={()=>confirm('restart',{},s.backupOnStop?'Wait for a clean exit, back up the world, then start a new process. A failed backup pauses the restart.':'Restart without a backup? Backup on stop is disabled.')} disabled={busy||data.verifiedCopy}><RotateCw/>Restart</button><button className="stop" disabled={busy||(data.verifiedCopy&&s.players!==0)} onClick={()=>run('stop')}><Square/>Stop</button></>:<button className="primary" disabled={busy||!!s.reason} onClick={()=>run('start')}><Play/>Start</button>}
+ {s.running&&game(data,s).shutdown==='operator'?<strong>Save and exit in the game window</strong>:s.running?<><button onClick={()=>confirm('restart',{},s.backupOnStop?'Wait for a clean exit, back up the world, then start a new process. A failed backup pauses the restart.':'Restart without a backup? Backup on stop is disabled.')} disabled={busy}><RotateCw/>Restart</button><button className="stop" disabled={busy} onClick={()=>run('stop')}><Square/>Stop</button></>:<button className="primary" disabled={busy||!!s.reason} onClick={()=>run('start')}><Play/>Start</button>}
  {(!service||native)&&(data.live||game(data,s).manual)&&s.game!=='practice'&&!s.running&&<>
  {game(data,s).requiresPassword!==false&&<button disabled={busy||s.blocked} onClick={()=>open({type:'password',s})}>Password</button>}
  {!service&&(game(data,s).manual||(data.live&&game(data,s).folderFallback&&!s.branch))&&!s.installed&&<button disabled={busy||s.blocked||!!s.task||!data.portable} onClick={()=>run('importFolder')}>Import server folder</button>}
@@ -419,21 +409,11 @@ function App(){
  <aside><h4>Workspace</h4>{pages.map(([p,I])=>nav(p,I))}
  <h4>On this tower</h4>
  <div className="hostlist">{h?<><div className="local"><span className={'dot '+(h.managerRunning?'ok':'')}/>WindowsGSM<small>{h.managerRunning?'Detected':'Not detected'}</small></div>{extern.map(x=><button key={x.pid} onClick={()=>go('Performance')}><span className="dot ok"/><div>{x.name}<small>PID {x.pid} · Read-only</small></div></button>)}</>:<small>Checking processes…</small>}</div>
- <div className="bottom">{nav('Preferences',Settings2)}<small>{data.verifiedCopy?'Live copy · Local worker':service?'Service dashboard':data.portable?'Windows x64 · Portable':'Local workspace'}</small></div></aside>
+ <div className="bottom">{nav('Preferences',Settings2)}<small>{service?'Service dashboard':data.portable?'Windows x64 · Portable':'Local workspace'}</small></div></aside>
  <main><div className="top"><h1>{page}</h1><div className="row">{page==='Servers'&&<button className="bare" onClick={()=>{archive(!archived);expand(false)}}><Archive/>{archived?'Active servers':'Archived'}</button>}{canAdd&&['Servers','Game profiles'].includes(page)&&<button className="primary" onClick={()=>open({type:'create'})}><Plus/>Add server</button>}</div></div>
  {service&&disconnected&&<div role="alert" className="error">Service unavailable. Showing the last results while the dashboard reconnects.</div>}
   {error&&!modal&&<div className="error">{error}<button className="bare" aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
  {page==='Servers'?<>
- {data.verifiedCopy&&<section className="card strip" aria-label="World synchronization">
-   {copyStatus?<><b>Selected host · {copyStatus.owner==='windows'?'WindowsGSM':'Node GSC'}</b>
-   <span>Revision {copyStatus.sync.revision} · {title(copyStatus.sync.status)}</span>
-   <small>Discord · {title(copyStatus.discord.status)}</small>
-   <button className="compact" disabled={busy||!data.canSelectOwner||!s||locked}
-     title="Stop both servers before requesting a change"
-     onClick={()=>run('selectOwner',{owner:copyStatus.owner==='windows'?'node':'windows'})}>
-     Request {copyStatus.owner==='windows'?'Node GSC':'WindowsGSM'}</button></>
-   :<span>Waiting for current host and sync status</span>}
- </section>}
  {!expanded&&<>{summary}
   {service&&!archived&&data.externalValheim&&<ExternalValheim source={data.externalValheim} disconnected={disconnected}/>}
  <section className="card listing">
@@ -442,11 +422,11 @@ function App(){
  <SearchBox value={query} set={search}/></div>
  <div className="tablewrap"><table><thead><tr><th><input type="checkbox" aria-label="Select visible servers" checked={!!selected.length&&selected.length===matching.filter(editable).length} disabled={archived||!matching.some(editable)} onChange={e=>check(e.target.checked?matching.filter(editable).map(x=>x.id):[])}/></th>
  {[['name','Server'],['running','Status'],['port','Port'],['players','Players'],['cpuPercent','CPU'],['memoryMB','Memory'],['uptimeMs','Uptime'],['pid','PID']].map(([key,label])=><th key={key}><button onClick={()=>sort({field:key,dir:order.field===key?-order.dir:1})}>{label}{key==='name'||key===order.field?<ChevronsUpDown/>:null}</button></th>)}</tr></thead>
- <tbody>{matching.map(x=><tr key={x.id} className={x.id===s?.id?'current':''} onClick={()=>change(x.id)}><td><input aria-label={'Select '+x.name} type="checkbox" disabled={archived||!editable(x)} checked={checked.includes(x.id)&&editable(x)} onClick={e=>e.stopPropagation()} onChange={e=>check(e.target.checked?[...checked,x.id]:checked.filter(k=>k!==x.id))}/></td><td><button className="name">{x.name}</button><small>{game(data,x).name}</small></td><td><span className={'status '+(x.running?'ok':x.reason?'wait':'')}><span className="dot"/>{status(x)}</span></td><td>{x.game==='practice'?'—':x.port}</td><td>{players(x)} / {x.slots}</td><td>{percent(x.cpuPercent)}</td><td>{mem(x.memoryMB)}</td><td>{x.running?duration(x.uptimeMs):'—'}</td><td>{x.pid||'—'}</td></tr>)}</tbody></table>
+ <tbody>{matching.map(x=><tr key={x.id} className={x.id===s?.id?'current':''} onClick={()=>change(x.id)}><td><input aria-label={'Select '+x.name} type="checkbox" disabled={archived||!editable(x)} checked={checked.includes(x.id)&&editable(x)} onClick={e=>e.stopPropagation()} onChange={e=>check(e.target.checked?[...checked,x.id]:checked.filter(k=>k!==x.id))}/></td><td><button className="name">{x.name}</button><small>{game(data,x).name}</small></td><td><span className={'status '+(x.running?'ok':x.reason?'wait':'')}><span className="dot"/>{status(x)}</span></td><td>{x.game==='practice'?'—':x.port}</td><td>{x.players??'—'} / {x.slots}</td><td>{percent(x.cpuPercent)}</td><td>{mem(x.memoryMB)}</td><td>{x.running?duration(x.uptimeMs):'—'}</td><td>{x.pid||'—'}</td></tr>)}</tbody></table>
  {!matching.length&&<p className="pad">{query?'No matching servers.':archived?'No archived servers.':'Add a server to get started.'}</p>}</div></section></>}
  {s&&(expanded||matching.includes(s))?statusPanel:matching.length?<button onClick={()=>change(matching[0].id)}>View {matching[0].name}</button>:null}
  </>:page==='Game profiles'?(service?<ServiceProfiles data={data} open={open}/>:<Library catalog={library.catalog} data={data} open={open}/>)
-  :page==='Discord'?<DiscordCenter data={data} copyStatus={copyStatus}/>
+ :page==='Discord'?<DiscordCenter data={data}/>
  :page==='Mods'?<ModCenter data={data} current={s?.id}/>
  :page==='Activity'?<EventLog rows={data.events}/>:page==='Backups'?<><select value={s?.id||''} onChange={e=>change(e.target.value)}>{active.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>{backups||<p>No servers available.</p>}{!service&&<Legacy rows={library.legacy}/>}</>
  :page==='Readiness'?<Readiness/>:page==='Performance'?<>{summary}<div className="charts">{['cpu','ram'].map(k=><section key={k} className="card pad"><b>{k==='cpu'?'CPU utilization':'Physical memory'}</b><Graph big kind={k} vals={history.map(x=>k==='cpu'?x.cpuPercent:x.memoryMB/x.totalMB*100)}/><small>{history.length} recent samples · {k==='cpu'?percent(h?.cpuPercent):percent(h?.memoryMB/h?.totalMB*100)}</small></section>)}</div>

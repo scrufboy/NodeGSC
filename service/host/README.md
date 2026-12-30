@@ -4,7 +4,7 @@ This Windows x64 executable adapts the Service Control Manager (SCM) to the Node
 
 ## Offline build
 
-From this folder run `./Build-Host.ps1 -Test` in PowerShell. The owner build uses the local .NET 10 x64 SDK under `%LOCALAPPDATA%\LWC\BuildTools\dotnet10` and Node.js 24 for the fixture. Package sources are empty. Output and transient files stay under `Changes/obj/service-host`.
+From this folder run `./Build-Host.ps1 -Test` in PowerShell. Use the .NET 10 x64 SDK and Node.js 24. The script finds dotnet.exe on PATH. For a separate SDK, pass its directory with `-SdkRoot` and use the same directory for `-RuntimeRoot` when staging. The build uses no external package sources. Build output goes to `../obj/service-host` relative to the project root.
 
 The fixture launches the actual host with synthetic scripts and a private copy of the local Node executable. It verifies protocol ordering, failure reporting, redaction, omitted environment overrides and each shutdown signal. It does not exercise SCM registration, service account permissions, real power loss, game shutdown or backup restoration.
 

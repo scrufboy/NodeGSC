@@ -152,9 +152,9 @@ test('outbound reporting is opt-in and saving or previewing never sends a reques
   assert.equal(await again.notify(ready),false);
 });
 
-test('Munin titles, event selection, overrides, mute and aliases never forward raw event text', async t => {
+test('Detailed titles, event selection, overrides, mute and aliases never forward raw event text', async t => {
   const {client,open,settings,calls} = fixture(t);
-  const style = settings.presets.munin;
+  const style = settings.presets.detailed;
   const saved = client.save({...settings,...style,
     titles:{...style.titles,ready:'{game} · {server} · {event} · {result}'},
     routes:{b:{mode:'custom',alias:'West hall',webhook:alternate}, c:{mode:'mute'}},
@@ -169,11 +169,11 @@ test('Munin titles, event selection, overrides, mute and aliases never forward r
   assert.equal(calls.length,0);
   assert.equal(await again.notify({...ready,name:'private',joinCode:'098765',command:'private',note:'private',error:token}),true);
   assert.equal(await again.notify({...ready,id:'b',action:'restore',result:'failed'}),true);
-  assert.equal(calls[0].body.username,'Munin');
+  assert.equal(calls[0].body.username,'Node GSC');
   assert.equal(calls[0].body.embeds[0].title,'Valheim · Server 1 · Ready · Confirmed');
-  assert.equal(calls[0].body.embeds[0].footer.text,'LWC · Munin');
+  assert.equal(calls[0].body.embeds[0].footer.text,'Server activity');
   assert.deepEqual(calls[0].body.allowed_mentions,{parse:[]});
-  assert.equal(calls[1].body.embeds[0].title,'West hall · World restore');
+  assert.equal(calls[1].body.embeds[0].title,'West hall · Server restore');
   assert.ok(calls[1].body.embeds[0].description.includes('Failed'));
   assert.equal(calls[0].url,webhook+'?wait=true');
   assert.equal(calls[1].url,alternate+'?wait=true');

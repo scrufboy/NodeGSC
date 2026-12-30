@@ -1,8 +1,9 @@
-# Requires the owner's offline .NET 10 x64 SDK and Node.js 24 for -Test.
+# Requires the .NET 10 x64 SDK and Node.js 24 for -Test.
 [CmdletBinding()]
-param([switch] $Test)
+param([switch] $Test, [string] $SdkRoot)
 $ErrorActionPreference = 'Stop'
-$sdk = Join-Path $env:LOCALAPPDATA 'LWC\BuildTools\dotnet10'
+if (!$SdkRoot) { $SdkRoot = Split-Path -Parent (Get-Command dotnet.exe -CommandType Application -ErrorAction Stop).Source }
+$sdk = (Resolve-Path -LiteralPath $SdkRoot).Path
 $dotnet = Join-Path $sdk 'dotnet.exe'
 $out = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\obj\service-host'))
 if (-not (Test-Path -LiteralPath $dotnet -PathType Leaf)) { throw 'Offline .NET 10 SDK required.' }

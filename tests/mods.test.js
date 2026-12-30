@@ -170,7 +170,7 @@ test('failed limit switch rolls back the server config and allows fresh approval
 
 test('r2modman package preview honors disabled packages and pins, excludes configs and metadata',async t=>{
   const f=await fixture(t);
-  const ids=['Team-Sky','Team-Idle','LWC-Munin','Team-LWC_Ravens','Team-Risky','Team-Legacy'];
+  const ids=['Team-Sky','Team-Idle','LocalOnly-Utility','Team-LocalOnly_Map','Team-Risky','Team-Legacy'];
   for(const id of ids)await f.pkg(id);
   await file(path.join(f.profile,'mods.yml'),ids.map(id=>[
     '- manifestVersion: 1','  name: '+id,'  authorName: Team','  enabled: '+(id!=='Team-Idle'),'  icon: private string',
@@ -180,7 +180,7 @@ test('r2modman package preview honors disabled packages and pins, excludes confi
   for(const name of ['install.ps1','config.cfg','profile.json','icon.png','cmd.exe']){
     await file(path.join(f.src,'Team-Sky',name),'private text');
   }
-  await file(path.join(f.src,'Team-Risky','LWC.private.dll'),'pinned');
+  await file(path.join(f.src,'Team-Risky','LocalOnly.plugin.dll'),'pinned');
   await file(path.join(f.src,'Team-Legacy','Legacy.dll.old'),'disabled');
   const settings=path.join(f.game,'BepInEx','config','settings.cfg');
   await file(settings,'server value');
@@ -188,7 +188,7 @@ test('r2modman package preview honors disabled packages and pins, excludes confi
   assert.equal(p.manager,'r2modman');
   assert.equal(p.loader,false);
   const map=Object.fromEntries(p.items.map(i=>[i.id,i.status]));
-  assert.deepEqual(map,{'LWC-Munin':'pinned','Team-Idle':'disabled','Team-LWC_Ravens':'pinned',
+  assert.deepEqual(map,{'LocalOnly-Utility':'pinned','Team-Idle':'disabled','Team-LocalOnly_Map':'pinned',
     'Team-Legacy':'disabled','Team-Risky':'pinned','Team-Sky':'install'});
   assert.doesNotMatch(JSON.stringify(p),/private|fixture|\.cfg|\.dll|\.ps1|\.exe/);
   for(const id of ids.slice(1))await assert.rejects(f.install([id],p.revision));
@@ -337,9 +337,9 @@ test('loader activation accepts only verified plugin trees and empty plugin dire
 
 test('reserved namespace families and custom DLLs stay pinned across variant names',async t=>{
   const f=await fixture(t);
-  const ids=['LivingWorldBeta-Map','ScruDev-Local','Team-LwcFixture','Team-Ordinary'];
+  const ids=['LocalOnlyBeta-Map','LocalOnlyDev-Utility','Team-LocalOnlyFixture','Team-Ordinary'];
   for(const id of ids)await f.pkg(id);
-  await file(path.join(f.src,'Team-Ordinary','Living.World.Local.dll'),'private fixture');
+  await file(path.join(f.src,'Team-Ordinary','LocalOnly.Map.dll'),'private fixture');
   const p=await f.scan();
   assert.equal(p.items.length,4);
   assert.ok(p.items.every(i=>i.status==='pinned'));

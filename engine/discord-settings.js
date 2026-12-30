@@ -8,10 +8,10 @@ const { createDiscord, validWebhook, publicText, labels, results, games } = requ
 const standard = Object.fromEntries(Object.keys(labels).map(key => [key,'{event} · {result}']));
 const presets = {
   standard:{sender:'Node GSC',brand:'Node GSC',titles:standard},
-  munin:{sender:'Munin',brand:'LWC · Munin',titles:{
-    ...standard, start:'{server} · Launch', ready:'{server} · World ready', stop:'{server} · Shutdown',
-    restart:'{server} · Restart', exit:'{server} · Unexpected exit', backup:'{server} · World backup',
-    restore:'{server} · World restore', mods:'{server} · Mod sync', update:'{server} · Game update',
+  detailed:{sender:'Node GSC',brand:'Server activity',titles:{
+    ...standard, start:'{server} · Launch', ready:'{server} · Server ready', stop:'{server} · Shutdown',
+    restart:'{server} · Restart', exit:'{server} · Unexpected exit', backup:'{server} · Server backup',
+    restore:'{server} · Server restore', mods:'{server} · Mod sync', update:'{server} · Game update',
     modsAvailable:'{server} · New mod versions available',
   }},
 };

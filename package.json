@@ -13,7 +13,10 @@
     "build": "esbuild ui/index.jsx --bundle --minify --platform=browser --target=chrome135 --outfile=ui/app.js",
     "test": "node --test --test-concurrency=2 tests/*.test.js",
     "start": "electron .",
-    "dashboard": "electron service/dashboard.cjs"
+    "dashboard": "electron service/dashboard.cjs",
+    "release:check": "node verify-release.cjs",
+    "release:source": "node verify-release.cjs && git archive --format=zip --prefix=Node-GSC/ --output=Node-GSC-source.zip HEAD",
+    "prepack": "node verify-release.cjs"
   },
   "dependencies": {
     "cron-parser": "5.4.0",

@@ -184,8 +184,8 @@ export function Discord({data}) {
           <div className="strip"><b>Appearance</b></div>
           <div className="dsc-stack pad">
             <div className="row">
-              <button className="compact" onClick={() => edit(form.presets.standard)}>Node GSC</button>
-              <button className="compact" onClick={() => edit(form.presets.munin)}>LWC · Munin</button>
+              <button className="compact" onClick={() => edit(form.presets.standard)}>Compact</button>
+              <button className="compact" onClick={() => edit(form.presets.detailed)}>Server activity</button>
             </div>
             <small>Presets replace the sender, footer and all event titles.</small>
             <label>Sender<input value={form.sender} maxLength={32} onChange={e => edit({sender:e.target.value})}/></label>

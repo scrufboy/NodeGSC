@@ -73,55 +73,7 @@ function actionBody(body, rows, creatable, steam) {
   return payload;
 }
 
-function privateCopy(base, local, confirm, options={}) {
-  const {roster, coordinator, pending, stopped, selectOwner}=require('./copy-roster.cjs');
-  const scout=roster(base, options);
-  const readFleet=()=>local('fleet');
-  const row=async id=>(await readFleet()).servers.find(s=>s.id===id);
-  const status=()=>coordinator(base,options.now);
-  function startBlock(info){
-    if(!info)return 'Waiting for a current host status.';
-    if(info.owner==='windows')return 'WindowsGSM is the selected host. If it is already open, start the server there manually.';
-    if(!['synced','waiting'].includes(info.sync.status)||pending(base))return 'Wait for the world sync and host selection to finish.';
-    return '';
-  }
-  let selecting=false;
-  return async(method,...args)=>{
-    if(method==='discord')return status()?.discord??{supported:false,enabled:false,status:'unavailable'};
-    if(method==='action'){
-      const {action,id,revision}=args[0];
-      if(selecting)throw Error('Host request pending.');
-      if(action==='selectOwner'){
-        selecting=true;
-        try{return await selectOwner(base,readFleet,args[0],confirm,options.now);}
-        finally{selecting=false;}
-      }
-      if(!['start','stop','backup'].includes(action))throw Error('Unavailable on a verified copy.');
-      if(action==='start'){
-        const reason=startBlock(status());
-        if(reason)throw Object.assign(Error(reason),{expose:true});
-      }
-      if(action==='stop')await scout.guardStop(()=>row(id),revision);
-    }
-    const result=await local(method,...args);
-    if(method==='detail'){
-      const server=await scout.display(await row(args[0]));
-      return {...result,players:server?.players??null};
-    }
-    if(method!=='fleet')return result;
-    const servers=await Promise.all(result.servers.map(s=>scout.display(s)));
-    const info=status(), reason=startBlock(info);
-    let canSelectOwner=false;
-    try{
-      canSelectOwner=!!info && !selecting && ['synced','waiting'].includes(info.sync.status) &&
-        !pending(base) && stopped(base,result);
-    }catch{ /* Uncertain state is read-only. */ }
-    return {...result,verifiedCopy:true,copyStatus:info,canSelectOwner,discord:info?.discord.enabled??false,
-      servers:servers.map(s=>reason&&!s.running?{...s,reason}:s)};
-  };
-}
-
-function bridge(call,quit,external=async()=>null,copy=false) {
+function bridge(call,quit,external=async()=>null) {
   let rows=new Map(),creatable=new Set(),steam=false;
   return async function invoke(method,...args){
     if(method==='tray'){
@@ -129,12 +81,7 @@ function bridge(call,quit,external=async()=>null,copy=false) {
       return {value:true};
     }
     if(method==='action'&&args.length===1){
-      const request=args[0];
-      const target=rows.get(request?.id);
-      const body=copy && request?.action==='selectOwner' && target?.managed && !target.running &&
-        !target.blocked && Number.isSafeInteger(request.revision) && request.revision===target.revision &&
-        ['windows','node'].includes(request.owner)
-        ?pick(request,['action','id','revision','owner']):actionBody(request,rows,creatable,steam);
+      const body=actionBody(args[0],rows,creatable,steam);
       if(!body)return {error:'Unsupported service action or outdated server selection. Refresh and check the server.'};
       args=[body];
     }else if(method==='watch'&&rows.has(args[0])&&args[1]==='status'&&args[2]===undefined&&args.length<=3){
@@ -161,9 +108,7 @@ function bridge(call,quit,external=async()=>null,copy=false) {
       if(method==='action'&&args[0].action==='password')return {value:{id:args[0].id}};
       if(['discord','control','watch','startupStatus'].includes(method)){
         const flags=['enabled','linked','configured','locked','unreadable','supported','connected'];
-        const value=pick(result,flags.filter(k=>typeof result?.[k]==='boolean'));
-        if(copy && method==='discord')value.status=result.status;
-        return {value};
+        return {value:pick(result,flags.filter(k=>typeof result?.[k]==='boolean'))};
       }
       return {value:publicReply(result)};
     }catch(error){
@@ -178,24 +123,6 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu},call,files=fs)
   const profile=path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'Node GSC','Dashboard');
   files.mkdirSync(profile,{recursive:true});
   if(path.relative(profile,files.realpathSync.native(profile)))throw Error('Dashboard profile redirected.');
-  // An explicitly selected private worker has its own authenticated endpoint.
-  // Fail closed if it goes away. Never dispatch its actions to the system fleet.
-  const selection=path.join(profile,'..','active-copy.json');
-  let selected=null;
-  if(files.existsSync?.(selection)){
-    const label=JSON.parse(files.readFileSync(selection,'utf8')).folder;
-    if(!/^[A-Za-z0-9_-]{1,48}$/.test(label))throw Error('Invalid local copy');
-    selected=path.join(profile,'..',label);
-    if(files.realpathSync.native(selected)!==selected)throw Error('Redirected local copy');
-    const local=require('./client.cjs').client(selected);
-    call=privateCopy(selected,local,async owner=>{
-      const host=owner==='windows'?'WindowsGSM':'Node GSC';
-      const result=await require('electron').dialog.showMessageBox(win,{type:'question',buttons:['Cancel','Request change'],
-        defaultId:0,cancelId:0,message:'Request '+host+' as the next host?',
-        detail:'Both servers must be stopped. The coordinator checks the world and synchronizes saves before changing hosts.'});
-      return result.response===1;
-    });
-  }
   app.setPath('userData',profile);
   app.setName('Node GSC Dashboard');
   app.setAppUserModelId('NodeGSC.Service.Dashboard');
@@ -227,35 +154,10 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu},call,files=fs)
     wc.on(event,e=>e.preventDefault());
   win.on('page-title-updated',event=>event.preventDefault());
   const source=require('./external-valheim.cjs').reader(path.join(profile,'..','external-valheim.json'));
-  const invoke=bridge(call,()=>app.quit(),selected?async()=>null:source,!!selected);
+  const invoke=bridge(call,()=>app.quit(),source);
   for(const name of channels)ipcMain.handle('lwc:'+name,(event,...args)=>{
     if(win.isDestroyed()||event.sender!==wc||event.senderFrame!==wc.mainFrame||event.senderFrame?.url!==ui)
       return {error:'Unauthorized frame.'};
-    if(selected&&name==='join'&&args.length===1){
-      // The code is shown in a native window only. No join data goes to IPC.
-      return (async()=>{
-        const [s]=(await call('fleet')).servers;
-        if(!s?.confirmed||!s.running||s.id!==args[0]||!/^[a-f0-9-]{36}$/.test(s.id))throw Error();
-        const file=path.join(selected,'fleet','instances',s.id,'game','BepInEx','LogOutput.log');
-        const fd=files.openSync(file,'r');
-        let tail;
-        try{
-          const size=files.fstatSync(fd).size;
-          const buf=Buffer.alloc(Math.min(size,4194304));
-          const count=files.readSync(fd,buf,0,buf.length,size-buf.length);
-          tail=buf.toString('utf8',0,count);
-        }finally{files.closeSync(fd);}
-        const session=[...tail.matchAll(/Session "([^"\r\n]+)" with join code (\d{6})(?: and IP \S+)? is active with \d+ player/gi)].at(-1);
-        const [now]=(await call('fleet')).servers;
-        if(!session||session[1]!==s.name||!now.confirmed||now.pid!==s.pid)throw Error();
-        const {dialog,clipboard}=require('electron');
-        const answer=await dialog.showMessageBox(win,{message:'Join '+s.world+' with code '+session[2],
-          detail:'In Valheim, choose Join Game → Join Code. Use your existing server password. Share privately.',
-          buttons:['Close','Copy code'],defaultId:0,cancelId:0});
-        if(answer.response===1)clipboard.writeText(session[2]);
-        return {value:null};
-      })().catch(()=>({error:'No confirmed current join code. Wait for PlayFab.'}));
-    }
     return invoke(name,...args);
   });
   win.once('ready-to-show',show);
@@ -268,7 +170,7 @@ function dashboardEntry(type,argv){
   return !!entry&&path.relative(__filename,path.resolve(entry))==='';
 }
 
-module.exports={dashboard,bridge,dashboardEntry,privateCopy};
+module.exports={dashboard,bridge,dashboardEntry};
 if(require.main===module || dashboardEntry(process.type,process.argv)){
   const electron=require('electron');
   dashboard(electron,require('./client.cjs').call).catch(()=>{

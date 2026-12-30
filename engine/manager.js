@@ -87,7 +87,7 @@ function message(err){
   if(/snapshot|integrity|manifest|digest|checksum/i.test(err.message)) return 'Backup verification failed. Check the snapshot and its manifest.';
   return 'Operation failed. Check the console, available storage and file permissions.';
 }
-async function createManager({home,read,write,live=false,steam,chooseFolder,credentials,initial,verifySteam,discord=createDiscord({webhook:''}),paused=()=>false,enqueue=fn=>fn(),logger=console,timers=true,verifiedCopy}) {
+async function createManager({home,read,write,live=false,steam,chooseFolder,credentials,initial,verifySteam,discord=createDiscord({webhook:''}),paused=()=>false,enqueue=fn=>fn(),logger=console,timers=true}) {
   const parent = path.resolve(home,'instances');
   fs.mkdirSync(parent,{recursive:true});
   required(fs.realpathSync.native(parent)===parent,'Instance storage must be local and free of links.');
@@ -199,7 +199,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
   function status(s){
     const running=supervisor.status(s.id,root(s));
     const blocked=!!(running.blocked || !fs.existsSync(root(s)) || fs.realpathSync.native(root(s))!==root(s) || fs.existsSync(path.join(root(s),'.lwc-switch')));
-    const installed=practice(s)||(!blocked&&(verifiedCopy ? verifiedCopy.owns(root(s),s) : installer.ready(root(s))));
+    const installed=practice(s)||(!blocked&&installer.ready(root(s)));
     // Losing SteamCMD must not strand local saves. Ownership and storage are
     // checked again at dispatch and by storage.offline before any file change.
     const offlineRecovery=!live && installed && !blocked && !running.running && !s.archived &&
@@ -254,13 +254,8 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
         env:process.versions.electron?{ELECTRON_RUN_AS_NODE:'1'}:{},lockRoot:root(s),stopLine:'quit',timeoutMs:15000};
     } else {
 
-      if(verifiedCopy){
-        required(s.game==='valheim-crossplay' && verifiedCopy.owns(root(s),s),'Wrong copy profile.');
-        launch=await verifiedCopy.launch(root(s),s);
-      }else{
-        if(['valheim','valheim-crossplay'].includes(s.game))await require('./loader').verifyStart(root(s));
-        launch=await buildLaunch(root(s),s,password(s));
-      }
+      if(['valheim','valheim-crossplay'].includes(s.game))await require('./loader').verifyStart(root(s));
+      launch=await buildLaunch(root(s),s,password(s));
       await checkPorts(s);
     }
     required(!closing,'Manager is closing. Launch cancelled.');
@@ -571,7 +566,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       }));
     } finally {syncing=false;}
   }
-  const intervals=timers?[tick,sample].map(fn=>setInterval(()=>fn().catch(()=>logger.warn('LWC polling skipped.')),10000).unref()):[];
+  const intervals=timers?[tick,sample].map(fn=>setInterval(()=>fn().catch(()=>logger.warn('Node GSC polling skipped.')),10000).unref()):[];
   let closePromise;
   async function stopForExit(s){
     const job=jobs.get(s.id);

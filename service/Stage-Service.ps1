@@ -1,8 +1,9 @@
 # Build the service payload without touching Windows services or user data.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$NodeExe,[string]$SteamCmd,[string]$ModuleRoot,
-      [string]$RuntimeRoot=(Join-Path $env:LOCALAPPDATA 'LWC\BuildTools\dotnet10'))
+      [string]$RuntimeRoot)
 $ErrorActionPreference='Stop'
+if (!$RuntimeRoot) { $RuntimeRoot = Split-Path -Parent (Get-Command dotnet.exe -CommandType Application -ErrorAction Stop).Source }
 $src=Split-Path -Parent $PSScriptRoot
 $work=[IO.Path]::GetFullPath((Join-Path $src '..\obj'))
 if(!$ModuleRoot){$ModuleRoot=Join-Path $src 'node_modules'}

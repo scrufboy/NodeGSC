@@ -51,7 +51,7 @@ function vault(home,key){
     }
   };
 }
-async function runtime(root,{fixture=false,verifiedCopy}={}){
+async function runtime(root,{fixture=false}={}){
   const home=path.join(root,'fleet');
   if(fs.realpathSync.native(home)!==home)throw Error('Unexpected service home.');
   const store=path.join(home,'fleet.json');
@@ -80,7 +80,7 @@ async function runtime(root,{fixture=false,verifiedCopy}={}){
   }
   const manager=await createManager({
     home,read,timers:!fixture,write:data=>save(store,JSON.stringify(data)),live:!fixture,steam,verifySteam:signedSteamTool,
-    verifiedCopy,credentials:verifiedCopy ? verifiedCopy.credentials : credentials.read,enqueue,paused:()=>closing,logger:{warn(){},error(){}}
+    credentials:credentials.read,enqueue,paused:()=>closing,logger:{warn(){},error(){}}
   });
   const observer=createObserver(fixture?{platform:'test'}:{});
   let host,reading,last=0;
@@ -100,7 +100,6 @@ async function runtime(root,{fixture=false,verifiedCopy}={}){
   function action(body){
     check(body&&Object.getPrototypeOf(body)===Object.prototype&&actions.has(body.action));
     const {action,id}=body;
-    if(verifiedCopy)check(['start','stop','backup'].includes(action),'Use the original manager for settings on a linked copy.');
     const existing=manager.fleet().servers.find(s=>s.id===id);
     if(action==='preview')return manager.act({action,schedule:body.schedule},'Desktop');
     if(action!=='create')check(existing,'Unknown service instance.');

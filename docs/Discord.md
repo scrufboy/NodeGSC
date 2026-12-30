@@ -8,7 +8,7 @@ Alerts start off. A Discord channel webhook is enough for reporting. The desktop
 2. Open Discord alerts in the manager. Paste the original Discord webhook URL into **Default webhook**. Leave it blank to send only to servers with custom destinations. The manager accepts standard HTTPS Discord webhooks without extra path segments or query options.
 3. For each dedicated server, choose **Use default**, **Custom webhook** or **Mute**. A custom route replaces the default for that server. Changing it back to default or mute removes its custom URL when saved. Public labels are optional. Alerts otherwise identify the server by slot.
 4. Select the events and outcomes to report. Start reports a launch request that completed. Ready reports confirmed readiness. Backup and restore are separate choices. **Mod updates available** reports newer versions, while **Mod sync** reports synchronization. New version notices include no mod names or version strings.
-5. Pick the Node GSC or LWC · Munin preset. Customize the sender, footer and title for each event in the local preview. Applying another preset replaces all custom titles. The supported title fields are `{server}`, `{game}`, `{event}` and `{result}`.
+5. Pick **Compact** for event and outcome or **Server activity** for server-specific titles. Customize the sender, footer and title for each event in the local preview. Applying another preset replaces all custom titles. The supported title fields are `{server}`, `{game}`, `{event}` and `{result}`.
 6. Enable alerts and select **Save alerts**. Saving and previewing send no messages. Future matching events from dedicated servers use the saved routing. Practice events stay local.
 
 ## What leaves the computer

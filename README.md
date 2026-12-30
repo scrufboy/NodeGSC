@@ -1,14 +1,18 @@
 # Node GSC
 
-Node Game Server Control · Desktop release · 0.1.0 · Windows x64
+Node Game Server Control for Windows x64
 
-Node GSC is a local desktop manager for dedicated game servers. Electron runs the Node.js supervisor and a React interface. Each instance keeps its game files, saves and backups separate.
+Install and run dedicated game servers from one dashboard. Choose a game, configure its ports and storage, and decide when to update, restart or back up each instance. Each server keeps its own files and settings.
 
-Get the [portable Windows release](../../releases/latest) or build from source. See the [99-profile compatibility table](docs/Compatibility.md) before choosing a game.
+## Start here
 
-## What the manager does
+1. [Build the desktop app](#run-from-source) and open it. Try a practice server first to explore the controls without downloading a game.
+2. Choose a game in the [compatibility table](docs/Compatibility.md). Check its install method, port requirements and testing status. Some games require existing server files or a separate account.
+3. Create an instance, review the proposed ports, then install or import the server. Start it and check readiness and the console before sharing connection details.
+4. Configure backups before enabling scheduled maintenance. [Discord alerts](docs/Discord.md), [remote controls](docs/Control.md) and [mod management](docs/Mods.md) are optional. Bring your own integrations and profiles.
 
-- Set up [Valheim Crossplay and its optional loader](docs/Crossplay.md) and view the active code in a private desktop dialog.
+## Server controls
+
 - Start and stop dedicated servers, watch process usage and inspect logs in a local desktop window.
 - Inspect public branch names and build IDs for 84 profiles with a bundled Steam ID. Results depend on what Steam exposes to anonymous clients.
 - Choose a public Steam branch for each new instance. Stage installs and share verified stock files across compatible instances without distributing personal saves.
@@ -16,8 +20,8 @@ Get the [portable Windows release](../../releases/latest) or build from source. 
 - Schedule offline backups and restarts. Check the last restart backup separately from the latest snapshot. Require a recent empty-server reading before maintenance, or install an update between backup and relaunch.
 - Read WindowsGSM plugin metadata without running imported C#. Open **Bundled** or **Mapped** for all 99 bundled launch profiles, even when an installed plugin uses the same code.
 - Check readiness and follow each operation in the activity log. [Discord settings](docs/Discord.md) control event alerts and routing. Use [bot commands](docs/Control.md) for strictly scoped remote actions.
-- Review Valheim packages from [Gale and r2modman](docs/Mods.md) and select updates for a stopped instance. Review a managed MaxPlayerCount mismatch independently of package updates. Optional monitoring compares the installed, staged and published versions.
-- See the [complete compatibility table](docs/Compatibility.md) for installation requirements, local server imports, and profiles with incomplete live testing.
+- Manage supported [mod profiles](docs/Mods.md) with Gale and r2modman. [Valheim Crossplay](docs/Crossplay.md) includes optional loader support and a private connection dialog.
+- Check [Discord event coverage](docs/Integration-gaps.md) before enabling alerts.
 
 ## Upgrade from a beta or Serves-U-Right
 
@@ -53,7 +57,6 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 
 - [Project Zomboid 42.23.0](docs/Zomboid-verification.md) passed a local save and recovery test with Steam disabled.
 - [Garry’s Mod verification](docs/Source-verification.md) records the original Windows pilot. The new [game profile](docs/Source-games.md) passed a full installation restore, relaunch and local status checks. The isolated prototype lives in `next`. Run `node --test next/source.test.js next/source-state.test.js` for fixture checks. The new Windows adapter is separate from that prototype.
-- The [Discord and Ravens integration matrix](docs/Integration-gaps.md) records which Windows features still require a game-side bridge.
 
 ## Run from source
 
@@ -85,6 +88,12 @@ The manager keeps its own snapshots and ZIPs inside the instance storage. Test a
 See [Windows test results](docs/Compatibility.md) for the tested mode of each profile. Multiplayer joins remain untested. Project Zomboid Build 42 passed in local-only mode. Steam hosting is experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
 
 This source package contains no game depots, SteamCMD, game saves, credentials, third-party executable plugin scripts, desktop runtime or installed application binaries. Obtain games and tools separately under their respective terms.
+
+## Preparing a public source release
+
+Keep server installs, plugins, webhook settings, local automation and game data outside this checkout. Use a clean checkout with Git and Node.js 24. Review the complete diff and update only the corresponding entries in `public-source.sha256` with the SHA-256 of each reviewed file (LF line endings). Never regenerate the inventory from an installation directory.
+
+After committing, run `npm run release:check` and the test suite. Use `npm run release:source` to export a ZIP of the checked commit. Untracked files and build output stay out of the archive. The check covers this source tree only. Audit packaged binaries and release notes separately before publishing.
 
 ## License
 

@@ -17,7 +17,7 @@ const VER = /^(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/;
 const LOADER = /^(?:denikson|BepInEx)-BepInExPack(?:_Valheim)?$/i;
 // Reserve whole namespace families, including release and test variants.
 // An existing unowned package remains protected regardless of its name.
-const SHARED = /^(?:lwc|livingworld|scru)/i;
+const SHARED = /^(?:localonly|lwc|livingworld|scru)/i;
 const ASSET = /\.(dll|assetbundle|bundle|assets|unity3d|png|jpe?g|wav|ogg|ttf|bytes)$/i;
 const MB = 1024 * 1024;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');

@@ -8,7 +8,7 @@ const labels={
 };
 const help={
   disabled:'Disabled or absent from the enabled profile list.',
-  pinned:'Reserved LWC package or loader. Managed separately.',
+  pinned:'Reserved package or loader. Managed separately.',
   protected:'Existing, edited or conflicting files are preserved. Downgrades are blocked.',
   unsupported:'Requires a package manifest, version, dependency list and plugin DLL.',
 };
@@ -124,7 +124,7 @@ function Review({server,chooseProfile,refreshProfile,applyMods,watch,watchEnable
         <span>{rows.filter(i=>i.status==='install'&&actionable(i)).length} available to add</span>
         {review.skipped>0&&<span>{review.skipped} unrecognized entries skipped</span>}
       </div>
-      <p className={review.loader?'':'addonTip'}>{review.loader?'BepInEx core file detected. Confirm the loader is enabled at launch.':'BepInEx core was not detected. Files can be staged, but the server needs a compatible, enabled BepInEx loader to run them.'} Package updates preserve the loader, server configuration, custom files and pinned LWC packages.</p>
+      <p className={review.loader?'':'addonTip'}>{review.loader?'BepInEx core file detected. Confirm the loader is enabled at launch.':'BepInEx core was not detected. Files can be staged, but the server needs a compatible, enabled BepInEx loader to run them.'} Package updates preserve the loader, server configuration, custom files and pinned packages.</p>
       {limit&&!server.running&&<div className="addonWatch">
         <strong>Azumatt MaxPlayerCount</strong>
         {stale?<small>The manager settings changed. Refresh to compare the new limit.</small>:<>
