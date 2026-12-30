@@ -1,7 +1,7 @@
 {
   "name": "serves-u-right",
   "productName": "Node GSC",
-  "version": "0.1.0-beta.5",
+  "version": "0.1.0-beta.6",
   "description": "Desktop manager for isolated dedicated game servers",
   "private": true,
   "license": "UNLICENSED",

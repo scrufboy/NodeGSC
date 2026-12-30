@@ -246,7 +246,7 @@ function launch({ cwd, server }, definition) {
     case 'risingworld':
       return quit(['+Server_IP=127.0.0.1', '+Server_Port=' + (port + 1), '+Server_Name=' + name,
         '+Settings_MaxPlayers=' + slots, '+World_Name=' + world, '+Server_Visible=False',
-        '+RCON_Enabled=False', '+Server_NoAbort=True']);
+        '+RCON_Enabled=False', '+Server_NoAbort=True', '+Server_EnablePortCheck=False', '+Server_WebserverExposePlugins=False']);
     case 'scum':
       check(port + 2 < 27020 || port + 2 > 27050, 'Choose a SCUM query port outside the Steam range.');
       scumSettings(local, server);

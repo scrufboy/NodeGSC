@@ -29,7 +29,7 @@ const definitions=Object.freeze([
     ['Longvinter/Content/Paks/','Longvinter/Saved/Config/WindowsServer/Game.ini'],7777,8,
     'Import a configured Windows server. Set name, privacy, slots and Steam settings in Game.ini. Check any additional query ports.',{portSpan:3}),
   define('Automobilista2',1338040,'DedicatedServerCmd.exe',['server.cfg'],27015,12,
-    'Import a race server with server.cfg. Use consecutive hostPort, queryPort and steamPort. Disable the optional HTTP interface.',{portSpan:3}),
+    'Import server.cfg with bindIP "127.0.0.1", enableHttpApi false and consecutive hostPort, queryPort and steamPort. Check LAN mode and visibility.',{portSpan:3}),
   define('OverTheTopWW2',3052620,'Over_The_Top_WWI.exe',
     ['Over_The_Top_WWI_Data/','ServerInfo.ini','ServerConfiguration.ini'],7386,32,
     'Import a configured WWI server with matching PortID and SteamQueryPortID. Check server visibility and rules first.',{window:true}),
@@ -65,6 +65,41 @@ function assertValue(lines,key,value){
   const match=rows.length===1&&rows[0].match(/[:=]\s*"?([a-z0-9]+)"?\s*[,;]?\s*(?:\/\/.*)?$/i);
   if(!match||match[1].toLowerCase()!==String(value))throw Error('Check the server INI. Set '+key+' to '+value+' exactly once.');
 }
+// Reiza's server.cfg uses top-level key : value lines and nested objects.
+// An HTTP interface address does not control the game sockets.
+function checkRaceSettings(lines,port){
+  const expected=new Map([['hostPort',String(port)],['queryPort',String(port+1)],['steamPort',String(port+2)],
+    ['bindIP','"127.0.0.1"'],['enableHttpApi','false']]);
+  const names=new Map([...expected.keys()].map(key=>[key.toLowerCase(),key]));
+  const fail=()=>{throw Error('Check the server INI. In server.cfg set bindIP : "127.0.0.1", enableHttpApi : false and consecutive hostPort, queryPort and steamPort exactly once.');};
+  if(!Number.isInteger(port)||port<1024||port>65533)fail();
+  if(lines.some(row=>/[\0\r\ufffd\u2028\u2029]/.test(row)))fail();
+  const rows=lines.filter(row=>row&&!row.startsWith('//'));
+  if(rows[0]==='{'){
+    rows.shift();
+    if(rows.pop()!=='}')fail();
+  }
+  const stack=[];
+  for(const row of rows){
+    for(const match of row.matchAll(/\/\/.*|"(?:[^"\\]|\\.)*"|[a-z_]\w*|[{}\[\]"]|\/\*|\*\//gi)){
+      const token=match[0];
+      if(token.startsWith('//'))break;
+      if(token==='"'||token==='/*'||token==='*/')fail();
+      if(token==='{'||token==='['){stack.push(token==='{'?'}':']');continue;}
+      if(token==='}'||token===']'){if(stack.pop()!==token)fail();continue;}
+      const tail=row.slice(match.index+token.length).trimStart();
+      if(match.index!==0&&!/^[:=]/.test(tail))continue;
+      let key=token;
+      if(token.startsWith('"')){try{key=JSON.parse(token);}catch{fail();}}
+      const canonical=names.get(key.toLowerCase());
+      if(!canonical)continue;
+      const value=tail.slice(1).split('//',1)[0].trim().replace(/,$/,'').trimEnd();
+      if(stack.length||match.index!==0||key!==canonical||tail[0]!==':'||expected.get(key)!==value)fail();
+      expected.delete(key);
+    }
+  }
+  if(stack.length||expected.size)fail();
+}
 function launch({cwd,server},def){
   const {port,name,slots}=server;
   const ports=['-Port='+port,'-QueryPort='+(port+1)];
@@ -76,11 +111,9 @@ function launch({cwd,server},def){
     case 'Longvinter':return consoleGame(['Longvinter','-log',...ports]);
     case 'HumanitZ':return consoleGame(['HumanitZServer','-log',...ports,'-steamservername='+name]);
     case 'NoOneSurvived':return consoleGame(['-log',...ports]);
-    case 'Automobilista2':{
-      const cfg=config(cwd,'server.cfg');
-      for(const [i,key] of ['hostPort','queryPort','steamPort'].entries())assertValue(cfg,key,port+i);
+    case 'Automobilista2':
+      checkRaceSettings(config(cwd,'server.cfg'),port);
       return consoleGame([]);
-    }
     case 'OverTheTopWW2':{
       const cfg=config(cwd,'ServerInfo.ini');
       assertValue(cfg,'PortID',port);

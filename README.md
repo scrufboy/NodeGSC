@@ -1,6 +1,6 @@
 # Node GSC
 
-Node Game Server Control · Public beta · 0.1.0-beta.5 · Windows x64
+Node Game Server Control · Public beta · 0.1.0-beta.6 · Windows x64
 
 Node GSC is a local desktop manager for dedicated game servers. Electron runs the Node.js supervisor and a React interface. Each instance keeps its game files, saves and backups separate.
 
@@ -33,6 +33,7 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 - [GoldSrc](docs/HLDS.md) prepares the selected game’s ID on first launch. Console player counts are display-only. Restart protection requires a fresh network query matching the configured Source or GoldSrc server.
 - Windows profiles include [Source and GoldSrc](docs/Source-games.md), [Minecraft](docs/Minecraft-games.md), [ARK, Conan and Space Engineers](docs/Hosting-games.md) and [eight other dedicated servers](docs/Dedicated-games.md). Check each profile for installer, port and shutdown requirements.
 - [Jedi Academy, FiveM, RedM and Hytale](docs/Sandbox-games.md) use prepared local server folders.
+- [Windows installation checks](docs/Live-test-queue.md#windows-installation-results) cover six dedicated downloads. The folder picker reports missing setup before copying the installation. Rising World remains a partial trial after an unexpected listener.
 - Local imports use a native folder picker. Import only trusted, licensed software. A full installation backup includes the running software, mods, state and possibly private configuration. Keep archives private. New full-install profiles require a fresh instance for version changes.
 - [Windows startup](docs/Windows-startup.md) in the portable build. Enable tray startup at sign-in from Preferences. Choose which servers start in each server editor.
 - On sign-out the app attempts graceful stops and configured backups. For a planned restart use Stop and exit first. Windows can override shutdown delays.

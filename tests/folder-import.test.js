@@ -56,6 +56,30 @@ async function refused(input, pattern = /./) {
   });
 }
 
+test('six unprepared Windows server folders report specific missing setup before staging',async t=>{
+  const { input, clean, reports }=await fixture(t);
+  for(const [code, key] of [
+    ['Automobilista2','server.cfg'], ['BT','config_player.xml'], ['CoreKeeper','keeper'],
+    ['SCPSL','hoster_policy.txt'], ['Windrose','R5/ServerDescription.json'], ['Riftbreaker','bin/config.cfg']
+  ]) {
+    const game=games.profiles.find(g=>g.code===code);
+    assert.ok(game?.manual,code);
+    await assert.rejects(importFolder({...input, profile:game}),err=>
+      err.expose===true && err.message.includes(key) && !err.message.includes(input.folder),code);
+    assert.equal(reports.length,0,code);
+    await clean();
+  }
+});
+
+test('a staged import never follows a linked setup directory',async t=>{
+  const {input,folder,root,reports,clean}=await fixture(t);
+  await fs.symlink(root,path.join(folder,'R5'),process.platform==='win32'?'junction':'dir');
+  const game=games.profiles.find(g=>g.code==='Windrose');
+  await assert.rejects(importFolder({...input,profile:game}),/without links/);
+  assert.equal(reports.length,0);
+  await clean();
+});
+
 test('the asynchronous validator sees only the verified stage and import preserves the entire relative tree', async t => {
   const { root, game, folder, home, input, reports } = await fixture(t);
   let seen = false;

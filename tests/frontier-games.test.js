@@ -17,7 +17,7 @@ const expected = {
   cubicodyssey: ['-Port=31000', '-MaxPort=31014', '-MaxNumPlayers=4', '-Gamemode=adventure'],
   nightingale: ['-log', '-multihome=127.0.0.1', '-port=31000', '-ini:Game:[/Script/Engine.GameSession]:MaxPlayers=4'],
   risingworld: ['+Server_IP=127.0.0.1', '+Server_Port=31001', '+Server_Name=Test Realm',
-    '+Settings_MaxPlayers=4', '+World_Name=Realm_1', '+Server_Visible=False', '+RCON_Enabled=False', '+Server_NoAbort=True'],
+    '+Settings_MaxPlayers=4', '+World_Name=Realm_1', '+Server_Visible=False', '+RCON_Enabled=False', '+Server_NoAbort=True', '+Server_EnablePortCheck=False', '+Server_WebserverExposePlugins=False'],
   scum: ['-log', '-port=31000', '-MaxPlayers=4'],
   shatterline: ['+sv_port', '31000', '--server_config', 'game_server_config.json'],
   soulmask: ['Level01_Main', '-server', '-log', '-UTF8Output', '-forcepassthrough',

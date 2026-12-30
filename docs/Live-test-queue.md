@@ -12,6 +12,23 @@ Check the current public build, download size and required space for a second in
 
 Prefer an already prepared, licensed standalone Factorio copy with a small synthetic save when one is available. Keep relay, wildcard and public-listing candidates outside the loopback queue.
 
+## Windows installation results
+
+Six anonymous Windows downloads supplied the expected server executables. All six were missing required setup. Node GSC now checks the listed files or directories before it starts copying the selected folder. If setup is missing, the error identifies what to prepare. Full validation of the private copy still runs before installation.
+
+**Prepared** means a test copy passed the import workflow and the manager built a launch command for the expected executable. None of these six games was launched. The trials used disposable local settings. A configuration accepted by Node GSC still needs validation in the game.
+
+| Profile | Windows SteamCMD app | Public build checked | What the download lacked | Windows checks |
+| --- | ---: | ---: | --- | --- |
+| Automobilista 2 | `1338040` | 27532689 | `server.cfg` with loopback binding, HTTP off and matching consecutive ports | Prepared |
+| Barotrauma | `1026340` | 27568457 | `config_player.xml`, private `serversettings.xml` and `nodegsc-saves/Multiplayer` | Prepared |
+| Core Keeper | `1963720` | 27381648 | Private `keeper` directory | Prepared |
+| SCP Secret Laboratory | `996560` | 26443947 | LocalAdmin setup including `hoster_policy.txt`, local AppData and port-specific configuration | Stock files only |
+| Windrose | `4129620` | 24913903 | `R5/ServerDescription.json` with nested protected direct settings | Prepared |
+| The Riftbreaker | `4114030` | 22623747 | Operator-prepared `bin/config.cfg` | Stock files only |
+
+These are folder imports. Verify each publisher’s instructions and permission to host before opening network access. A Steam app ID identifies the distribution. It does not establish an entitlement, license acceptance or a private server.
+
 ## Acceptance checklist
 
 - [ ] Select **Bundled** and match the exact code and edition. Use a fresh instance with no schedules, production saves, plugins or credentials. Verify free RAM, commit headroom, disk space, required runtime, inactive process locks and a free port range. Never interrupt a running instance.

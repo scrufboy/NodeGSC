@@ -19,6 +19,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [All seven GoldSrc profiles](HLDS.md) loaded their assigned maps on loopback and stopped cleanly. The six failed first launches were retested on fresh installations. The private Windows console reader also returned the correct empty count on Condition Zero. The network query did not answer.
 - [Vintage Story](Dedicated-games.md) passed local TCP and UDP checks, a 9,846-file backup and recovery, and a second launch from the restored world. Authentication and client joins remain untested.
 - [Zombie Panic! Source](Source-games.md#zombie-panic-source) loaded the map and stopped on loopback. Player polling is disabled. Counts, password enforcement and client joins remain unverified.
+- [Rising World](Frontier-games.md#rising-world-trial) created a world and quit cleanly. The listener check failed before readiness.
 - [Terraria](Dedicated-games.md) generated two worlds, stopped cleanly and recovered a test world. The Windows server opened wildcard sockets despite its IP setting. Relaunch and private networking remain unverified.
 - Synthetic storage tests cover every catalogue row. They recover the selected scope for 91 whole installations, four data folders and one Unturned Servers folder. Three games with external saves explicitly refuse managed recovery.
 - [Seven profiles require an operator](Attended-games.md). Save and exit in the game window. These profiles have no scheduled restart or unattended startup. Three have external saves and require independent backups.
@@ -112,7 +113,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Red Dead Redemption 2 (RedM) | `REDM` | Local import | Experimental |
 | Reign of Kings | `ROK` | Local import | Experimental, operator |
 | Ricochet | `RCC` | SteamCMD | Tested locally |
-| Rising World | `RisingWorld` | SteamCMD | Experimental |
+| Rising World | `RisingWorld` | SteamCMD | Experimental, partial test, check network isolation |
 | Risk of Rain 2 | `ROR2` | SteamCMD | Experimental |
 | RuneScape: Dragonwilds | `RunescapeDragonwilds` | Local import | Experimental, operator |
 | Rust | `RUST` | SteamCMD | Experimental |

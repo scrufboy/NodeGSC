@@ -3,6 +3,7 @@
 // Only a verified local launch may receive a tested badge. Never read these
 // results from imported plugin data or a server's stored configuration.
 const windows = new Map([
+  ['risingworld', [339010, 'partial', 'Windows build 27483588 created a world and quit cleanly. A listener did not match the private address and port plan. Check network isolation before launching. Player joins and recovery are unverified.']],
   ['zps', [17505, 'tested', 'Zombie Panic! Source loaded zps_cinema on loopback and quit cleanly. Player polling is disabled after Windows exits during active checks. Player counts and multiplayer joins are unverified.']],
   ['hl2dm', [232370, 'tested', 'Half-Life 2 Deathmatch loaded dm_lockdown. Local console status confirmed the host, loopback port and 0 of 2 slots. One quit released the lock and listeners. UDP queries and client joins remain unverified.']],
   ['dods', [232290, 'tested', 'Day of Defeat Source loaded dod_anzio. Local console status confirmed the host, loopback port and 0 of 2 slots. One quit released the lock and listeners. UDP queries and client joins remain unverified.']],

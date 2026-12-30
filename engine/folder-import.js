@@ -111,6 +111,43 @@ async function copyTree(source, destination) {
   };
 }
 
+// These dedicated depots ship without one or more required setup files.
+// Check fixed, catalogue-owned paths before copying gigabytes into staging.
+// The normal validation of the private copy remains authoritative.
+const setup = new Map([
+  ['Automobilista2', [1338040, ['server.cfg'], 'Prepare server.cfg with a loopback bind, HTTP disabled and consecutive host, query and Steam ports.']],
+  ['BT', [1026340, ['config_player.xml', 'serversettings.xml', 'nodegsc-saves/Multiplayer/'],
+    'Prepare config_player.xml, private serversettings.xml and the nodegsc-saves/Multiplayer folder.']],
+  ['CoreKeeper', [1963720, ['keeper/'], 'Create a private keeper folder in the selected Core Keeper server directory.']],
+  ['SCPSL', [996560, ['hoster_policy.txt', 'AppData/'], 'Complete the LocalAdmin setup. Check hoster_policy.txt and the local AppData folder for the selected port.']],
+  ['Windrose', [4129620, ['R5/ServerDescription.json'], 'Prepare R5/ServerDescription.json with a private password and both proxy addresses on loopback.']],
+  ['Riftbreaker', [4114030, ['bin/config.cfg'], 'Prepare bin/config.cfg in the dedicated server folder before importing.']],
+]);
+
+async function checkSetup(folder, profile) {
+  const rule = setup.get(profile.code);
+  if (!rule || profile.appId !== rule[0] || profile.id !== profile.code.toLowerCase()) return;
+  for (const key of rule[1]) {
+    const parts = key.split('/');
+    const file = parts.pop();
+    let cursor = folder;
+    try {
+      for (const part of parts) {
+        cursor = path.join(cursor, part);
+        check((await stat(cursor)).isDirectory(), unsafe);
+      }
+      if (file) {
+        const info = await stat(path.join(cursor, file));
+        check(info.isFile() && info.nlink === 1n, unsafe);
+        check(info.size > 0n, rule[2]);
+      }
+    } catch (err) {
+      if (err.code === 'ENOENT') throw new ImportError(rule[2]);
+      throw err;
+    }
+  }
+}
+
 function nuclearDawn(profile) {
   return profile?.folderFallback === true && profile.id === 'nucleardawn' &&
     profile.code === 'NuclearDawn' && profile.appId === 111710 && profile.family === 'source' &&
@@ -131,6 +168,7 @@ async function stageImport({ root, folder, profile, progress, validate, branch }
   check(separate(target, source) && separate(source, target),
     'Choose a game folder separate from the managed instance.');
   await emptyTarget(target, fallback);
+  await checkSetup(source, profile);
   const parent = path.dirname(target);
   const stage = await fs.mkdtemp(path.join(parent, '.lwc-install-'));
   const identity = await stat(stage);
