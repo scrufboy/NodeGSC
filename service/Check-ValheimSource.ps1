@@ -275,7 +275,7 @@ if($PSBoundParameters.ContainsKey('HandoffPort')){
     try{
         if($Slot -ne 2 -or $ServerPath -or $SaveDirectory){throw 'Unsupported source.'}
         [void](Assert-ValheimPlain $exe)
-        if((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -cne '911AF52E21F85EB5CD0F0F78DB8068486478775AA19BDE265E416EEB8B6E4D9D'){throw 'Installation changed.'}
+        if((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -cne 'F618503D6798C8E85453214222A6794D0644498F474EF173E79B31D7980792B7'){throw 'Installation changed.'}
         Assert-ValheimHandoffStopped $approved $HandoffPort
         $report=Get-ValheimSourceSummary $approved (Split-Path -Parent $local.saveRoot) 2 $local.saveRoot
         if($report.GameRunning -or $report.ManagerOpen -or $report.OccupiedPorts.Count -or
