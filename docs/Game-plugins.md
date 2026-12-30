@@ -45,7 +45,7 @@ See the [Pavlov dedicated server instructions](https://pavlovwiki.com/index.php?
 
 - The two Project Zomboid B42 entries share the managed launcher. Valheim keeps its separate Steam and crossplay settings. The credential is added at launch and excluded from previews.
 - Terraria uses `-nogns` for direct TCP, a save directory and an explicit world path. The restored Windows world passed a [local relaunch](Dedicated-games.md#terraria-on-windows). An existing world is never passed the new-world generator. A missing primary file beside recovery files stops startup for review.
-- Insurgency keeps the map and game mode separate. Rising World reserves the preceding port and disables its HTTP server, RCON and plugin exposure. [Rising World](Frontier-games.md#rising-world-trial) opened two wildcard UDP sockets despite its loopback setting. Use an isolated network.
+- Insurgency keeps the map and game mode separate. It [reserves TCP without listening](Source-games.md) at the game port and requests UDP on loopback. Rising World reserves the preceding port and disables its HTTP server, RCON and plugin exposure. [Rising World](Frontier-games.md#rising-world-trial) opened two wildcard UDP sockets despite its loopback setting. Use an isolated network.
 - The [Outworlder dedicated package](https://steamdb.info/app/1738800/config/) uses Steam app 1738800 and Outworlder.exe. The original entry referenced its parent game and contained a placeholder file path. Public depot availability remains unconfirmed.
 
 ## Conversion and test coverage

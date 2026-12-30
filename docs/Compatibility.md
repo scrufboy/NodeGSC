@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **24 profiles passed isolated Windows tests on 23 distinct adapters.** The remaining 75 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **25 profiles passed isolated Windows tests on 24 distinct adapters.** The remaining 74 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -23,7 +23,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [Zombie Panic! Source](Source-games.md#zombie-panic-source) loaded the map and stopped on loopback. Player polling is disabled. Counts, password enforcement and client joins remain unverified.
 - [Team Fortress 2](Source-games.md#additional-windows-trials) passed separate 32-bit and 64-bit tests. Each server loaded ctf_2fort with 24 slots and quit cleanly.
 - [Left 4 Dead 2](Source-games.md#additional-windows-trials) passed the four-slot co-op launch, private console check and clean shutdown on loopback.
-- [Additional Source trials](Source-games.md#additional-windows-trials) confirmed Broadway and a clean quit in No More Room in Hell after aligning Steam runtime libraries. Insurgency opened a non-loopback listener.
+- [Additional Source trials](Source-games.md#additional-windows-trials) confirmed Broadway and a clean quit in No More Room in Hell after aligning Steam runtime libraries. Insurgency passed startup and a clean quit with TCP reserved and all observed listeners on loopback. The console omitted the loaded map, so the player count remains unknown.
 - [Automobilista 2](Arena-games.md) loaded a private Sports Play configuration, bound the UDP game port on loopback and accepted Ctrl+C. The configuration was restored byte for byte and loaded again. A race and player joins remain untested.
 - [Rising World](Frontier-games.md#rising-world-trial) still bound two UDP sockets to all interfaces with matching loopback settings and launch arguments. One quit released the process and ports. Use an isolated network.
 - [Terraria](Dedicated-games.md#terraria-on-windows) loaded the restored world with `-nogns` on direct TCP. Only a loopback listener was present. A single exit saved the world and released the port.
@@ -93,7 +93,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | HumanitZ | `HumanitZ` | Local import | Experimental |
 | Hurtworld | `Hurtworld` | Local import | Experimental |
 | Hytale | `Hytale` | Local import | Experimental |
-| Insurgency | `INS` | SteamCMD | Experimental, partial test, check network isolation |
+| Insurgency | `INS` | SteamCMD | Tested locally, protected TCP port |
 | Insurgency: Sandstorm | `INSS` | SteamCMD | Experimental |
 | Left 4 Dead 2 | `L4D2` | SteamCMD | Tested locally |
 | Longvinter | `Longvinter` | Local import | Experimental |

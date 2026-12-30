@@ -159,7 +159,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   async function start(id, {
     file, args = [], cwd, lockRoot = cwd, env = {}, stopLine, stopSignal,
-    timeoutMs = 30000, redact = [], crossplay = false, zomboid = false, requestStop, gmod, goldsrc, srcds, launcherJob,
+    timeoutMs = 30000, redact = [], crossplay = false, zomboid = false, requestStop, gmod, goldsrc, srcds, launcherJob, reserveTcp,
   }) {
     if (closing) throw new Error('The supervisor is shutting down.');
     if (active.has(id)) throw new Error('Server already running.');
@@ -197,7 +197,16 @@ function createSupervisor({ onExit = () => {} } = {}) {
     const childEnv = environment(env);
     const secrets = [...new Set(redact.filter(Boolean))];
     const lock = acquire(lockRoot, id);
-    let child;
+    let child, guard;
+    if (reserveTcp) {
+      try {
+        guard = await reserveTcp();
+        if (!guard.held() || closing || active.has(id) || !lock.owns()) throw Error();
+      } catch {
+        try { await guard?.release(); } finally { lock.release(); }
+        throw Object.assign(Error('Cannot reserve the Insurgency TCP port. Startup cancelled.'), {expose:true});
+      }
+    }
     try {
       child = launcherJob ? require('./launcher-job').spawnLauncher(file,cwd,childEnv) : useTerminal
         ? require('./terminal').spawnTerminal(file, args, { cwd, env: childEnv, gmod:privateQuit?gmod:null, goldsrc:privateQuit&&goldsrc===true })
@@ -205,7 +214,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
           cwd, env: childEnv, stdio: operator ? 'inherit' : 'pipe', shell: false, detached: false, windowsHide: !(windowClose || operator),
         });
     } catch {
-      lock.release();
+      try { await guard?.release(); } finally { lock.release(); }
       throw new Error('Unable to launch the server executable.');
     }
     // These servers detach their consoles after startup. Never route a stop
@@ -254,6 +263,15 @@ function createSupervisor({ onExit = () => {} } = {}) {
           // The process is live. Keep supervising it even if the disk filled.
           log(entry, 'manager', 'Unable to record PID. Verify lock before restarting.');
         }
+        if (guard) {
+          const lost = () => {
+            if (entry.exited || active.get(id)!==entry || entry.stopping) return;
+            log(entry, 'manager', 'TCP reservation lost. Requesting graceful shutdown.');
+            stop(id).catch(()=>log(entry, 'manager', 'Verify the server manually. Graceful shutdown was not confirmed.'));
+          };
+          if (guard.held()) guard.lost.then(lost, lost);
+          else lost();
+        }
         log(entry, 'manager', 'Process started.');
         resolve(status(id));
       });
@@ -261,7 +279,18 @@ function createSupervisor({ onExit = () => {} } = {}) {
         log(entry, 'manager', 'Process error.');
         // Spawn failure also emits close. Only release ownership there.
       });
-      child.once('close', (code, signal) => {
+      child.once('close', async (code, signal) => {
+        entry.exited = true;
+        // Keep ownership until the reservation is gone so immediate restarts
+        // cannot race a delayed helper exit.
+        let unbound = true;
+        if (guard) {
+          try { await guard.release(); }
+          catch {
+            unbound = false;
+            log(entry, 'manager', 'TCP port release could not be confirmed.');
+          }
+        }
         active.delete(id);
         // A failed launcher monitor is not evidence that its descendants stopped.
         const released = launcherJob && spawned && (code!==0||signal) ? false : lock.release();
@@ -270,7 +299,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
         const exit = { expected: Boolean(entry.stopping)||(operator&&released&&code===0&&!signal), code, signal };
         record.lastExit = { ...exit, at: now() };
         log(entry, 'manager', 'Process closed.');
-        finish({ released, clean: code === 0 && !signal });
+        finish({ released, clean: unbound && code === 0 && !signal });
         if (!spawned) {
           reject(new Error('Unable to launch the server executable.'));
           return;
@@ -300,6 +329,11 @@ function createSupervisor({ onExit = () => {} } = {}) {
       return status(id);
     }
     if (entry.stopping) return entry.stopping;
+    if (entry.exited) {
+      const {released, clean}=await entry.done;
+      if (!released || !clean) throw Error('Could not confirm a clean server exit.');
+      return status(id);
+    }
     // On Windows Node maps SIGINT to abrupt termination. Never use it there.
     if (entry.requestStop) {
       // The adapter checks ownership before sending its fixed stop request.

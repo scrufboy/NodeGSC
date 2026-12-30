@@ -247,6 +247,7 @@ test('converted templates supply Source and HLDS settings in the established man
     else argv.push('-ip','127.0.0.1','-port','41007','-strictportbind','-nomaster');
     if (code==='GMOD') argv.push('-noaddons','-noworkshop','-noconclr');
     if (code==='NMRIH') argv.push('-nocrashdialog');
+    if (code==='INS') argv.push('-nohltv','-steamport','41009','+ip','127.0.0.1','+clientport','41008');
     if (['INS','NMRIH','TF2','TF2_64bit','ZPS','L4D2'].includes(code)) argv.push('+servercfgfile','node-gsc.cfg');
     argv.push('+sv_lan','1');
     if (code==='GMOD') argv.push('+hide_server','1');
@@ -257,6 +258,36 @@ test('converted templates supply Source and HLDS settings in the established man
     argv.push('+map',...map);
     assert.deepEqual(spec.args,argv,code);
   }
+});
+
+test('Insurgency reserves adjacent client and Steam ports, with SourceTV disabled and a fixed address', async t => {
+  const {def, options} = fixture(t, 'INS');
+  const {reservation} = require('../engine/plugin-games');
+  const {profiles} = require('../engine/games');
+  const {settings, createManager} = require('../engine/manager');
+  const profile = profiles.find(p=>p.id==='ins');
+  assert.deepEqual(reservation(profile,44060),[44060,44061,44062]);
+  assert.equal(profile.transport,'both');
+  const launchAt = port => launch({...options,server:{...options.server,port,ip:'0.0.0.0',clientport:42,steamport:43}},def);
+  const {args}=launchAt(65533);
+  const value=key=>args[args.indexOf(key)+1];
+  assert.equal(value('-ip'),'127.0.0.1');
+  assert.equal(value('+ip'),value('-ip'));
+  assert.equal(value('-port'),'65533');
+  assert.equal(value('+clientport'),'65534');
+  assert.equal(value('-steamport'),'65535');
+  assert.equal(args.filter(x=>x==='-nohltv').length,1);
+  assert.equal(args.some(x=>['-usercon','+tv_port','-insecure','-nosteam','+sv_setsteamaccount'].includes(x)),false);
+  assert.equal(value('+sv_lan'),'1');
+  assert.deepEqual(args.slice(-3),['+map','market','skirmish']);
+  assert.throws(()=>launchAt(65534),/valid game port/);
+  const input={...options.server,world:'QA',port:44060};
+  assert.throws(()=>settings({...input,port:65534}),/consecutive ports/);
+  const manager=await createManager({home:path.dirname(options.cwd),read:()=>null,write:()=>{},timers:false});
+  t.after(()=>manager.close());
+  await manager.act({action:'create',...input});
+  await assert.rejects(manager.act({action:'create',...input,name:'Collision',port:44062}),/overlaps/);
+  await manager.act({action:'create',...input,name:'Adjacent',port:44063});
 });
 
 test('rejects a changed game, host, port, slot count, map or unreviewed template option', t => {

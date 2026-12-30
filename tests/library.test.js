@@ -25,11 +25,11 @@ test('only witnessed Windows runs are marked tested and all other trials have a 
   const {bundled} = await collect();
   const list = new Map(profiles.map(game=>[game.id,game.trial]));
   const tested = bundled.filter(p=>list.get(p.adapter)?.result==='tested').map(p=>p.code).sort();
-  assert.deepEqual(tested, ['Automobilista2','CS','CSCZ','CSS','DMC','DOD','DODS','GMOD','HL2DM','HLOF','L4D2','NMRIH','ProjectZomboid','ProjectZomboid42','RCC','TF2','TF2_64bit','TFC','Terraria','UNT','VTS','Valheim','ValheimCrossplay','ZPS']);
+  assert.deepEqual(tested, ['Automobilista2','CS','CSCZ','CSS','DMC','DOD','DODS','GMOD','HL2DM','HLOF','INS','L4D2','NMRIH','ProjectZomboid','ProjectZomboid42','RCC','TF2','TF2_64bit','TFC','Terraria','UNT','VTS','Valheim','ValheimCrossplay','ZPS']);
   const outcomes = bundled.map(p=>list.get(p.adapter)?.result);
   const codes=result=>bundled.filter(p=>list.get(p.adapter)?.result===result).map(p=>p.code).sort();
   assert.deepEqual(codes('failed'),[]);
-  assert.deepEqual(codes('partial'),['INS','RisingWorld']);
+  assert.deepEqual(codes('partial'),['RisingWorld']);
   assert.equal(outcomes.filter(r=>!r).length,73);
   for (const info of list.values()) {
     if (!info) continue;

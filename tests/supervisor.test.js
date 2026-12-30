@@ -75,6 +75,38 @@ function fixture(t) {
   return { cwd, supervisor, options, lock, exits, has };
 }
 
+test('TCP reservation blocks launch if unavailable, stays through stop and releases on failure', async t=>{
+  const {supervisor,options,lock,cwd}=fixture(t);
+  let releases=0;
+  const reserveTcp=async()=>({held:()=>true,lost:new Promise(()=>{}),release:async()=>{releases++;}});
+  await assert.rejects(supervisor.start('alpha',{...options,reserveTcp:async()=>{throw Error('busy');}}),/Cannot reserve/);
+  assert.equal(fs.existsSync(lock),false);
+  await assert.rejects(supervisor.start('alpha',{...options,file:path.join(cwd,'missing.exe'),reserveTcp}),/Unable to launch/);
+  assert.equal(releases,1);
+  assert.equal(fs.existsSync(lock),false);
+  await supervisor.start('alpha',{...options,reserveTcp});
+  assert.equal(releases,1);
+  await supervisor.stop('alpha');
+  assert.equal(releases,2);
+  assert.equal(fs.existsSync(lock),false);
+});
+
+test('loss of a TCP reservation requests a normal stop of the owning process',async t=>{
+  const {supervisor,options,has,lock}=fixture(t);
+  const {promise,resolve}=Promise.withResolvers();
+  let held=true,released=false;
+  const reserveTcp=async()=>({held:()=>held,lost:promise,release:async()=>{released=true;}});
+  await supervisor.start('alpha',{...options,reserveTcp});
+  await waitUntil(()=>has('ready'));
+  held=false;
+  resolve();
+  await waitUntil(()=>!supervisor.status('alpha').running);
+  assert.ok(has('TCP reservation lost'));
+  assert.ok(released);
+  assert.equal(supervisor.status('alpha').lastExit.code,0);
+  assert.equal(fs.existsSync(lock),false);
+});
+
 test('launch, console, redaction, isolation, exclusive lock and graceful stop', async t => {
   const { supervisor, options, cwd, exits, lock, has } = fixture(t);
   const prior = process.env.STRAPI_ADMIN_FAKE_KEY;

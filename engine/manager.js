@@ -234,7 +234,17 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     if(def.pluginCode==='hldm')require('./plugin-games').prepareHalfLife(launch.cwd,def);
     if(def.nativeSourceConsole)require('./source-games').prepareSource(launch.cwd,def,s.name);
     const consoleGame={name:s.name,port:s.port,slots:s.slots,map:def.map};
-    await supervisor.start(s.id,{...launch,zomboid:s.game==='zomboid',goldsrc:def.family==='goldsrc',
+    // Insurgency opens an all-interface TCP console even with a loopback IP.
+    // Reserve that TCP port without listening. Gameplay uses UDP.
+    const reserveTcp=s.game==='ins'?async()=>{
+      const guard=await require('./ins-port').reserveInsTcp(s.port);
+      if(closing){
+        await guard.release();
+        throw Error('Manager is closing.');
+      }
+      return guard;
+    }:undefined;
+    await supervisor.start(s.id,{...launch,reserveTcp,zomboid:s.game==='zomboid',goldsrc:def.family==='goldsrc',
       gmod:s.game==='gmod'?consoleGame:null,srcds:def.nativeSourceConsole?consoleGame:null,
       crossplay:s.game==='valheim-crossplay'?s.name:false});
     if(practice(s)) required(status(s).running,'The practice server exited unexpectedly.');

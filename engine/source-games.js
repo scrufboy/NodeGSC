@@ -22,6 +22,7 @@ function define(code, expected, gameDir, map, slots, maxSlots, options = {}) {
   return Object.freeze({
     id: code.toLowerCase(), code, name, appId, gameDir, map,
     ...(code === 'NuclearDawn' ? { folderFallback: true } : {}),
+    ...(code === 'INS' ? { portSpan: 3 } : {}),
     nativeSourceConsole: customConfig || ['CSS','DODS','HL2DM','NuclearDawn'].includes(code),
     serverConfig: customConfig ? 'node-gsc.cfg' : 'server.cfg',
     family: gold ? 'goldsrc' : 'source', arch: options.bin ? 'x64' : 'ia32',
@@ -30,7 +31,7 @@ function define(code, expected, gameDir, map, slots, maxSlots, options = {}) {
     shutdown: Object.freeze({ win32: 'conpty', linux: 'unsupported' }),
     executable: Object.freeze({ win32: file, linux: 'unsupported' }),
     required: Object.freeze(required),
-    description: (code === 'INS' ? 'Use an isolated network. A Windows test opened a non-loopback socket on ' : 'Requests loopback hosting on ') + map + '. ' +
+    description: (code === 'INS' ? 'Use an isolated network. Reserve three consecutive ports. Node GSC holds TCP without listening on the game port to prevent a wildcard listener. TCP administration is unavailable. Requests loopback UDP for ' : 'Requests loopback hosting on ') + map + '. ' +
       (code === 'L4D2' ? 'Co-op has four player slots. ' : '') +
       (gold?'Stop requests quit through the verified HLDS console. ':'Stop sends quit to the private console. ') +
       'Use a unique password visible to local process inspection.',
@@ -225,7 +226,7 @@ function launch({ cwd, server, password }, definition) {
       name.toLowerCase().includes(password.toLowerCase())) {
     throw Error('Set a distinct 8–64 character game credential.');
   }
-  if (!Number.isSafeInteger(port) || port < 1024 || port > 65534) throw Error('Choose a valid game port.');
+  if (!Number.isSafeInteger(port) || port < 1024 || port > 65536 - (def.portSpan || 2)) throw Error('Choose a valid game port.');
   if (!Number.isSafeInteger(slots) || slots < 1 || slots > def.maxSlots) {
     throw Error('Match slots to the game limit of ' + def.maxSlots + '.');
   }
@@ -238,6 +239,12 @@ function launch({ cwd, server, password }, definition) {
   }
   if (def.code === 'GMOD') args.push('-noaddons', '-noworkshop', '-noconclr');
   if (def.code === 'NMRIH') args.push('-nocrashdialog');
+  if (def.code === 'INS') {
+    // Keep the engine's IP setting aligned with the validated plugin bind.
+    // Disable SourceTV and give the client and Steam distinct reserved ports.
+    // The supervisor also holds TCP at the base port before spawn.
+    args.push('-nohltv', '-steamport', String(port + 2), '+ip', recipe.ip, '+clientport', String(port + 1));
+  }
   // Keep vendor server.cfg files intact. Select a separate configuration
   // before the first map loads.
   if (def.serverConfig !== 'server.cfg') args.push('+servercfgfile', def.serverConfig);
