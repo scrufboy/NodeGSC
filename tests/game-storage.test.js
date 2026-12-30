@@ -54,6 +54,48 @@ async function fixture(t) {
   return { root, stage, instance };
 }
 
+test('Steam inventory reads are bounded and advisory progress counts only files and bytes', async t => {
+  const { root, stage } = await fixture(t);
+  const large = Buffer.alloc(4 * 1024 * 1024 + 31, 0x52);
+  await put(game(stage, 'big.bin'), large);
+  await put(game(stage, 'blank.bin'), '');
+  const reads = [];
+  const open = fs.open;
+  t.mock.method(fs, 'open', async (file, ...args) => {
+    const fd = await open(file, ...args);
+    const stream = fd.createReadStream.bind(fd);
+    fd.createReadStream = options => {
+      reads.push([path.basename(file), options.highWaterMark]);
+      return stream(options);
+    };
+    return fd;
+  });
+  let clock = 0;
+  t.mock.method(performance, 'now', () => (clock += 100));
+  const events = [[], []];
+  const progress = index => sample => {
+    events[index].push({ ...sample, clock });
+    if (index === 0) throw Error('synchronous progress error');
+    return Promise.reject(Error('asynchronous progress error'));
+  };
+  const totals = await markStock(stage, { profile, progress: progress(0) });
+  assert.deepEqual(await adoptSteamStage(stage, root, profile, { progress: progress(1) }), totals);
+  for (const rows of events) {
+    assert.ok(rows.length > 1);
+    const final = rows.at(-1);
+    assert.deepEqual(final, { clock: final.clock, files: totals.files, bytes: totals.size });
+    rows.forEach((row, i) => {
+      assert.deepEqual(Object.keys(row).sort(), ['bytes', 'clock', 'files']);
+      if (!i) return;
+      assert.ok(row.bytes >= rows[i-1].bytes && row.files >= rows[i-1].files);
+      if (row !== final) assert.ok(row.clock - rows[i-1].clock >= 500);
+    });
+  }
+  assert.deepEqual(reads.filter(([name]) => name === 'big.bin').map(([, n]) => n), [1048576, 1048576]);
+  assert.ok(reads.every(([name, n]) => n > 0 && n <= (name === 'big.bin' ? 1048576 : 65536)));
+  assert.deepEqual(await fs.readFile(game(root, 'big.bin')), large);
+});
+
 test('a disposable Steam tree moves intact, with two independent hash passes and no file copy', async t => {
   const { root, stage } = await fixture(t);
   const identity = await fs.stat(game(stage), { bigint: true });

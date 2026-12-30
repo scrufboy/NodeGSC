@@ -98,10 +98,34 @@ async function writeManifest(file, raw) {
   await fs.writeFile(file, raw, { flag: 'wx', mode: 0o600, flush: true });
 }
 
-async function hashFile(file) {
-  return handleFile(file, async fd => {
+// No extra walk to estimate totals. Count streamed bytes, including a large
+// file still in flight, and only count a file after its identity checks pass.
+function scanProgress(progress) {
+  if (typeof progress !== 'function') return;
+  let bytes = 0, files = 0, next = performance.now() + 500;
+  function publish(final = false) {
+    const now = performance.now();
+    if (!final && now < next) return;
+    next = now + 500;
+    try { Promise.resolve(progress({ files, bytes })).catch(() => {}); }
+    catch { /* Notifications cannot change the verification result. */ }
+  }
+  return {
+    read(length) { bytes += length; publish(); },
+    checked() { files++; },
+    finish() { publish(true); },
+  };
+}
+
+async function hashFile(file, meter) {
+  return handleFile(file, async (fd, stat) => {
     const hash = createHash('sha256');
-    for await (const chunk of fd.createReadStream({ autoClose: false })) hash.update(chunk);
+    // At most four readers per scan. Avoid large buffers for small assets.
+    const highWaterMark = stat.size >= 1048576n ? 1024 * 1024 : Math.max(1, Math.min(65536, Number(stat.size)));
+    for await (const chunk of fd.createReadStream({ autoClose: false, highWaterMark })) {
+      hash.update(chunk);
+      meter?.read(chunk.length);
+    }
     return hash.digest('hex');
   });
 }
@@ -112,8 +136,9 @@ async function copyFile(file, to, stat) {
 }
 
 // Deterministic pre-order, independent of locale. Paths are relative to base.
-async function scan(base, { into, include = () => true, skipMarker = false } = {}) {
+async function scan(base, { into, include = () => true, skipMarker = false, progress } = {}) {
   const entries = [];
+  const meter = scanProgress(progress);
   async function walk(dir, rel) {
     const names = (await fs.readdir(dir)).sort();
     check(new Set(names.map(name => name.toLowerCase())).size === names.length,
@@ -135,7 +160,9 @@ async function scan(base, { into, include = () => true, skipMarker = false } = {
         if (stat.isDirectory()) return { path: key, dir: true };
         if (!include(key)) return;
         if (into) await copyFile(src, path.join(into, key), stat);
-        return { path: key, size: Number(stat.size), sha256: await hashFile(src) };
+        const sha256 = await hashFile(src, meter);
+        meter?.checked();
+        return { path: key, size: Number(stat.size), sha256 };
       }));
       const failure = results.find(result=>result.status==='rejected');
       if (failure) throw failure.reason;
@@ -150,6 +177,7 @@ async function scan(base, { into, include = () => true, skipMarker = false } = {
     }
   }
   await walk(await folder(base), '');
+  meter?.finish();
   return entries;
 }
 
@@ -388,12 +416,12 @@ async function writeStock(game, entries) {
     JSON.stringify({ version: 1, entries, checksum: digest(data) }));
 }
 
-async function markStock(root, { validate, profile } = {}) {
+async function markStock(root, { validate, profile, progress } = {}) {
   const base = await offline(root);
   const game = await folder(path.join(base, 'game'));
   if (saveLayout(profile) === 'installation') {
     check(isInstallStage(base), 'A fresh installation stage is required.');
-    const entries = await scan(game);
+    const entries = await scan(game, { progress });
     check(!entries.some(e => e.path.toLowerCase() === STOCK), 'Unexpected installation stock marker.');
     const files = entries.filter(e => !e.dir);
     check(files.some(e => e.size > 0), 'No installation files found.');
@@ -402,7 +430,7 @@ async function markStock(root, { validate, profile } = {}) {
     await writeManifest(path.join(game, STOCK), installationMarker(profile, 'staged', initial));
     return totals(files);
   }
-  const entries = (await scan(game, { include: key => isStockPath(key, profile === 'unturned') })).filter(e => !e.dir);
+  const entries = (await scan(game, { include: key => isStockPath(key, profile === 'unturned'), progress })).filter(e => !e.dir);
   check(entries.some(e => !isFactoryDefault(e.path)), 'No distributable game files found.');
   // Check the exact set that will be copied, before publishing a stock marker.
   if (validate) await validate(entries);
@@ -441,7 +469,7 @@ function isInstallStage(root) {
 // Only the installer owns a disposable Steam stage. A fresh whole-game
 // install can move that tree instead of copying its payload. Imports and
 // ordinary distribution must keep their source and still use distribute().
-async function adoptSteamStage(stage, root, profile) {
+async function adoptSteamStage(stage, root, profile, { progress } = {}) {
   const def = require('./games').profiles.find(p => p.id === profile);
   check(def?.storage === 'installation' && !def.manual && def.appId,
     'A whole-installation Steam profile is required.');
@@ -471,7 +499,7 @@ async function adoptSteamStage(stage, root, profile) {
     check(sameDirectory(sourceId, await inspect(next)), 'Moved installation changed.');
     // Rehash in its new location, including defaults, receipts and empty
     // directories. A changed marker cannot replace the pinned inventory.
-    const entries = await scan(next, { skipMarker: true });
+    const entries = await scan(next, { skipMarker: true, progress });
     check(digest(JSON.stringify(entries)) === initial &&
       await installationIdentity(next, profile, 'staged') === initial,
       'Installation files differ from their verified inventory.');

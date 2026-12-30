@@ -245,7 +245,7 @@ test('legacy stable is immutable and needs no lookup, then tracks the first avai
 test('a fresh Windows Steam Source install adopts its private stage without copying', {
   skip: process.platform !== 'win32',
 }, async t => {
-  const { options, root, response, dir, runs, clean } = setup(t);
+  const { options, root, response, dir, runs, events, clean } = setup(t);
   options.profile = profiles.find(p => p.id === 'nmrih');
   response.app = options.profile.appId;
   // Inert x86 headers, without code, loaded only by the static Source validator.
@@ -262,12 +262,15 @@ test('a fresh Windows Steam Source install adopts its private stage without copy
   response.binary = image(false);
   response.media = {
     'bin/engine.dll': image(true), 'bin/dedicated.dll': image(true), 'nmrih/bin/server.dll': image(true),
-    'nmrih/gameinfo.txt': 'fixture', 'nmrih/maps/nmo_chinatown.bsp': 'VBSP' + '0'.repeat(1200),
+    'nmrih/gameinfo.txt': 'fixture', 'nmrih/maps/nmo_chinatown.bsp': 'VBSP' + '0'.repeat(1048576),
     'steamapps/appmanifest_317670.acf': '"AppState" { "appid" "317670" "StateFlags" "4" "buildid" "123" }',
   };
   t.mock.method(fs.promises, 'copyFile', async () => assert.fail('Unexpected payload copy'));
   const result = await install(options);
   assert.equal(result.files, 8);
+  assert.ok(events.includes('Verifying staged files · 8 files · 1.0 MiB read'));
+  assert.ok(events.includes('Rechecking moved files · 8 files · 1.0 MiB read'));
+  assert.ok(events.every(message => !/chinatown|nmrih|sensitive|[\\/]/i.test(message)));
   assert.equal(ready(root), true);
   assert.equal(JSON.parse(read(path.join(dir, receiptName))).buildId, '123');
   assert.equal(JSON.parse(read(path.join(dir, '.lwc-stock.json'))).state, 'installed');

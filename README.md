@@ -1,6 +1,6 @@
 # Node GSC
 
-Node Game Server Control · Public beta · 0.1.0-beta.6 · Windows x64
+Node Game Server Control · Public beta · 0.1.0-beta.7 · Windows x64
 
 Node GSC is a local desktop manager for dedicated game servers. Electron runs the Node.js supervisor and a React interface. Each instance keeps its game files, saves and backups separate.
 

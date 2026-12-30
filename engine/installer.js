@@ -287,7 +287,9 @@ async function install({ root, profile, steam, progress, branch: input, verifySt
     check(complete(destination, game), 'SteamCMD did not supply the required game files.');
     await recordBuild(destination, game, branch, expectedBuild, previousBuild);
     notify('Verifying staged files.');
-    await markStock(stage, { profile: game.id, validate(entries) {
+    const report = phase => ({ files, bytes }) =>
+      notify(phase + ' · ' + files + ' files · ' + (bytes / 1048576).toFixed(1) + ' MiB read');
+    await markStock(stage, { profile: game.id, progress: report('Verifying staged files'), validate(entries) {
       if (game.id === 'unturned') {
         const unity = process.platform === 'win32' ? 'Unturned_Data' : 'Unturned_Headless_Data';
         const files = new Set(entries.filter(file => file.size > 0).map(file => file.path));
@@ -304,7 +306,9 @@ async function install({ root, profile, steam, progress, branch: input, verifySt
         'SteamCMD did not supply Project Zomboid server media scripts.');
     } });
     notify('Applying verified files while preserving instance data.');
-    if (!existing && game.storage === 'installation') return await adoptSteamStage(stage, root, game.id);
+    if (!existing && game.storage === 'installation') {
+      return await adoptSteamStage(stage, root, game.id, { progress: report('Rechecking moved files') });
+    }
     return await distribute(stage, root,{profile:game.id});
   } finally {
     const current = await fsp.lstat(stage, { bigint: true });
