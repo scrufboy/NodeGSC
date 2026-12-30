@@ -25,7 +25,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [Left 4 Dead 2](Source-games.md#additional-windows-trials) passed the four-slot co-op launch, private console check and clean shutdown on loopback.
 - [Additional Source trials](Source-games.md#additional-windows-trials) confirmed Broadway and a clean quit in No More Room in Hell after aligning Steam runtime libraries. Insurgency opened a non-loopback listener.
 - [Automobilista 2](Arena-games.md) loaded a private Sports Play configuration, bound the UDP game port on loopback and accepted Ctrl+C. The configuration was restored byte for byte and loaded again. A race and player joins remain untested.
-- [Rising World](Frontier-games.md#rising-world-trial) created a world and quit cleanly. The listener check failed before readiness.
+- [Rising World](Frontier-games.md#rising-world-trial) still bound two UDP sockets to all interfaces with matching loopback settings and launch arguments. One quit released the process and ports. Use an isolated network.
 - [Terraria](Dedicated-games.md#terraria-on-windows) loaded the restored world with `-nogns` on direct TCP. Only a loopback listener was present. A single exit saved the world and released the port.
 - Synthetic storage tests cover every catalogue row. They recover the selected scope for 91 whole installations, four data folders and one Unturned Servers folder. Three games with external saves explicitly refuse managed recovery.
 - [Seven profiles require an operator](Attended-games.md). Save and exit in the game window. These profiles have no scheduled restart or unattended startup. Three have external saves and require independent backups.

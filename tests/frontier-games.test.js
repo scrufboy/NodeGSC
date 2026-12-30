@@ -68,7 +68,9 @@ function fixture(t, id) {
   if (project) put(project + '/Content/Paks/world.pak');
   if (id === 'cubicodyssey') put(cubic + '.sample');
   if (id === 'nightingale') put('NWX/Config/ExampleServerSettings.ini');
-  if (id === 'risingworld') put('UnityPlayer.dll');
+  if (id === 'risingworld') {
+    for (const file of ['UnityPlayer.dll','GameAssembly.dll','Data/globalgamemanagers']) put(file);
+  }
   if (id === 'scum') put(scum, '[General]\r\nscum.ServerName=Test Realm\r\nscum.MaxPlayers=4\r\nscum.ServerPassword=' + pwd);
   if (id === 'windrose') put(windrose, JSON.stringify({
     Version: 1, DeploymentId: 'synthetic', ServerDescription_Persistent: {
@@ -120,6 +122,53 @@ for (const [id, args] of Object.entries(expected)) {
     assert.throws(() => f.run());
   });
 }
+
+test('Rising World agrees on loopback and port in both settings and launch arguments', t => {
+  const f = fixture(t, 'risingworld'), file = 'server.properties';
+  assert.match(f.def.description,/wildcard UDP sockets on the base port and a dynamic port/);
+  assert.match(f.def.description,/dynamic loopback TCP listener/);
+  const plan = f.run({port:44220});
+  const raw = f.read(file);
+  assert.ok(raw.includes('Server_IP=127.0.0.1\r\n') && raw.includes('Server_Port=44221\r\n'));
+  assert.equal(raw.includes('Server_QueryPort'),false);
+  assert.equal(raw.includes(pwd),false);
+  for (const line of raw.trim().split('\r\n')) assert.ok(plan.args.includes('+'+line),line);
+  const custom = '# private\r\nExtraProperty='+pwd+'=more\r\n'+raw.replace('Server_NoAbort=True\r\n','');
+  f.put(file,custom);
+  f.run({port:44220});
+  assert.equal(f.read(file),custom);
+  assert.throws(()=>f.run({port:44250}),/Server_Port=44251/);
+  for(const value of [custom.replace('127.0.0.1','0.0.0.0'),custom.replace('127.0.0.1',''),
+    custom.replace('Server_IP','server_ip'),custom.replace('Server_Port','Other'),
+    custom+'server_ip=127.0.0.1\n',custom+'server_port='+pwd+'\n',custom+'junk\n',
+    ...['Server_Visible','Server_WebserverEnabled','RCON_Enabled','Server_RestartEnabled',
+      'Server_WebserverExposePlugins','Server_EnablePortCheck'].map(key=>custom.replace(key+'=False',key+'=True')),
+    custom.replace('Server_Input=True','Server_Input=False')]){
+    f.put(file,value);
+    assert.throws(()=>f.run({port:44220}),err=>err.expose&&err.message.includes(file)&&!err.message.includes(pwd));
+    assert.equal(f.read(file),value);
+  }
+});
+
+test('Rising World refuses incomplete Unity copies, locked instances and linked settings', t => {
+  const f = fixture(t,'risingworld');
+  const file = f.at('server.properties');
+  for(const key of ['GameAssembly.dll','Data/globalgamemanagers','UnityPlayer.dll']){
+    fs.unlinkSync(f.at(key));
+    assert.equal(f.valid(),false);
+    assert.throws(()=>f.run());
+    f.put(key);
+  }
+  for(const marker of ['.lwc-process.lock','.lwc-switch']){
+    fs.writeFileSync(path.join(f.root,marker),'held');
+    assert.throws(()=>f.run(),/locked/);
+    fs.unlinkSync(path.join(f.root,marker));
+  }
+  assert.equal(fs.existsSync(file),false);
+  f.run();
+  fs.linkSync(file,path.join(f.data,'hardlink'));
+  assert.throws(()=>f.run());
+});
 
 test('Cubic Odyssey seeds only a missing private lobby, then preserves owner settings', t => {
   const f = fixture(t, 'cubicodyssey');

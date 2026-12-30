@@ -26,7 +26,7 @@ const definitions = Object.freeze([
   define('Nightingale', 3796810, 'NWX/Binaries/Win64/NWXServer-Win64-Shipping.exe', 7777, 6, 6,
     'Loopback realm. The first joining player can import realms. Stop sends Ctrl+C.'),
   define('RisingWorld', 339010, 'RisingWorldServer.exe', 4254, 16, 64,
-    'Unity server. Reserve the base port and use the next port for local play. Web queries, RCON and automatic restarts are disabled. Stop sends quit.', { transport: 'both' }),
+    'Use an isolated network. Even with loopback requested, Windows opened wildcard UDP sockets on the base port and a dynamic port, plus a dynamic loopback TCP listener. The game uses base + 1. Keep visibility, HTTP and RCON off in server.properties. Offline LAN play requires the in-game host. Stop sends quit.', { transport: 'both' }),
   define('SCUM', 3792580, 'SCUM/Binaries/Win64/SCUMServer.exe', 7777, 64, 64,
     'Import a password-protected server. Network listener. Match the name and slots in ServerSettings.ini. Reserve three ports. Stop sends Ctrl+C.',
     { manual: true, portSpan: 3 }),
@@ -124,7 +124,9 @@ function inspect(dir, def) {
   switch (def.id) {
     case 'cubicodyssey': local.file(cubic + '.sample'); break;
     case 'nightingale': local.file('NWX/Config/ExampleServerSettings.ini'); break;
-    case 'risingworld': local.file('UnityPlayer.dll'); break;
+    case 'risingworld':
+      for (const key of ['UnityPlayer.dll', 'GameAssembly.dll', 'Data/globalgamemanagers']) local.file(key);
+      break;
     case 'scum': local.file(scum); break;
     case 'shatterline': local.file(playlist); break;
     case 'windrose': local.file(windrose); break;
@@ -222,6 +224,41 @@ function windroseSettings(local, { name, port, slots }) {
     'Set both Windrose addresses in ServerDescription_Persistent to 127.0.0.1 (DirectConnectionProxyAddress and P2pProxyAddress).');
 }
 
+// The Unity server reads server.properties even when it receives command
+// line overrides. Keep network settings consistent in both places. The
+// web query port is derived from Server_Port and is disabled here.
+function risingSettings(local, port) {
+  const file = path.join(local.folder(''), 'server.properties');
+  const expected = {
+    Server_IP: '127.0.0.1', Server_Port: String(port + 1), Server_Visible: 'False',
+    Server_WebserverEnabled: 'False', Server_WebserverExposePlugins: 'False',
+    RCON_Enabled: 'False', Server_RestartEnabled: 'False', Server_Input: 'True',
+    Server_EnablePortCheck: 'False', Server_NoAbort: 'True',
+  };
+  if (!stat(file)) {
+    const lines = Object.entries(expected).map(([key,value]) => key + '=' + value + '\r\n');
+    fs.writeFileSync(file, lines.join(''), { flag: 'wx', mode: 0o600, flush: true });
+  }
+  const settings = new Map();
+  for (const line of local.read('server.properties').split(/\r\n?|\n/)) {
+    if (/^\s*(?:#|;|$)/.test(line)) continue;
+    const item = /^\s*([\w.-]+)\s*=(.*)$/.exec(line);
+    if (!item || settings.has(item[1].toLowerCase())) {
+      throw Object.assign(Error('Check server.properties for malformed or duplicate settings.'), {expose:true});
+    }
+    settings.set(item[1].toLowerCase(), {key:item[1], value:item[2].trim()});
+  }
+  for (const [key,value] of Object.entries(expected)) {
+    const current = settings.get(key.toLowerCase());
+    // Server_NoAbort is a documented optional override absent from stock
+    // templates. Never assume an absent network control means disabled.
+    if (!current && key === 'Server_NoAbort') continue;
+    if (current?.key !== key || current.value.toLowerCase() !== value.toLowerCase()) {
+      throw Object.assign(Error('Set ' + key + '=' + value + ' in server.properties before starting Rising World.'), {expose:true});
+    }
+  }
+}
+
 function launch({ cwd, server }, definition) {
   const def = trusted(definition);
   check(server && (!server.game || server.game === def.id), 'Frontier game mismatch.');
@@ -245,6 +282,7 @@ function launch({ cwd, server }, definition) {
         '-ini:Game:[/Script/Engine.GameSession]:MaxPlayers=' + slots]);
     case 'risingworld':
       // The plugin reserves the base port and keeps HTTP, RCON and visibility off.
+      risingSettings(local,port);
       return quit(require('./game-ports').plan('risingworld',{
         name,port,ip:'127.0.0.1',maxPlayers:slots,map:world,
       }));
