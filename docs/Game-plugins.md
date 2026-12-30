@@ -44,7 +44,7 @@ See the [Pavlov dedicated server instructions](https://pavlovwiki.com/index.php?
 - Half-Life Deathmatch needs its own `valve` game installation with Crossfire. HLDS is Steam app 90. The game ID is 70. The manager checks the existing ID and creates a missing `steam_appid.txt` in the private instance only at startup. It refuses conflicting IDs.
 
 - The two Project Zomboid B42 entries share the managed launcher. Valheim keeps its separate Steam and crossplay settings. The credential is added at launch and excluded from previews.
-- Terraria now receives a save directory and an explicit world path. An existing world is never passed the new-world generator. A missing primary file beside recovery files stops startup for review.
+- Terraria uses `-nogns` for direct TCP, a save directory and an explicit world path. The restored Windows world passed a [local relaunch](Dedicated-games.md#terraria-on-windows). An existing world is never passed the new-world generator. A missing primary file beside recovery files stops startup for review.
 - Insurgency keeps the map and game mode separate. Rising World reserves the preceding port and disables its HTTP server, RCON and plugin exposure. Both still need a private-network trial.
 - The [Outworlder dedicated package](https://steamdb.info/app/1738800/config/) uses Steam app 1738800 and Outworlder.exe. The original entry referenced its parent game and contained a placeholder file path. Public depot availability remains unconfirmed.
 

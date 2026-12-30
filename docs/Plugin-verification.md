@@ -1,5 +1,7 @@
 # Plugin verification
 
+Windows startup checks cover all 99 bundled profiles and all 190 Windows plugin entries. Each route rejected a start without game files, rejected a second instance on the same port and detected an occupied loopback socket. The Linux-only Pavlov entry has separate file and argument checks. These checks do not start game binaries.
+
 This snapshot covers 191 converted recipes. Each archive matched its published byte count and SHA-256. The native tests rendered every argument template and checked its adapter association. Use **Game profiles → Game plugins** to check real server files.
 
 On 2026-12-30 UTC, anonymous Steam metadata supplied public build IDs for **155 of 160** entries with a Steam ID. The other 31 use folder-based setups without an application ID. A listed build is evidence of a published version. Download permission, executable compatibility and server readiness are separate checks.
@@ -8,7 +10,7 @@ The 94 mapped entries use existing server profiles. See the [live Windows result
 
 ## Windows server trials
 
-18 of 191 plugin entries have passed a local start and normal shutdown through their mapped server. These overlap the 99 bundled profiles. Both Project Zomboid entries select the same runtime. The client join path is untested. In the desktop app, select **Plugin details → Plugin tested locally** to find these entries.
+19 of 191 plugin entries have passed a local start and normal shutdown through their mapped server. These overlap the 99 bundled profiles. Both Project Zomboid entries select the same runtime. The client join path is untested. In the desktop app, select **Plugin details → Plugin tested locally** to find these entries.
 
 | Plugin | Observed locally |
 | --- | --- |
@@ -25,6 +27,7 @@ The 94 mapped entries use existing server profiles. See the [live Windows result
 | No More Room in Hell | Broadway loaded with the matched Valve runtime. Console reported 0 of 8 players. All five sockets stayed on loopback and one quit released them. |
 | Project Zomboid | Both plugins resolved to the same Build 42.23.0 server. It saved, quit, restored 78 files, relaunched on loopback and saved and quit again. Steam hosting was disabled. |
 | Ricochet | rc_arena loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count. |
+| Terraria | Windows 1.4.6.2 loaded a restored world with -nogns. Ten follow-up checks found only one TCP listener on loopback. One exit saved the world and released the process, port and lock. |
 | Team Fortress 2 | The 32-bit server loaded ctf_2fort with 0 of 24 players on build 27630350. Only loopback sockets opened and one quit stopped the server cleanly. |
 | Team Fortress 2 64bit | The first quit timed out and a separate normal stop recovered the server. On repeat, build 27630350 loaded ctf_2fort on loopback at 0 of 24 players. A single quit released all sockets and the lock in 7.6 seconds. |
 | Team Fortress Classic | 2fort loaded on loopback. The console reported 0 of 2 players. One quit released the game process, lock and ports. |
@@ -162,7 +165,7 @@ The 94 mapped entries use existing server profiles. See the [live Windows result
 | Palworld | `palworld` | Attended | SteamCMD | 2394010 | 27406539 |
 | Pavlov VR | `pavlov` | Linux runner | SteamCMD | 622970 | 27518692 |
 | Pirates, Vikings and Knights II | `pvkii` | Attended | SteamCMD | 17575 | 24661910 |
-| PixArk | `pixark` | Attended | SteamCMD | 824360 | 27640806 |
+| PixArk | `pixark` | Attended | SteamCMD | 824360 | 27776636 |
 | Planes Of Pain | `plainsofpain` | `PlanesOfPain` | Folder | 2227360 | 26641755 |
 | Post Scriptum | `ps` | `PS` | SteamCMD | 746200 | 21989442 |
 | Primal Carnage: Extinction | `primalcarnage` | Attended | SteamCMD | 336400 | 27581397 |
@@ -191,7 +194,7 @@ The 94 mapped entries use existing server profiles. See the [live Windows result
 | Smalland | `smalland` | Attended | SteamCMD | 808040 | 22695080 |
 | Soldat | `soldat` | Attended | SteamCMD | 638500 | 5004116 |
 | Sons Of The Forest | `sonsoftheforest` | Attended | SteamCMD | 2465200 | 20228410 |
-| Soulmask | `soulmaskdlc` | `Soulmask` | SteamCMD | 3017310 | 27644454 |
+| Soulmask | `soulmaskdlc` | `Soulmask` | SteamCMD | 3017310 | 27775439 |
 | Space Engineers | `se` | `SE` | SteamCMD | 298740 | 26815074 |
 | Squad | `sq` | `SQ` | SteamCMD | 403240 | 27578323 |
 | StarMade | `starmade` | Attended | Folder | 244770 | 23896204 |

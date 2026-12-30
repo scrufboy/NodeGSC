@@ -8,7 +8,7 @@ Use a separate, trusted copy for each instance. Windows private consoles require
 
 | Profile | Windows installation | Port and access | World and backup scope | Stop request |
 | --- | --- | --- | --- | --- |
-| Terraria | Import the directory containing `TerrariaServer.exe` | TCP and UDP 7777, join password. Check the firewall. | Small world created as `NodeGSCData/<World>.wld` if missing. Full installation backup. | `exit` |
+| Terraria | Import the directory containing `TerrariaServer.exe` | TCP 7777 on loopback with `-nogns`. Reserve UDP too. Use a join password. | Small world created as `NodeGSCData/<World>.wld` if missing. Full installation backup. | `exit` |
 | Factorio | Import a licensed standalone Windows build with `bin/x64/factorio.exe` | UDP 34197, loopback | Supply `saves/<World>.zip` before importing. Full installation backup. | `/quit` |
 | Vintage Story | Windows x64 server and matching .NET runtime | TCP and UDP 42420, loopback | `NodeGSCData/Saves/`, including SQLite companion files. Full installation backup. | `/stop` |
 | Rust | Steam 258550 | UDP 28015 and 28016, loopback | The world field selects `server/<World>/`. Full installation backup. | `quit` |
@@ -23,15 +23,15 @@ The ports shown are defaults. The manager reserves consecutive ports, so choose 
 
 We imported the Windows files from the [official dedicated server](https://terraria.org/) package 1462. The first launch stopped with a missing assembly. With [Microsoft XNA 4.0 Refresh](https://www.microsoft.com/en-us/download/details.aspx?id=27598) available in the private test installation, two fresh instances generated small worlds and shut down through the manager. Neither dependency is included in Node GSC.
 
-The server opened one TCP listener and two UDP sockets on the requested port. At least one socket used a wildcard address despite the loopback argument. Review inbound access before launching. The manager now checks both transports for port conflicts.
+The original test opened one TCP listener and two UDP sockets on the requested port. At least one used a wildcard address despite the loopback argument. The first recovery restored the 2,991,308-byte world with its original SHA-256 digest.
 
-A 22-file snapshot and a 13,619,917-byte ZIP were created after shutdown. Restoring the snapshot recovered a missing 2,991,308-byte world with its original SHA-256 digest and retained the intervening change in a safety snapshot. The trial stopped before relaunching the restored world. Client joins and network isolation remain unverified.
+**Retest with direct TCP.** The plugin now adds [`-nogns`](https://forums.terraria.org/index.php?threads/linux-dedicated-server-crash-on-startup-dllnotfoundexception-for-gns_wrapper-v1-4-6.152689/) once. On Windows 1.4.6.2, Node GSC made a 20-file snapshot and a 12,492,695-byte ZIP. Restoring the world preserved the intervening change in a safety snapshot. The restored world started with one TCP listener on loopback. Ten follow-up checks found no UDP or wildcard sockets. One `exit` saved the world and released the process, lock and port. The new backup file matched the restored world's hash. No client joined.
 
 ## Setup notes and references
 
 ### Windows imports
 
-- **Terraria** uses the [dedicated server parameters](https://terraria.wiki.gg/wiki/Guide%3ASetting_up_a_Terraria_server) to select a world file, capacity, password, ban list and disabled automatic port forwarding. The [IP argument](https://terraria.wiki.gg/wiki/Command-line_parameters) requests loopback. **Do not assume local-only access.** The Windows trial observed wildcard sockets. Use a distinct game password because local process inspection can reveal the argument. The [server console reference](https://terraria.wiki.gg/wiki/Server) describes the save behavior of exit.
+- **Terraria** uses the [dedicated server parameters](https://terraria.wiki.gg/wiki/Guide%3ASetting_up_a_Terraria_server) to select a world file, capacity, password, ban list and disabled automatic port forwarding. The [IP argument](https://terraria.wiki.gg/wiki/Command-line_parameters) requests loopback. Check listeners again after changing the server version. Node GSC keeps both transports reserved for versions that ignore `-nogns`. Use a distinct game password because local process inspection can reveal the argument. The [server console reference](https://terraria.wiki.gg/wiki/Server) describes the save behavior of exit.
 - **Factorio** uses [headless multiplayer](https://wiki.factorio.com/Multiplayer) from the Windows game distribution. The catalogue’s game ID 427520 does not grant access. The adapter selects an existing archive, supplies [explicit config, bind and settings arguments](https://wiki.factorio.com/Command_line_parameters), sets the [write directory](https://forums.factorio.com/viewtopic.php?t=49550) to the isolated copy and requests [clean server termination](https://wiki.factorio.com/Console). Use a clean portable tree without player login data. Generated launch settings in the separate data folder are rebuilt on each start.
 
 ### Vintage Story on Windows

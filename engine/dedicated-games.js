@@ -284,10 +284,10 @@ function terraria({ cwd, server, password }) {
     }), 'Game files missing. Restore the selected Terraria world before starting.');
     param.push('-autocreate', '1', '-worldname', server.world);
   }
-  // Keep both transports reserved. The stock IP option does not establish
-  // that every 1.4.6 socket is local. UPnP controls router forwarding only.
+  // Request direct TCP without the 1.4.6 GameNetworkingSockets transport.
+  // Keep both transports reserved in case an imported build ignores the flag.
   const approved = ['-ip', loopback, '-savedirectory', saves, '-world', file, ...param,
-    '-port', String(server.port), '-players', String(server.slots), '-banlist', banlist, '-noupnp'];
+    '-port', String(server.port), '-players', String(server.slots), '-nogns', '-banlist', banlist, '-noupnp'];
   const rendered = require('./game-ports').plan('terraria', {
     serverFiles: cwd, map: server.world, ip: loopback, port: server.port, maxPlayers: server.slots, param,
   });

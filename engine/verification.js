@@ -21,7 +21,7 @@ const windows = new Map([
   ['gmod', [4020, 'tested', 'Garry’s Mod passed Windows startup, private console status, clean shutdown, full restore and relaunch. UDP queries and multiplayer joins remain unverified.']],
   ['dmc', [90, 'tested', 'Deathmatch Classic loaded dmc_dm2 on loopback and exited cleanly from its own Windows console. Player queries and multiplayer joins remain unverified.']],
   ['zomboid', [380870, 'tested', 'Local only · this PC passed two Build 42.23.0 launches, saves, clean stops and a 78-file recovery. Both entries use this adapter. Steam hosting and client joins are untested.']],
-  ['terraria', [null, 'partial', 'The Windows server generated two worlds, shut down and passed offline restore. It opened wildcard sockets. Check the firewall before launching.']],
+  ['terraria', [null, 'tested', 'Windows 1.4.6.2 loaded a restored world with -nogns. Ten follow-up checks found only one TCP listener on loopback. One exit saved the world and released the process, port and lock.']],
   ['dod', [90, 'tested', 'Day of Defeat loaded dod_anzio on the first Windows start with game ID 30. Loopback and a clean quit passed. No client joined.']],
   ['hlof', [90, 'tested', 'Opposing Force loaded op4_bootcamp on the first Windows start with game ID 50. Loopback and a clean quit passed. No client joined.']],
   ['cscz', [90, 'tested', 'Counter-Strike Condition Zero loaded de_dust2_cz on the first Windows start with game ID 80. Loopback and a clean quit passed. No client joined.']],

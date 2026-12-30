@@ -108,6 +108,8 @@ test('Terraria places the world and bans in the installation and never writes a 
   assert.equal(value(spec.args, '-banlist'), path.join(cwd, 'NodeGSCData', 'banlist.txt'));
   assert.equal(value(spec.args, '-autocreate'), '1');
   assert.ok(spec.args.includes('-noupnp'));
+  assert.equal(spec.args.filter(arg => arg === '-nogns').length, 1);
+  assert.ok(!spec.args.some(arg => ['-steam', '-lobby'].includes(arg)));
   assert.deepEqual(fs.readdirSync(path.join(cwd, 'NodeGSCData')), []);
   options.password = 'invalid --arg';
   assert.throws(run);
@@ -129,7 +131,7 @@ test('Terraria renders only controlled plugin fields and rejects a modified laun
   const original = plan.mock.calls[1].result;
   assert.ok(!original.includes('-pass') && !original.includes(options.password));
   for (const changed of [[...original, '-steam'], original.with(1, '0.0.0.0'), original.with(5, 'other.wld'),
-    original.with(-1, '-steam')]) {
+    original.with(-1, '-steam'), original.filter(arg => arg !== '-nogns'), [...original, '-nogns']]) {
     plan.mock.mockImplementationOnce(() => changed);
     assert.throws(run, /Terraria launch recipe/);
   }
@@ -150,7 +152,7 @@ test('Terraria loads a restored world without requesting generation or changing 
   fs.writeFileSync(bans, '');
   const plan = run();
   assert.deepEqual(plan.args, ['-ip', '127.0.0.1', '-savedirectory', path.join(cwd, 'NodeGSCData'), '-world', file,
-    '-port', '7777', '-players', '8', '-pass', options.password, '-banlist', bans, '-noupnp']);
+    '-port', '7777', '-players', '8', '-nogns', '-pass', options.password, '-banlist', bans, '-noupnp']);
   assert.equal(plan.stopSignal, 'CONPTY_EXIT');
   assert.equal(plan.stopLine, 'exit');
   assert.equal(fs.readFileSync(file, 'utf8'), 'synthetic world');

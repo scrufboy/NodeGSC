@@ -21,7 +21,7 @@ test('argument templates preserve token boundaries and omit absent groups',()=>{
 test('191 unique ports stay separate from the 99 server editions and preserve attribution',async()=>{
   const {ports,bundled}=await collect();
   assert.equal(ports.length,191);
-  assert.deepEqual(ports.filter(p=>p.launchEvidence).map(p=>p.code).sort(),["automobilista2","cs","cscz","dmc","dod","gmod","hivepzbeta","hl2dm","hlof","l4d2","nmrih","projectzomboid","rcc","tf2","tf2_64bit","tfc","vts","zps"]);
+  assert.deepEqual(ports.filter(p=>p.launchEvidence).map(p=>p.code).sort(),["automobilista2","cs","cscz","dmc","dod","gmod","hivepzbeta","hl2dm","hlof","l4d2","nmrih","projectzomboid","rcc","terraria","tf2","tf2_64bit","tfc","vts","zps"]);
   assert.equal(new Set(ports.map(p=>p.code)).size,191);
   assert.equal(bundled.length,99);
   assert.equal(ports.filter(p=>p.adapter&&!p.adapter.startsWith('port-')).length,94);
@@ -73,6 +73,7 @@ test('repairs preserve server paths, private settings and edition boundaries',()
   assert.equal(terraria[terraria.indexOf('-savedirectory')+1],'game/NodeGSCData');
   assert.ok(!terraria.includes('-autocreate'));
   assert.ok(terraria.includes('-noupnp'));
+  assert.equal(terraria.filter(arg=>arg==='-nogns').length,1);
   assert.ok(terraria.includes('game/NodeGSCData/Restored.wld'));
   assert.ok(plan('risingworld',{port:4500}).includes('+Server_Port=4501'));
   assert.ok(plan('arkse').some(token=>token.includes('?listen')));

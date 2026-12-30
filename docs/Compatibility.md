@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **23 profiles passed isolated Windows tests on 22 distinct adapters.** The remaining 76 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **24 profiles passed isolated Windows tests on 23 distinct adapters.** The remaining 75 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -26,7 +26,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [Additional Source trials](Source-games.md#additional-windows-trials) confirmed Broadway and a clean quit in No More Room in Hell after aligning Steam runtime libraries. Insurgency opened a non-loopback listener.
 - [Automobilista 2](Arena-games.md) loaded a private Sports Play configuration, bound the UDP game port on loopback and accepted Ctrl+C. The configuration was restored byte for byte and loaded again. A race and player joins remain untested.
 - [Rising World](Frontier-games.md#rising-world-trial) created a world and quit cleanly. The listener check failed before readiness.
-- [Terraria](Dedicated-games.md) generated two worlds, stopped cleanly and recovered a test world. The Windows server opened wildcard sockets despite its IP setting. Relaunch and private networking remain unverified.
+- [Terraria](Dedicated-games.md#terraria-on-windows) loaded the restored world with `-nogns` on direct TCP. Only a loopback listener was present. A single exit saved the world and released the port.
 - Synthetic storage tests cover every catalogue row. They recover the selected scope for 91 whole installations, four data folders and one Unturned Servers folder. Three games with external saves explicitly refuse managed recovery.
 - [Seven profiles require an operator](Attended-games.md). Save and exit in the game window. These profiles have no scheduled restart or unattended startup. Three have external saves and require independent backups.
 
@@ -135,7 +135,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Team Fortress 2 | `TF2` | SteamCMD | Tested locally |
 | Team Fortress 2 (64-bit) | `TF2_64bit` | SteamCMD | Tested locally |
 | Team Fortress Classic | `TFC` | SteamCMD | Tested locally |
-| Terraria | `Terraria` | Local import | Experimental, partial test, check firewall |
+| Terraria | `Terraria` | Local import | Tested locally, loopback |
 | The Forest | `TF` | Local import | Experimental |
 | The Riftbreaker | `Riftbreaker` | Local import | Experimental, operator, external saves |
 | Totally Accurate Battlegrounds | `TABG` | Local import | Experimental |
