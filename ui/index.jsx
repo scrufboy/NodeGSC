@@ -141,36 +141,60 @@ function Modal({label,children,close}){
  const dia=ref();effect(()=>{dia.current.showModal();},[]);
  return <dialog ref={dia} onCancel={e=>{e.preventDefault();close()}}><div className="strip"><h2>{label}</h2><button aria-label="Close dialog" className="bare" onClick={close}><X/></button></div>{children}</dialog>
 }
+function trialStatus(g,settings){
+ if(g.id==='practice')return null;
+ if(g.id==='zomboid'&&settings.zomboidMode!=='loopback')return 'Experimental · Steam hosting';
+ if(settings.branch&&settings.branch!=='public'&&settings.branch!==g.defaultBranch)return 'Experimental · alternate branch';
+ switch(g.trial?.result){
+  case 'tested':return 'Tested locally';
+  case 'failed':return 'Experimental · launch failed';
+  case 'partial':return 'Experimental · partial test';
+  default:return 'Experimental · awaiting live test';
+ }
+}
 function Editor({s,data,preset,save,close,busy,error}){
  const taken=new Set(data.servers.filter(x=>x.id!==s?.id).flatMap(x=>reservedPorts(game(data,x),x.port)));
  const initial=g=>({game:g.id,...(g.id==='zomboid'?{zomboidMode:'steam'}:{}),branch:g.defaultBranch||'',backupSchedule:'',world:'World'+(data.servers.length+1),name:'',port:sparePort(g,taken),slots:g.defaultSlots,schedule:'',backupOnStop:!g.externalSaves});
  const [v,set]=state(()=>s||initial(preset||data.games[0])), [next,preview]=state('');
  const profile=game(data,v),bounds=portBounds(profile),base=Number(v.port);
+ const status=trialStatus(profile,v);
+ const experimental=status?.startsWith('Experimental');
+ const [showAll,show]=state(()=>!!preset||!!s);
+ const [accepted,accept]=state(false);
+ const options=data.games.filter(g=>showAll||g.id==='practice'||g.trial?.result==='tested');
+ const needsConsent=!s&&experimental&&!accepted;
  const valid=Number.isInteger(base)&&base>=bounds.min&&base<=bounds.max;
  const fixed=profile.pluginCode&&profile.extraPorts.find(n=>taken.has(n));
  const conflict=valid&&reservedPorts(profile,base).find(n=>taken.has(n));
  const prop=k=>({value:v[k],onChange:e=>set({...v,[k]:e.target.value})});
  effect(()=>{let current=true;const timer=setTimeout(()=>api.act({action:'preview',schedule:v.schedule}).then(r=>{if(current)preview(r.next?'Next restart · '+stamp(r.next):'Manual restarts only')}).catch(e=>{if(current)preview(e.message)}),180);return()=>{clearTimeout(timer);current=false}},[v.schedule]);
- return <Modal label={s?'Server settings':'Add server'} close={close}><form className="editor" onSubmit={e=>{e.preventDefault();save(v)}}>
- <label>Game profile<select value={v.game} disabled={!!s} onChange={e=>set({...initial(data.games.find(g=>g.id===e.target.value)),name:v.name})}>{data.games.map(g=><option key={g.id} value={g.id}>{g.name}{g.id!=='practice'?(g.manual?' · local import':data.live?' · dedicated':' · configuration only'):''}</option>)}</select></label>
- <small>{game(data,v).description}</small>
+ return <Modal label={s?'Server settings':'Add server'} close={close}><form className="editor" onSubmit={e=>{e.preventDefault();if(!needsConsent)save(v)}}>
+ {!s&&!preset&&<label className="row"><input type="checkbox" checked={showAll} onChange={e=>{
+    show(e.target.checked);accept(false);
+    if(!e.target.checked&&profile.id!=='practice'&&profile.trial?.result!=='tested')set({...initial(data.games[0]),name:v.name});
+ }}/>Show experimental profiles</label>}
+ <label>Game profile<select value={v.game} disabled={!!s} onChange={e=>{accept(false);set({...initial(options.find(g=>g.id===e.target.value)),name:v.name})}}>{options.map(g=><option key={g.id} value={g.id}>{g.name}{g.id!=='practice'&&g.trial?.result!=='tested'?' · experimental':''}{g.id!=='practice'?(g.manual?' · local import':data.live?' · dedicated':' · configuration only'):''}</option>)}</select></label>
+ <small>{profile.description}</small>
+ {status&&<section className={'trial-info'+(experimental?' experimental':'')} aria-label="Windows test status">
+   <strong>{status}</strong>
+   <small>{profile.trial?.note||'Start with a disposable world. Verify the console, ports, saves and a clean stop before inviting players.'}</small>
+   {!s&&experimental&&<label className="row"><input type="checkbox" checked={accepted} onChange={e=>accept(e.target.checked)}/>Use this experimental configuration</label>}
+ </section>}
  {v.game==='risingworld'&&<div className="warning">
   <label className="row"><input type="checkbox" checked={v.allowRisingWorldNetwork===true}
     onChange={e=>set({...v,allowRisingWorldNetwork:e.target.checked})}/>Allow external networking for this Rising World server</label>
   <small>Rising World connects to Steam and opens UDP sockets on all network interfaces, including VPNs, even with server listing disabled. Permission covers manual, scheduled and automatic starts until you revoke it here. Existing server.properties settings will be preserved.</small>
  </div>}
- {game(data,v).trial?.result==='failed'&&<small className="warning">Launch failed during testing. {game(data,v).trial.note}</small>}
- {game(data,v).trial?.result==='partial'&&<small>Partial test · {game(data,v).trial.note}</small>}
  {game(data,v).storage==='installation'&&!game(data,v).externalSaves&&<small>Backups include all game files, saves and configuration. Use a new instance for version changes.</small>}
  {game(data,v).manual&&<small>Import a prepared server folder containing {game(data,v).executable.win32} after saving.</small>}
  {v.game==='zomboid'&&<>
-  <label>Hosting mode<select disabled={!!s} value={v.zomboidMode||'steam'} onChange={e=>set({...v,zomboidMode:e.target.value,slots:e.target.value==='loopback'?1:game(data,v).defaultSlots})}>
+  <label>Hosting mode<select disabled={!!s} value={v.zomboidMode||'steam'} onChange={e=>{accept(false);set({...v,zomboidMode:e.target.value,slots:e.target.value==='loopback'?1:game(data,v).defaultSlots})}}>
    <option value="steam">Steam</option><option value="loopback">Local only · this PC</option>
   </select></label>
   <small>{v.zomboidMode==='loopback'?'One slot on this PC. Steam, public listing, RCON and mods are disabled.':'Steam hosting still needs a live test.'} Create a new instance to change modes.</small>
  </>}
  {game(data,v).defaultBranch&&<small>Required Steam branch · {game(data,v).defaultBranch}</small>}
- {v.game!=='practice'&&!game(data,v).manual&&!game(data,v).defaultBranch&&<SteamBranch key={v.game} v={v} set={set} assigned={!!s} steam={data.steam}/>}
+ {v.game!=='practice'&&!game(data,v).manual&&!game(data,v).defaultBranch&&<SteamBranch key={v.game} v={v} set={next=>{accept(false);set(next)}} assigned={!!s} steam={data.steam}/>}
  <label>Server name<input autoFocus required maxLength={64} placeholder="Name this instance" {...prop('name')}/></label>
  <div className="fields"><label>World<input required disabled={!!s} {...prop('world')}/></label><label>Base port<input type="number" {...bounds} required {...prop('port')}/></label><label>Slots<input type="number" min="1" max={v.zomboidMode==='loopback'?1:game(data,v).maxSlots||254} readOnly={v.zomboidMode==='loopback'} required {...prop('slots')}/></label></div>
  {profile.pluginCode&&valid&&<small aria-label="Reserved ports">Reserved TCP/UDP {portLabel(profile,base)}</small>}
@@ -184,7 +208,7 @@ function Editor({s,data,preset,save,close,busy,error}){
  <div className="row">{[['Off',''],['Daily at 6 am','0 6 * * *'],['Every 6 hours','0 */6 * * *'],['Sundays','0 6 * * 0']].map(([l,a])=><button type="button" key={l} className={'compact '+(a===v.schedule?'on':'')} onClick={()=>set({...v,schedule:a,backupOnStop:a?true:v.backupOnStop})}>{l}</button>)}</div>
  <small>{next}</small></>}
  {error&&<div className="error">{error}</div>}
- <footer><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy||!valid||!!fixed||!!conflict}><Check/>{s?'Save settings':'Create server'}</button></footer>
+ <footer><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy||needsConsent||!valid||!!fixed||!!conflict}><Check/>{s?'Save settings':'Create server'}</button></footer>
  </form></Modal>
 }
 function App(){
@@ -252,17 +276,17 @@ function App(){
  const summary=<><div className="summary">
   <div><small><Cpu/>Tower CPU</small><strong>{percent(h?.cpuPercent)}</strong><Graph vals={history.map(x=>x.cpuPercent)}/></div>
   <div><small><MemoryStick/>Tower memory</small><strong>{mem(h?.memoryMB)} <i>/ {mem(h?.totalMB)}</i></strong><Graph kind="ram" vals={history.map(x=>x.memoryMB/x.totalMB*100)}/></div>
-  <div><small><Server/>Development</small><strong>{data.servers.filter(x=>x.running).length} <i>/ {data.servers.filter(x=>!x.archived).length} running</i></strong></div>
+  <div><small><Server/>Managed</small><strong>{data.servers.filter(x=>x.running).length} <i>/ {data.servers.filter(x=>!x.archived).length} running</i></strong></div>
   <div><small><Monitor/>External</small><strong>{h?extern.length:'—'} <i>read-only</i></strong></div>
  </div></>;
  const nav=(p,I)=><button key={p} className={page===p?'selected':''} onClick={()=>go(p)}><I/>{p}</button>;
  const backups=s&&<div className="card"><div className="strip"><b><HardDrive/>World backups</b><button onClick={()=>api.folder(s.id)}>Open folder</button>
- <button disabled={game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} onClick={()=>run('backup')}><Plus/>Back up now</button></div>
+ <button disabled={game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice'&&!s.offlineRecovery)} onClick={()=>run('backup')}><Plus/>Back up now</button></div>
  <p className="pad">{s.running?'Stop this server before taking or restoring a backup. ':''}Restore checks every file and saves the current world first.</p>
  {!!d.zips?.length&&<div className="zip"><ShieldCheck/> {d.zips.length} ZIP archives · {d.zips[0].name}</div>}
- {d.backups?.length?d.backups.map(x=>x.invalid?<div key={x.name} className="warning"><LockKeyhole/>Unreadable snapshot · {x.name} · Restore unavailable</div>:<div className="entry backup" key={x.name}><ShieldCheck/><div><strong>{stamp(x.createdAt)}</strong><small>{x.files} files · {x.size.toLocaleString()} bytes</small></div><button disabled={game(data,s).externalSaves||s.running||s.blocked||!!s.task||busy||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} onClick={()=>confirm('restore',{name:x.name},'Restore the world from '+stamp(x.createdAt)+'? A safety snapshot will preserve the current world first.')}>Restore</button></div>):<small className="pad">No backups recorded for this world.</small>}</div>;
+ {d.backups?.length?d.backups.map(x=>x.invalid?<div key={x.name} className="warning"><LockKeyhole/>Unreadable snapshot · {x.name} · Restore unavailable</div>:<div className="entry backup" key={x.name}><ShieldCheck/><div><strong>{stamp(x.createdAt)}</strong><small>{x.files} files · {x.size.toLocaleString()} bytes</small></div><button disabled={game(data,s).externalSaves||s.running||s.blocked||!!s.task||busy||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice'&&!s.offlineRecovery)} onClick={()=>confirm('restore',{name:x.name},'Restore the world from '+stamp(x.createdAt)+'? A safety snapshot will preserve the current world first.')}>Restore</button></div>):<small className="pad">No backups recorded for this world.</small>}</div>;
  const statusPanel=s&&<section className="card serverDetail">
- <div className="strip actions"><div><h2>{s.name}</h2><small>{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(s.zomboidMode==='loopback'?'This PC only':game(data,s).manual?'Local':s.branch||'public')+' · '+(game(data,s).transport==='both'?'TCP/UDP':(game(data,s).transport||'udp').toUpperCase())+' '+portLabel(game(data,s),s.port)}</small></div>
+ <div className="strip actions"><div><h2>{s.name}</h2><small>{s.game!=='practice'&&trialStatus(game(data,s),s)+' · '}{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(s.zomboidMode==='loopback'?'This PC only':game(data,s).manual?'Local':s.branch||'public')+' · '+(game(data,s).transport==='both'?'TCP/UDP':(game(data,s).transport||'udp').toUpperCase())+' '+portLabel(game(data,s),s.port)}</small></div>
  <div className="row">
  {archived?<button onClick={()=>run('recover')}>Return to servers</button>:<>
  {s.running&&['valheim','valheim-crossplay'].includes(s.game)&&<button disabled={busy||s.blocked||(s.game==='valheim-crossplay'&&!s.confirmed)} onClick={()=>api.join(s.id).then(ok=>{if(ok)say(ok)}).catch(e=>fail(e.message))}><Users/>{s.game==='valheim-crossplay'&&!s.confirmed?'Waiting for PlayFab':'Join details'}</button>}
@@ -271,25 +295,26 @@ function App(){
  {(data.live||game(data,s).manual)&&s.game!=='practice'&&!s.running&&<>
  {game(data,s).requiresPassword!==false&&<button disabled={busy||s.blocked} onClick={()=>open({type:'password',s})}>Password</button>}
  {(game(data,s).manual||(data.live&&game(data,s).folderFallback&&!s.branch))&&!s.installed&&<button disabled={busy||s.blocked||!!s.task||!data.portable} onClick={()=>run('importFolder')}>Import server folder</button>}
- {!game(data,s).manual&&(!s.installed||game(data,s).storage!=='installation')&&<button disabled={busy||s.blocked} onClick={()=>confirm(s.installed?'update':'install',{},'SteamCMD will download and validate a separate copy of '+game(data,s).name+' in development storage. Existing servers are outside this operation.')}>{s.installed?'Update':'Install'}</button>}</>}
+ {!game(data,s).manual&&(!s.installed||game(data,s).storage!=='installation')&&<button disabled={busy||s.blocked} onClick={()=>confirm(s.installed?'update':'install',{},'SteamCMD will download and validate a separate copy of '+game(data,s).name+' in this instance. Existing servers are outside this operation.')}>{s.installed?'Update':'Install'}</button>}</>}
  <button disabled={s.running||busy} title={s.running?'Stop before editing':'Edit server settings'} onClick={edit}><Settings2/>Edit</button></>}
  <button className="bare" title={expanded?'Show all servers':'Expand details'} onClick={()=>expand(!expanded)}>{expanded?<Minimize2/>:<Maximize2/>}</button></div></div>
  <div className="tabs">{['Console','Backups','Schedule','History'].map(p=><button className={p===tab?'sel':''} key={p} onClick={()=>choose(p)}>{p}</button>)}</div>
  {s.game!=='practice'&&game(data,s).storage!=='installation'&&!s.running&&s.installed&&data.servers.filter(x=>x.id!==s.id&&!x.running&&!x.archived&&x.game===s.game&&(x.branch||'')===(s.branch||'')&&x.installed).map(x=><button key={x.id} className="bare" onClick={()=>confirm('distribute',{source:x.id},'Copy verified stock files from '+x.name+' to '+s.name+'? Local configuration and world data are preserved.')}>Sync game files from {x.name}</button>)}
  {game(data,s).shutdown==='operator'&&<div className="warning">Save and exit from the server's own window before closing Node GSC. Automatic restarts are disabled.{game(data,s).externalSaves?' Use the game backup tools for external saves.':''}</div>}
  {s.game==='risingworld'&&s.allowRisingWorldNetwork===true&&<div className="warning">External networking allowed for Rising World. UDP sockets can be available on every interface. Stop the server and select Edit to revoke permission.</div>}
+ {s.offlineRecovery&&<small className="pad">Local backups and restores are available while SteamCMD is disconnected.</small>}
  {s.reason&&<div className="warning"><LockKeyhole/>{s.reason} {data.portable&&!data.steam&&!game(data,s).manual&&s.game!=='practice'&&<button onClick={()=>go('Preferences')}>Set up SteamCMD</button>}</div>}
  {tab==='Console'?<div className="split"><Console key={s.id} s={s} logs={d.logs||[]} run={run}/>
- <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Last backup" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt||s.latest)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
+ <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Last backup" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt||s.latest)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice'&&!s.offlineRecovery)} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
  :tab==='Backups'?backups:tab==='History'?<EventLog rows={d.events||[]}/>:<div className="pad"><Row k="Local time zone" v={data.zone}/><Row k="Restart schedule" v={s.schedule||'Manual only'}/><Row k="Next run" v={stamp(s.next)}/><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Offline backup" v={s.nextBackup?stamp(s.nextBackup):'Off'}/><Row k="Scheduled update" v={s.updateOnRestart?'Enabled':'Off'}/><Row k="Restart when empty only" v={s.deferIfPlayers?'Yes':'No'}/>
  <p>Schedules run while Node GSC is open. Missed jobs are recorded and skipped. Offline backups never stop a running game.</p>
  <div className="row"><button onClick={()=>open({type:'policy',s})} disabled={busy||archived||s.blocked||game(data,s).shutdown==='operator'}><CalendarClock/>Edit schedule</button>{!archived&&<button disabled={s.running} onClick={()=>confirm('archive',{},'Hide this server and suspend its schedule? All files stay in place.')}><Archive/>Archive</button>}</div></div>}
  </section>;
- return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>Node GSC</strong><label>BETA</label><span>Game Server Control</span><button className="bare" onClick={()=>api.tray()} title="Minimize to tray"><PanelBottomClose/>Tray</button></header>
+ return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>Node GSC</strong><label aria-label="Application version">v{data.version}</label><span>Game Server Control</span><button className="bare" onClick={()=>api.tray()} title="Minimize to tray"><PanelBottomClose/>Tray</button></header>
  <aside><h4>Workspace</h4>{pages.map(([p,I])=>nav(p,I))}
  <h4>On this tower</h4>
  <div className="hostlist">{h?<><div className="local"><span className={'dot '+(h.managerRunning?'ok':'')}/>WindowsGSM<small>{h.managerRunning?'Detected':'Not detected'}</small></div>{extern.map(x=><button key={x.pid} onClick={()=>go('Performance')}><span className="dot ok"/><div>{x.name}<small>PID {x.pid} · Read-only</small></div></button>)}</>:<small>Checking processes…</small>}</div>
- <div className="bottom">{nav('Preferences',Settings2)}<small>Local development · v0.1</small></div></aside>
+ <div className="bottom">{nav('Preferences',Settings2)}<small>{data.portable?'Windows x64 · Portable':'Local workspace'}</small></div></aside>
  <main><div className="top"><h1>{page}</h1><div className="row">{page==='Servers'&&<button className="bare" onClick={()=>{archive(!archived);expand(false)}}><Archive/>{archived?'Active servers':'Archived'}</button>}{['Servers','Game profiles'].includes(page)&&<button className="primary" onClick={()=>open({type:'create'})}><Plus/>Add server</button>}</div></div>
  {error&&!modal&&<div className="error">{error}<button className="bare" aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
  {page==='Servers'?<>
@@ -310,11 +335,11 @@ function App(){
  :page==='Readiness'?<Readiness/>:page==='Performance'?<>{summary}<div className="charts">{['cpu','ram'].map(k=><section key={k} className="card pad"><b>{k==='cpu'?'CPU utilization':'Physical memory'}</b><Graph big kind={k} vals={history.map(x=>k==='cpu'?x.cpuPercent:x.memoryMB/x.totalMB*100)}/><small>{history.length} recent samples · {k==='cpu'?percent(h?.cpuPercent):percent(h?.memoryMB/h?.totalMB*100)}</small></section>)}</div>
  <div className="card pad"><b><Monitor/>Local processes</b><Row k="Electron app · total working sets" v={mem(data.metrics.memoryMB)}/>{extern.map(p=><Row key={p.pid} k={p.name+' · PID '+p.pid+' · read-only'} v={percent(p.cpuPercent)+' CPU · '+mem(p.memoryMB)}/>)}<small>External process sample · {stamp(h?.sampledAt)} · refreshed every 20 seconds</small></div></>
  :<div className="card pad prefs"><b>Desktop preferences</b><Startup servers={data.servers}/><label><input type="checkbox" checked={dense} onChange={()=>{density(!dense);localStorage.setItem('density',!dense?'compact':'standard')}}/> Compact server rows</label><label><input type="checkbox" checked={slow} onChange={()=>{mode(!slow);localStorage.setItem('refresh',!slow?'slow':'normal')}}/> Lower refresh rate · every 6 seconds</label>
- <Row k="Environment" v={data.portable?'Portable preview':'Isolated development'}/><Row k="SteamCMD" v={data.steam?'Configured':'Unavailable'}/>
+ <Row k="Environment" v={data.portable?'Windows portable':'Isolated development'}/><Row k="SteamCMD" v={data.steam?'Configured':'Unavailable'}/>
  {data.portable&&<><p>Read installed WindowsGSM plugin metadata for this session. C# plugins stay on disk and are never executed.</p><button onClick={()=>api.profiles().then(result=>{if(result){loadLibrary(result);go('Game profiles');say(result.catalog.installedCount+' plugins found')}}).catch(e=>fail(e.message))}>Read plugins folder</button><p>Choose a dedicated local copy of SteamCMD for installing game files. The app checks Valve’s signature before each installation. Keep the tool separate from any other manager.</p><button onClick={()=>api.installer().then(async ok=>{if(ok){await refresh();say('SteamCMD verified')}}).catch(e=>fail(e.message))}>Choose SteamCMD</button></>}<Row k="External processes" v="Read-only"/><Row k="Discord alerts" v={data.discord?'Enabled':'Off'}/><button onClick={()=>go('Discord')}>Manage Discord and bot access</button><Row k="Application version" v={data.version}/><p>Use Tray in the title bar to leave servers running. Closing the app asks before stopping managed processes.</p></div>}
  </main>
  {msg&&<div className="toast" role="status"><Check/>{msg}</div>}
- {modal&&(modal.type==='policy'?<Modal label="Maintenance schedule" close={close}><Maintenance server={modal.s} data={data} error={error} busy={busy} close={close} save={v=>run('policy',v,modal.s)}/></Modal>:modal.type==='password'?<Modal label="Set development password" close={close}><form className="editor" onSubmit={e=>{e.preventDefault();run('password',{password:new FormData(e.target).get('secret')},modal.s)}}>
+ {modal&&(modal.type==='policy'?<Modal label="Maintenance schedule" close={close}><Maintenance server={modal.s} data={data} error={error} busy={busy} close={close} save={v=>run('policy',v,modal.s)}/></Modal>:modal.type==='password'?<Modal label="Set server password" close={close}><form className="editor" onSubmit={e=>{e.preventDefault();run('password',{password:new FormData(e.target).get('secret')},modal.s)}}>
  <label>{game(data,modal.s).passwordLabel}<input autoFocus type="password" name="secret" minLength={8} maxLength={64} required autoComplete="new-password"/></label>
  <p>Use 8–64 letters, numbers, underscores, periods or hyphens. Saved with Windows credential encryption. The game requires a launch argument visible to system administrators.</p>
  {error&&<div className="error">{error}</div>}<footer><button className="primary" disabled={busy}>Save password</button></footer></form></Modal>:['create','edit'].includes(modal.type)?<Editor s={modal.s} data={data} preset={modal.preset} close={close} busy={busy} error={error} save={v=>run(modal.type,v,modal.s)}/>:<Modal label={title(modal.action)+' '+(modal.targets?modal.targets.length+' servers':modal.s.name)} close={close}><div className="editor"><p>{modal.text||modal.targets.map(x=>x.name+' · '+status(x)).join(' / ')}</p>{modal.targets&&<small>Each target is checked in sequence. Ineligible operations are skipped and reported.</small>}{error&&<div className="error">{error}</div>}<footer><button onClick={close}>Cancel</button><button className="primary" disabled={busy} onClick={()=>modal.targets?bulk(modal.action,modal.targets):run(modal.action,modal.fields,modal.s)}>Confirm {modal.action}</button></footer></div></Modal>)}

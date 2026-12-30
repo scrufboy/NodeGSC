@@ -4,6 +4,7 @@ const { EventEmitter } = require('node:events');
 const os = require('node:os');
 const path = require('node:path');
 const { PassThrough } = require('node:stream');
+const EXIT_GRACE_MS = 100;
 
 function enabled() {
   // node-pty 1.1.0 falls back to winpty on older Windows builds. A fallback
@@ -85,7 +86,8 @@ function spawnTerminal(file, args, { cwd, env, gmod, goldsrc }) {
     child.stderr.end();
     // A lost transport alone isn't proof the game has stopped. Never release
     // ownership, allow a backup or launch again while the PID may still exist.
-    const check = () => {
+    let outlivedConsole = false;
+    const check = (afterGrace = false) => {
       if (!Number.isInteger(child.pid) || child.pid <= 0) return report();
       try {
         process.kill(child.pid, 0); // liveness only, never delivers a signal
@@ -96,12 +98,18 @@ function spawnTerminal(file, args, { cwd, env, gmod, goldsrc }) {
           // methods enumerate and terminate PIDs and are unsafe here.
           try { terminal._agent?.inSocket?.destroy(); } catch { /* child already exited */ }
           try { terminal._agent?._conoutSocketWorker?.dispose(); } catch { /* independent pipe cleanup */ }
-          child.emit('close', !streamError && Number.isInteger(exitCode) ? exitCode : null, null);
+          // A detached console's earlier success cannot attest to the game
+          // process's later exit. Keep a real failure code for diagnostics.
+          const known = !streamError && Number.isInteger(exitCode) && !(outlivedConsole && exitCode === 0);
+          child.emit('close', known ? exitCode : null, null);
           return;
         }
         report();
       }
-      setTimeout(check, 500).unref();
+      // Windows can still report the PID for a few milliseconds during
+      // normal teardown. After that grace, keep ownership until it is gone.
+      if (afterGrace) outlivedConsole = true;
+      setTimeout(() => check(true), afterGrace ? 500 : EXIT_GRACE_MS).unref();
     };
     check();
   });

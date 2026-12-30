@@ -1,10 +1,10 @@
 # Node GSC
 
-Node Game Server Control · Public beta · 0.1.0-beta.11 · Windows x64
+Node Game Server Control · Desktop release · 0.1.0 · Windows x64
 
 Node GSC is a local desktop manager for dedicated game servers. Electron runs the Node.js supervisor and a React interface. Each instance keeps its game files, saves and backups separate.
 
-Try the [portable Windows download](../../releases) or build from source. See the [99-profile compatibility table](docs/Compatibility.md) before choosing a game.
+Get the [portable Windows release](../../releases/latest) or build from source. See the [99-profile compatibility table](docs/Compatibility.md) before choosing a game.
 
 ## What the manager does
 
@@ -18,14 +18,17 @@ Try the [portable Windows download](../../releases) or build from source. See th
 - Review Valheim packages from [Gale and r2modman](docs/Mods.md) and select updates for a stopped instance. Optional monitoring compares the installed, staged and published versions.
 - See the [complete compatibility table](docs/Compatibility.md) for installation requirements, local server imports, and profiles with incomplete live testing.
 
-## Switching from Serves-U-Right
+## Upgrade from a beta or Serves-U-Right
 
-Stop managed servers cleanly and exit the old preview before opening `Node-GSC.exe`. The packaged beta uses the existing profile, server folders, saved Steam branch receipts and encrypted settings on the same Windows account. Keep those folders in place. Existing server names, custom alert templates and the Discord command `/sur` stay unchanged.
+Stop managed servers cleanly and exit the previous version. Extract the entire ZIP into a new directory and then open `Node-GSC.exe`. The Windows release uses the existing profile, server folders, saved Steam branch receipts and encrypted settings on the same Windows account. Keep those folders in place. Existing server names, custom alert templates and the Discord command `/sur` stay unchanged.
 
 Click **Tray** to hide the window while your games continue running. Exit identifies the servers managed by that window and asks before stopping them.
 
-## Included in this beta
+## Desktop support and experimental games
 
+- **Add server** starts with practice and locally tested adapters. **Show experimental profiles** includes the rest. The editor shows the Windows test result and asks for confirmation before creating an experimental configuration. Existing servers keep their settings.
+- You can back up and restore eligible stopped installations without reconnecting SteamCMD. Installation and updates still require the verified tool.
+- The Windows package is unsigned. Compare the ZIP with the SHA-256 checksums on the release page before running it.
 - Follow the [live-test queue for all 99 profiles](docs/Live-test-queue.md). See [GoldSrc startup](docs/HLDS.md) for the first-launch fix and [Terraria networking notes](docs/Dedicated-games.md) before hosting.
 - 99 profiles use 98 launch adapters. 33 profiles on 32 distinct adapters passed local Windows checks. 66 are experimental. The two Project Zomboid entries share one runtime.
 - [Seven attended profiles](docs/Attended-games.md) need a person at the game console. ASKA, Dragonhold and The Riftbreaker require separate backups of external saves.
@@ -72,7 +75,7 @@ The lockfile pins the packages. The setup enables installation scripts for esbui
 2. Choose a separate Valve-signed SteamCMD executable in the desktop interface to enable native installations. Allow enough disk space for a fresh staged game copy and backups.
 3. Create a new isolated instance. Use vacant ports and set a unique password. Keep production game directories separate. Check the log and verify a clean save and stop before inviting players.
 
-The source preview stores its profile, server data and backups in the Serves-U-Right/SourcePreview folder under your local application data directory. The packaged version uses Serves-U-Right/Preview. Keep both folders private. Existing servers and plugins stay outside this source tree.
+The source build stores its profile, server data and backups in the Serves-U-Right/SourcePreview folder under your local application data directory. The packaged version uses Serves-U-Right/Preview. Keep both folders private. Existing servers and plugins stay outside this source tree.
 
 The manager keeps its own snapshots and ZIPs inside the instance storage. Test a restore on a disposable world before relying on the backup. Cross-restoring these archives in WindowsGSM has not been verified.
 
@@ -84,4 +87,4 @@ This source package contains no game depots, SteamCMD, game saves, credentials, 
 
 ## License
 
-No open-source license has been selected for this preview. Third-party packages and game names remain subject to their respective licenses and rights.
+No open-source license has been selected for this release. Third-party packages and game names remain subject to their respective licenses and rights.

@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -22,6 +23,43 @@ test('native terminal is off until explicitly enabled', t => {
   optIn(t, '0');
   assert.equal(enabled(), false);
   assert.throws(() => spawnTerminal(process.execPath, [], { cwd: process.cwd(), env: {} }), /disabled/);
+});
+
+test('Windows console exit waits for the PID and rejects stale success after detachment', {
+  skip: process.platform !== 'win32' && 'Requires Windows ConPTY',
+}, t => {
+  optIn(t, '1');
+  if (!enabled()) return t.skip('Requires Windows build 18309+ and optional node-pty 1.1.0');
+  const pty = require('node-pty');
+  let terminal, alive;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(pty, 'spawn', () => {
+    terminal = Object.assign(new EventEmitter(), {
+      pid: 2147483602, onData() {}, onExit(cb) { this.once('exit', cb); },
+    });
+    return terminal;
+  });
+  t.mock.method(process, 'kill', (pid, signal) => {
+    assert.equal(pid, terminal.pid);
+    assert.equal(signal, 0);
+    if (!alive) throw Object.assign(new Error('Gone'), { code: 'ESRCH' });
+    return true;
+  });
+  for (const [code, lifetime, expected] of [[0, 0, 0], [0, 10, 0], [0, 120, null], [0, 2200, null], [7, 120, 7]]) {
+    const child = spawnTerminal(process.execPath, [], { cwd: process.cwd(), env: {} });
+    const closed = [];
+    child.on('close', (code, signal) => closed.push([code, signal]));
+    alive = lifetime !== 0;
+    terminal.emit('exit', { exitCode: code });
+    if (alive) {
+      assert.deepEqual(closed, []);
+      t.mock.timers.tick(lifetime);
+      assert.deepEqual(closed, []);
+      alive = false;
+      t.mock.timers.tick(500);
+    }
+    assert.deepEqual(closed, [[expected, null]]);
+  }
 });
 
 test('Windows private console delivers Ctrl+C to a synthetic child with no shell or forced exit', {

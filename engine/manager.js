@@ -191,6 +191,10 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     const running=supervisor.status(s.id,root(s));
     const blocked=!!(running.blocked || !fs.existsSync(root(s)) || fs.realpathSync.native(root(s))!==root(s) || fs.existsSync(path.join(root(s),'.lwc-switch')));
     const installed=practice(s)||(!blocked&&installer.ready(root(s)));
+    // Losing SteamCMD must not strand local saves. Ownership and storage are
+    // checked again at dispatch and by storage.offline before any file change.
+    const offlineRecovery=!live && installed && !blocked && !running.running && !s.archived &&
+      steamManaged(s) && !profile(s).externalSaves;
     let reason='';
     if (blocked) reason='Check the process lock or incomplete file operation.';
     else if (!practice(s)) {
@@ -201,7 +205,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       else if(['manual','unsupported'].includes(profile(s).shutdown)) reason='No verified graceful stop on this platform.';
       else if(profile(s).requiresPassword!==false&&!password(s)) reason='Set a private server password before starting.';
     }
-    return {...running,installed,blocked,reason,task:jobs.get(s.id)?.text||null,responding:running.running&&(practice(s)||running.confirmed||(!['valheim-crossplay','zomboid'].includes(s.game)&&Number.isInteger(players.get(s.id)))),
+    return {...running,installed,blocked,offlineRecovery,reason,task:jobs.get(s.id)?.text||null,responding:running.running&&(practice(s)||running.confirmed||(!['valheim-crossplay','zomboid'].includes(s.game)&&Number.isInteger(players.get(s.id)))),
       players:running.running?(practice(s)?0:players.get(s.id)??null):null,
       ...(running.running?usage[s.id]:{})};
   }
@@ -274,10 +278,14 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     s.latestZip=archive.name; s.latestZipTime=snap.createdAt;
     return snap;
   }
-  function scheduleSafe(s) {
+  function scheduleSafe(s,action,actor) {
     required(!s.archived,'Return the server to the active list first.');
-    required(live||practice(s)||(profile(s).manual&&chooseFolder),'Native operations are disabled in practice mode.');
-    required(!status(s).blocked,'Check the process or storage lock.');
+    const info=status(s);
+    required(!info.blocked,'Check the process or storage lock.');
+    const recovery=info.offlineRecovery && (actor==='Desktop'||actor==='Owner') &&
+      (action==='backup'||action==='restore');
+    required(live||practice(s)||(profile(s).manual&&chooseFolder)||recovery,'Native operations are disabled in practice mode.');
+    return info;
   }
   async function run(body,actor,shutdownStop=false){
     required(!closing || shutdownStop,'Manager is closing.');
@@ -342,8 +350,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
           nextBackup:archived?null:nextTime(s.backupSchedule)};
         note='All world and backup files retained.';
       } else {
-        scheduleSafe(s);
-        const info=status(s);
+        const info=scheduleSafe(s,action,actor);
         if(action==='command'){
           required(info.running && practice(s) && ['status','help','save'].includes(body.line),'Only practice commands are enabled.');
           supervisor.send(id,body.line);

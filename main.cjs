@@ -84,8 +84,17 @@ async function init(){
   }
   function setPassword(id,value) {
     if(!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{7,63}$/.test(value)|| !safeStorage.isEncryptionAvailable())throw Object.assign(Error('Use 8–64 letters, digits, underscores, periods or hyphens. Windows credential storage must be available.'),{expose:true});
-    fs.writeFileSync(keyFile(id)+'.new',safeStorage.encryptString(value),{flag:'wx',flush:true});
-    fs.renameSync(keyFile(id)+'.new',keyFile(id));passwords.set(id,value);
+    const file=keyFile(id),temp=file+'.'+require('node:crypto').randomUUID()+'.tmp';
+    const encrypted=safeStorage.encryptString(value);
+    const fd=fs.openSync(temp,'wx',0o600);
+    try{
+      try{fs.writeFileSync(fd,encrypted);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+      fs.renameSync(temp,file);
+      passwords.set(id,value);
+    }catch(error){
+      try{fs.unlinkSync(temp);}catch{}
+      throw error;
+    }
   }
   session.defaultSession.setPermissionRequestHandler((_wc,_perm,accept)=>accept(false));
   session.defaultSession.setPermissionCheckHandler(()=>false);

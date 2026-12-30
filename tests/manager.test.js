@@ -142,6 +142,59 @@ test('overlap, stale edit, credential, path, and practice gates',async t=>{
   assert.equal(new Date(nextTime('0 8 * * *')).getHours(),8);
 });
 
+test('installed Steam saves can be backed up and restored locally after losing SteamCMD',async t=>{
+  const {m,opts,home}=await fixture(t);
+  const {id}=await m.act({action:'create',...config,game:'valheim',slots:10});
+  const root=path.join(home,'instances',id);
+  const save=path.join(root,'data','island.db');
+  fs.writeFileSync(save,'first');
+  assert.equal(m.fleet().servers[0].offlineRecovery,false);
+  await assert.rejects(m.act({action:'backup',id},'Desktop'),/practice mode/);
+  m.connectSteam('fixture');
+  fs.writeFileSync(path.join(root,'game','valheim_server.exe'),'synthetic inventory only');
+  await require('../engine/storage').markStock(root,{profile:'valheim'});
+  assert.equal(m.fleet().servers[0].offlineRecovery,false);
+  await m.close();
+
+  const again=await createManager({...opts,credentials:()=>null});
+  const row=()=>again.fleet().servers[0];
+  try {
+    assert.equal(again.fleet().live,false);
+    assert.equal(row().offlineRecovery,true);
+    for(const action of ['install','update','start','restart'])
+      await assert.rejects(again.act({action,id},'Desktop'),/practice mode/);
+    for(const actor of ['Schedule','Discord','Startup'])
+      await assert.rejects(again.act({action:'backup',id},actor),/practice mode/);
+    await again.act({action:'backup',id},'Desktop');
+    const {backups,zips}=await again.detail(id);
+    assert.equal(zips.length,1);
+    assert.equal(backups.length,1);
+    const restore={id,action:'restore',name:backups[0].name};
+    fs.writeFileSync(save,'second');
+    await assert.rejects(again.act(restore,'Discord'),/practice mode/);
+    for(const marker of ['.lwc-process.lock','.lwc-switch']){
+      const file=path.join(root,marker);
+      fs.writeFileSync(file,'unresolved');
+      assert.equal(row().offlineRecovery,false);
+      await assert.rejects(again.act(restore,'Desktop'),/lock/);
+      await assert.rejects(again.act({action:'backup',id},'Desktop'),/lock/);
+      assert.equal(fs.readFileSync(save,'utf8'),'second');
+      fs.unlinkSync(file);
+    }
+    await again.act(restore,'Desktop');
+    assert.equal(fs.readFileSync(save,'utf8'),'first');
+    assert.equal((await again.detail(id)).backups.length,2);
+    await again.act({action:'archive',id});
+    assert.equal(row().offlineRecovery,false);
+    await assert.rejects(again.act(restore,'Desktop'),/archived/);
+    await again.act({action:'recover',id});
+    fs.unlinkSync(path.join(root,'game','.lwc-stock.json'));
+    assert.equal(row().offlineRecovery,false);
+    await assert.rejects(again.act(restore,'Desktop'),/practice mode/);
+    assert.equal(again.fleet().live,false);
+  } finally {await again.close();}
+});
+
 test('failed settings and policy writes stay out of memory and later commits',async t=>{
   const {m,opts,home,failNext}=await fixture(t);
   failNext();
