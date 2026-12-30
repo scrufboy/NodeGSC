@@ -42,6 +42,12 @@ Place a private `external-valheim.json` in the Node GSC folder under local appli
 
 For a stopped source, run `./service/Check-ValheimSource.ps1 -Slot 2 -AsJson` with the selected slot number. The inventory supports slots 1 and 2 with local saves or numbered external save folders. Do not attempt a handoff when it reports conflicts. Startup automation, occupied ports and loader patchers require review. Creating a new Node server from the catalog leaves the existing Windows world and mods behind. No live transfer or patcher adoption is offered by this check.
 
+## Update an existing service loader
+
+The new loader is included in fresh builds. For the preceding service build, run `.\service\Update-Loader.ps1` from an elevated, Microsoft-signed PowerShell 7 session to check eligibility. The service must be running, idle and on the expected version. Close the dashboard and disable pending automatic game starts before applying a patch.
+
+Use `.\service\Update-Loader.ps1 -Apply` to replace the one reviewed module. This restarts the idle Node GSC service and checks its local endpoint. It does not import or enable game mods. Leave the service stopped for the separate mod handoff below.
+
 ## Approve the ServersideQoL 2.6.2 patcher
 
 Only the exact reviewed DLL pair is supported. This is an optional local operation for an existing Node GSC Valheim service instance that already has a managed BepInEx loader. It leaves world data, settings, passwords and all unrelated mods untouched. Keep both servers stopped throughout the operation. Disable automatic startup, restart and scheduled tasks for the affected instances. Close the original manager and stop the service after saving.
