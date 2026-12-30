@@ -133,6 +133,11 @@ test('Terraria renders only controlled plugin fields and rejects a modified laun
     plan.mock.mockImplementationOnce(() => changed);
     assert.throws(run, /Terraria launch recipe/);
   }
+  plan.mock.mockImplementationOnce((_, opts) => {
+    opts.param.push('-steam');
+    return original.toSpliced(6, 0, ...opts.param);
+  });
+  assert.throws(run, /Terraria launch recipe/);
 });
 
 test('Terraria loads a restored world without requesting generation or changing private files', t => {
