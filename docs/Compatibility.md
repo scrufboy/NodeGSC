@@ -19,6 +19,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [All seven GoldSrc profiles](HLDS.md) loaded their assigned maps on loopback and stopped cleanly. The six failed first launches were retested on fresh installations. The private Windows console reader also returned the correct empty count on Condition Zero. The network query did not answer.
 - [Vintage Story](Dedicated-games.md) passed local TCP and UDP checks, a 9,846-file backup and recovery, and a second launch from the restored world. Authentication and client joins remain untested.
 - [Zombie Panic! Source](Source-games.md#zombie-panic-source) loaded the map and stopped on loopback. Player polling is disabled. Counts, password enforcement and client joins remain unverified.
+- [Additional Source trials](Source-games.md#additional-windows-trials) found a non-loopback listener in Insurgency and an early exit in No More Room in Hell.
 - [Rising World](Frontier-games.md#rising-world-trial) created a world and quit cleanly. The listener check failed before readiness.
 - [Terraria](Dedicated-games.md) generated two worlds, stopped cleanly and recovered a test world. The Windows server opened wildcard sockets despite its IP setting. Relaunch and private networking remain unverified.
 - Synthetic storage tests cover every catalogue row. They recover the selected scope for 91 whole installations, four data folders and one Unturned Servers folder. Three games with external saves explicitly refuse managed recovery.
@@ -87,7 +88,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | HumanitZ | `HumanitZ` | Local import | Experimental |
 | Hurtworld | `Hurtworld` | Local import | Experimental |
 | Hytale | `Hytale` | Local import | Experimental |
-| Insurgency | `INS` | SteamCMD | Experimental |
+| Insurgency | `INS` | SteamCMD | Experimental, partial test, check network isolation |
 | Insurgency: Sandstorm | `INSS` | SteamCMD | Experimental |
 | Left 4 Dead 2 | `L4D2` | SteamCMD | Experimental |
 | Longvinter | `Longvinter` | Local import | Experimental |
@@ -100,7 +101,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Minecraft: Pocket Edition (PocketMine-MP) | `MCPE` | Local import | Experimental |
 | Mordhau | `MORDHAU` | SteamCMD | Experimental |
 | Nightingale | `Nightingale` | SteamCMD | Experimental |
-| No More Room in Hell | `NMRIH` | SteamCMD | Experimental |
+| No More Room in Hell | `NMRIH` | SteamCMD | Experimental, launch failed |
 | No One Survived | `NoOneSurvived` | Local import | Experimental |
 | Nuclear Dawn | `NuclearDawn` | SteamCMD or dedicated folder | Experimental, anonymous install incomplete |
 | Onset | `ONSET` | Local import | Experimental |

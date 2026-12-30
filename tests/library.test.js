@@ -27,13 +27,35 @@ test('only witnessed Windows runs are marked tested and all other trials have a 
   const tested = bundled.filter(p=>list.get(p.adapter)?.result==='tested').map(p=>p.code).sort();
   assert.deepEqual(tested, ['CS','CSCZ','CSS','DMC','DOD','DODS','GMOD','HL2DM','HLOF','ProjectZomboid','ProjectZomboid42','RCC','TFC','UNT','VTS','Valheim','ValheimCrossplay','ZPS']);
   const outcomes = bundled.map(p=>list.get(p.adapter)?.result);
-  assert.equal(outcomes.filter(r=>r==='failed').length,0);
-  assert.equal(outcomes.filter(r=>r==='partial').length,2);
-  assert.equal(outcomes.filter(r=>!r).length,79);
+  const codes=result=>bundled.filter(p=>list.get(p.adapter)?.result===result).map(p=>p.code).sort();
+  assert.deepEqual(codes('failed'),['NMRIH']);
+  assert.deepEqual(codes('partial'),['INS','RisingWorld','Terraria']);
+  assert.equal(outcomes.filter(r=>!r).length,77);
   for (const info of list.values()) {
     if (!info) continue;
     assert.ok(['tested','partial','failed'].includes(info.result));
     assert.ok(info.note.length>20);
+  }
+});
+
+test('the published compatibility table matches every bundled Windows trial',async ()=>{
+  const {profiles}=require('../engine/games');
+  const {bundled}=await collect();
+  const results=new Map(profiles.map(game=>[game.id,game.trial?.result]));
+  const page=require('node:fs').readFileSync(require('node:path').join(__dirname,'../docs/Compatibility.md'),'utf8');
+  const lines=page.split(/\r?\n/).filter(line=>line.startsWith('| '));
+  const verified=bundled.filter(p=>results.get(p.adapter)==='tested');
+  assert.ok(page.includes(verified.length+' profiles passed isolated Windows tests on '+new Set(verified.map(p=>p.adapter)).size+' distinct adapters.'));
+  assert.ok(page.includes('The remaining '+(bundled.length-verified.length)+' are experimental.'));
+  for (const entry of bundled) {
+    const name='`'+entry.code+'`';
+    const matches=lines.filter(line=>line.includes('| '+name+' |'));
+    assert.equal(matches.length,1,entry.code);
+    const label=matches[0].split('|').at(-2).trim();
+    const result=results.get(entry.adapter);
+    assert.equal(label.startsWith('Tested locally'),result==='tested',entry.code);
+    assert.equal(label.includes('partial test'),result==='partial',entry.code);
+    assert.equal(label.includes('launch failed'),result==='failed',entry.code);
   }
 });
 

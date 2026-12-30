@@ -30,7 +30,7 @@ function define(code, expected, gameDir, map, slots, maxSlots, options = {}) {
     shutdown: Object.freeze({ win32: 'conpty', linux: 'unsupported' }),
     executable: Object.freeze({ win32: file, linux: 'unsupported' }),
     required: Object.freeze(required),
-    description: 'Windows loopback server on ' + map + '. ' +
+    description: (code === 'INS' ? 'Use an isolated network. A Windows test opened a non-loopback socket on ' : 'Requests loopback hosting on ') + map + '. ' +
       (code === 'L4D2' ? 'Co-op has four player slots. ' : '') +
       (gold?'Stop requests quit through the verified HLDS console. ':'Stop sends quit to the private console. ') +
       'Use a unique password visible to local process inspection.',

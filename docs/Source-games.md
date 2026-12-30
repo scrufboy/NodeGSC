@@ -69,6 +69,13 @@ Zombie Panic! Source ships a separate server.cfg. Its launch requests `+servercf
 
 The dashboard uses private status responses only for display. Empty-only scheduled restarts still require a fresh matching network query. A reply for a different map or game, or a capacity or port mismatch, cannot establish that the server is empty.
 
+## Additional Windows trials
+
+Insurgency, Left 4 Dead 2, No More Room in Hell and both Team Fortress 2 profiles select a separate `cfg/node-gsc.cfg` for their first map. The manager leaves the vendor configuration intact. It verifies the expected map and executable when selecting the Windows console for shutdown. The two Team Fortress 2 profiles share a map but use different executables.
+
+- Insurgency build 20000984 passed installation and started. A listener bound beyond loopback, so the trial stopped before checking the map. One quit exited with code zero and released the lock and sockets. Use an isolated network.
+- No More Room in Hell build 24996675 passed installation. Windows reported that the Steam support library could not load. The process exited with code -1 before map readiness. Specifying the game's Steam ID in the private process environment did not resolve it.
+
 ## Zombie Panic! Source
 
 Build 26335118 exited during trials with active player checks. Node GSC skips both UDP player queries and the console status command for this profile. Player count stays unknown and cannot authorize an empty-only restart. A private trial with normal dashboard timers loaded `zps_cinema`, executed `node-gsc.cfg`, bound three UDP sockets and a TCP listener to loopback, and exited with code zero after one quit. The original vendor configuration retained its checksum. Password enforcement, recovery, player joins and public hosting remain unverified.
