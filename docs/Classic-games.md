@@ -28,7 +28,10 @@ useIp=127.0.0.1
 restartHour=-1
 gamemode=1
 password=<replace locally>
+useBots=0
 ```
+
+Use `useBots=0` for a private test. The publisher’s [State of bots & Siege announcement](https://steamcommunity.com/app/420290/announcements/) requires a password to disable bots. Existing imports without this setting remain unchanged. The first trial recorded repeated failures in `BotPlayer.OnEnable` and `BotHandler.Update` before a native access violation. The ordering alone does not establish what caused the crash.
 
 The adapter also accepts the documented numeric friendly-fire, collision, fire spread, ship damage, team balance, ship speed, player update and global voice options. See [configuration examples](https://pingperfect.com/knowledgebase/583/Blackwake--Server-Configuration.html). Remove launcher scripts from the operational workflow. Use regular manager maintenance windows to accommodate long-session timing issues.
 

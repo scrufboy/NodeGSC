@@ -28,9 +28,9 @@ test('only witnessed Windows runs are marked tested and all other trials have a 
   assert.deepEqual(tested, ['AVORION','ArmaReforger','Automobilista2','BT','CS','CSCZ','CSS','CoreKeeper','DMC','DOD','DODS','GMOD','HL2DM','HLOF','INS','L4D2','MCBE','NMRIH','NuclearDawn','ONSET','ProjectZomboid','ProjectZomboid42','RCC','RisingWorld','TF2','TF2_64bit','TFC','Terraria','UNT','VTS','Valheim','ValheimCrossplay','ZPS']);
   const outcomes = bundled.map(p=>list.get(p.adapter)?.result);
   const codes=result=>bundled.filter(p=>list.get(p.adapter)?.result===result).map(p=>p.code).sort();
-  assert.deepEqual(codes('failed'),['ECO']);
+  assert.deepEqual(codes('failed'),['ECO','SDTD']);
   assert.deepEqual(codes('partial'),['BW','CubicOdyssey','INSS']);
-  assert.equal(outcomes.filter(r=>!r).length,62);
+  assert.equal(outcomes.filter(r=>!r).length,61);
   for (const info of list.values()) {
     if (!info) continue;
     assert.ok(['tested','partial','failed'].includes(info.result));

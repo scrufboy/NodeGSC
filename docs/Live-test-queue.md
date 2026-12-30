@@ -4,7 +4,7 @@ Check [game compatibility](Compatibility.md) for the latest results before choos
 
 ## Windows checks on 2026-12-30
 
-Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **62 profiles still need a first live server trial.** Of those, 44 require a prepared folder and 18 use SteamCMD. The two groups include 50 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 33 local passes, 1 failed and 3 partial trials.
+Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **61 profiles still need a first live server trial.** Of those, 44 require a prepared folder and 17 use SteamCMD. The two groups include 49 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 33 local passes, 2 failed and 3 partial trials.
 
 The Steam build column records anonymous branch lookups for all 84 entries with a Steam ID. It uses `public` except for the `latest_experimental` edition of 7 Days to Die. A folder import can have a Steam ID without supporting automated installation. A build number does not confirm access to the files or a successful launch.
 
@@ -135,8 +135,8 @@ Check that configuration files, databases and world files stay in the installati
 | `VTS` Vintage Story | Folder `VintagestoryServer.exe` | — | 42420–42421 TCP + UDP | For 1.22 provide .NET 10 or the approved private x64 runtime. Require local mods, no startup commands and a private named `.vcdbs` save. Verify the bind. | /stop |
 | `RUST` Rust | SteamCMD `258550` | 27502668 | 28015–28016 UDP | Use a new server identity with no overriding `server.cfg`. Require a loopback procedural map, separate query port and disabled RCON and Rust+. Verify writes under that identity. | quit |
 | `Enshrouded` Enshrouded | SteamCMD `2278520` | 27410843 | 15637–15638 UDP | Use a fresh installation for a single world. The base port is the query port. Verify loopback and private `savegame` updates after an autosave. | Ctrl+C |
-| `ECO` Eco | SteamCMD `739590` | 27573072 | 3000–3001 TCP + UDP | Check runtime prerequisites, loopback UDP plus the separate web service at TCP +1. Keep web access private and recover the named Storage save. | Ctrl+C |
-| `SDTD` 7 Days to Die | SteamCMD `294420` | 27247313 | 26900–26904 TCP + UDP | Pin stable `public`. Confirm a new Navezgane save and unlisted access. There is no join password. Check the process-owned local administration endpoint and all five ports. | saveworld → shutdown |
+| `ECO` Eco | SteamCMD `739590` | 27573072 | 3000–3001 TCP + UDP | Complete the vendor sign-in locally. Check loopback UDP and the web service at TCP +1. Keep web access private and recover the named Storage save. | Ctrl+C |
+| `SDTD` 7 Days to Die | SteamCMD `294420` | 27247313 | 26900–26904 TCP + UDP | Pin stable `public`. Platform sign-in failed before gameplay in the isolated trial. Confirm a new Navezgane save and unlisted access. There is no join password. Check the process-owned local administration endpoint and all five ports. | saveworld → shutdown |
 | `SDTD_ExperimentalBeta` 7 Days to Die (Experimental Beta) | SteamCMD `294420` | 27247313 | 26900–26904 TCP + UDP | Pin `latest_experimental`. Refuse a missing branch or stable fallback. Isolate the world from stable, restrict the unprotected listener and verify the owned local console saves it. | saveworld → shutdown |
 
 ## ARK, Conan and Space Engineers
@@ -191,7 +191,7 @@ Confirm that a recent save exists before sending a close request or interrupt. N
 | `SW` Stormworks: Build and Rescue | Folder `server64.exe` | 14768962 | 25564–25566 UDP | Require a licensed Stormworks installation with a named save in `server_data`. Confirm the save opens and perform an in-game save before shutdown. | Ctrl+C |
 | `VoyagersOfNera` Voyagers of Nera | Folder `BoatGame/Binaries/Win64/BoatGameServer-Win64-Shipping.exe` | 27490480 | 7777–7778 UDP | Match the private host INI, password, display name, capacity and autosave timer. Wait for a fresh island save before the interrupt. | Ctrl+C |
 | `PlanesOfPain` Plains of Pain | Folder `PlainsOfPain.exe` | 26641755 | 7777–7778 UDP | Check protected JSON, game and query ports, world identifiers and the selected save namespace. Confirm autosave lands in the named folder. | Ctrl+C |
-| `CubicOdyssey` Cubic Odyssey | SteamCMD `3858450` | 27574003 | 27001–27015 UDP | Use a private Adventure lobby. Confirm local settings, protect the lobby key and inspect the full 15-port UDP range. | quit |
+| `CubicOdyssey` Cubic Odyssey | SteamCMD `3858450` | 27574003 | 27001–27015 UDP | The private lobby opened and saved on quit. Verify the 15-port range during a client connection. Keep the lobby key private. | quit |
 | `Nightingale` Nightingale | SteamCMD `3796810` | 22204011 | 7777–7778 UDP | Require a loopback realm. Restrict the first join, which may import a realm. Verify the expected realm is the one recovered. | Ctrl+C |
 | `RisingWorld` Rising World | SteamCMD `339010` | 27483588 | 4254–4255 TCP + UDP | Require the Unity edition, hidden server, RCON off and loopback. Review the external network permission first. Use the base query port and check gameplay at +1. Confirm the named world. | quit |
 | `SCUM` SCUM | Folder `SCUM/Binaries/Win64/SCUMServer.exe` | 27055135 | 7777–7779 UDP | Prepare protected `ServerSettings.ini` with matching name and slots. Isolate the network listener. Keep query +2 outside 27020–27050. | Ctrl+C |

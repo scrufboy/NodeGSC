@@ -49,7 +49,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 
 | Profile | Code | Adapter | Status |
 | --- | --- | --- | --- |
-| 7 Days to Die | `SDTD` | SteamCMD | Experimental |
+| 7 Days to Die | `SDTD` | SteamCMD | Experimental, launch failed, platform sign-in stopped world startup |
 | 7 Days to Die (Experimental Beta) | `SDTD_ExperimentalBeta` | SteamCMD | Experimental |
 | ARK: Survival Ascended | `ArkSurvivalAscended` | SteamCMD | Experimental |
 | ARK: Survival Ascended (Server API) | `ArkSAwithServerAPI` | Local import | Experimental |
@@ -72,7 +72,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Counter-Strike: Condition Zero | `CSCZ` | SteamCMD | Tested locally |
 | Counter-Strike: Global Offensive | `CSGO` | Local import | Experimental |
 | Counter-Strike: Source | `CSS` | SteamCMD | Tested locally |
-| Cubic Odyssey | `CubicOdyssey` | SteamCMD | Experimental, partial test, private lobby pending |
+| Cubic Odyssey | `CubicOdyssey` | SteamCMD | Experimental, partial test, private lobby and clean exit confirmed, game port and client join unverified |
 | Day of Defeat | `DOD` | SteamCMD | Tested locally |
 | Day of Defeat: Source | `DODS` | SteamCMD | Tested locally |
 | DayZ | `DAYZ` | Local import | Experimental |

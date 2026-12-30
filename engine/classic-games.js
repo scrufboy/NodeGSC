@@ -134,6 +134,10 @@ function blackwake(files) {
     const [, key, value] = match;
     if (key === 'useIp') {
       check(value === '127.0.0.1');
+    } else if (key === 'useBots') {
+      // The publisher requires a password to disable bots. Keep the credential
+      // and private-listing checks below mandatory for this mode too.
+      check(value === '0');
     } else if (!['serverName', 'port', 'sport', 'hideFromList', 'restartHour', 'gamemode', 'password'].includes(key)) {
       check(/^(?:friendlyPlayerCollision|friendlySpreadFires|friendlyFire|friendlyShipDamage|forceEqualFactions|shipSpeedFactor|playerUpdateRate|allowGlobalVoice)$/.test(key));
       check(/^\d+(?:\.\d+)?$/.test(value));

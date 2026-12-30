@@ -48,6 +48,26 @@ test('private session codes stay out of stdout and stderr history even across ch
   assert.ok(supervisor.logs('alpha').filter(line=>line.includes('[redacted]')).length >= 5);
 });
 
+test('bare Cubic lobby keys are redacted across chunks and terminal colors before readiness checks',async t=>{
+  const {supervisor,options,has}=fixture(t);
+  const script=childSource.replace("console.log('ready');",String.raw`
+    console.log('HLDS-server has loaded');
+    console.error('ds-' + 'SYN000');
+    process.stdout.write('server is listening [D');
+    setTimeout(() => {
+      console.log('S-\x1b[31mFAKE01\x1b[0m]');
+      console.log('plain: DS-' + 'FAKE02');
+      console.log('lobby created.');
+    }, 25);`);
+  await supervisor.start('alpha',{...options,args:['-e',script]});
+  await waitUntil(()=>has('lobby created.'));
+  assert.equal(supervisor.status('alpha').confirmed,false);
+  await supervisor.stop('alpha');
+  for(const marker of ['SYN000','FAKE01','FAKE02','server is listening'])assert.equal(has(marker),false);
+  assert.equal(has('HLDS-server has loaded'),true);
+  assert.ok(supervisor.logs('alpha').filter(line=>line.includes('[redacted]')).length>=5);
+});
+
 test('Project Zomboid waits for the Build 42 world marker from its own stdout',async t=>{
   const {supervisor,options,has}=fixture(t);
   const marker='LOG  : Network      f:18 st:123,456,789> *** SERVER STARTED ****';

@@ -142,6 +142,24 @@ test('Blackwake uses dedicated Unity batch mode, private TDM options and adjacen
   }
 });
 
+test('Blackwake accepts explicit bots off only in the existing passworded hidden profile', t => {
+  const f = fixture(t, 'bw');
+  const original = f.spec();
+  const privateGame = blackwake + '\nuseIp=127.0.0.1\nuseBots=0\n';
+  f.write('Server.cfg', privateGame);
+  assert.equal(complete(f.cwd, f.def), true);
+  assert.deepEqual(f.spec(), original);
+  assert.equal(f.read('Server.cfg'), privateGame);
+  for (const bad of [
+    privateGame.replace(marker, ''), privateGame.replace('hideFromList=1', 'hideFromList=0'),
+    privateGame + 'useBots=0', privateGame + 'useBots=1',
+    ...['1', '00', '0.0', '-1', 'off', '0 +exec'].map(value => privateGame.replace('useBots=0', 'useBots=' + value)),
+  ]) {
+    f.write('Server.cfg', bad);
+    f.rejected();
+  }
+});
+
 test('Blackwake accepts only the literal IPv4 loopback setting when useIp is supplied', t => {
   const f = fixture(t, 'bw');
   assert.match(f.def.description, /game and Steam query UDP on all interfaces/);
