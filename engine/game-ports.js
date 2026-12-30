@@ -95,8 +95,48 @@ function inspect(folder, code) {
     if (attended && !complete(folder,attended)) return failed('Check the Windows executable, runtime and game requirements.'+note);
     if (p.target) {
       const {profiles}=require('./games');
-      const game=profiles.find(g=>g.code===p.target && g.appId===p.steam);
-      if (game && !require('./adapters').complete(folder,game)) return failed('Found the executable. Required game files are missing or incompatible.'+note);
+      // Resolve the same bundled edition as the catalogue. The four data-
+      // backed mappings have no runtime code, and both Zomboid editions
+      // intentionally use the same JVM. Unknown identities fail closed.
+      const base=require('./builtins.json').find(b=>b.code===p.target && b.appId===p.steam);
+      const id=base && require('./profile-audit').auditProfile(base,{games:profiles}).adapter;
+      const game=profiles.find(g=>g.id===id && g.appId===p.steam);
+      const invalid=()=>failed('Found the executable. Required game files are missing or incompatible.'+note);
+      if (!game || game.executable.win32.toLowerCase()!==p.executable.toLowerCase()) return invalid();
+      if (game.code) {
+        if (!require('./adapters').complete(folder,game)) return invalid();
+      } else {
+        // Check the stock Windows runtime without loading it or inspecting
+        // user settings. These adapters keep saves outside the game folder.
+        const required={
+          valheim:['UnityPlayer.dll','valheim_server_Data/Managed/Assembly-CSharp.dll',
+            'valheim_server_Data/Plugins/x86_64/steam_api64.dll'],
+          unturned:['UnityPlayer.dll','Unturned_Data/Managed/Assembly-CSharp.dll',
+            'Bundles/core.masterbundle','Maps/PEI/Level.dat'],
+          zomboid:['jre64/bin/server/jvm.dll','java/projectzomboid.jar','natives/ZNetJNI64.dll'],
+        }[game.id];
+        if (!required || !required.every(regular)) return invalid();
+        if (game.id==='zomboid') {
+          // Build 42 ships item definitions under media/scripts/generated.
+          // Do not follow reparse points when checking nested directories.
+          const dir='media/scripts/generated';
+          let current=folder;
+          for (const part of dir.split('/')) {
+            current=path.join(current,part);
+            if (!fs.lstatSync(current,{throwIfNoEntry:false})?.isDirectory()) return invalid();
+          }
+          if (!fs.readdirSync(current).some(name=>/\.txt$/i.test(name) && regular(dir+'/'+name))) return invalid();
+        }
+        const fd=fs.openSync(path.join(folder,p.executable),'r');
+        try {
+          const head=Buffer.alloc(64);
+          if (fs.readSync(fd,head,0,64,0)!==64 || head.readUInt16LE(0)!==0x5a4d) return invalid();
+          const offset=head.readUInt32LE(60);
+          if (offset<64 || fs.readSync(fd,head,0,64,offset)!==64 || head.readUInt32LE(0)!==0x4550 ||
+              head.readUInt16LE(4)!==0x8664 || (head.readUInt16LE(22)&0x2002)!==2 ||
+              head.readUInt16LE(24)!==0x20b) return invalid();
+        } finally {fs.closeSync(fd);}
+      }
     }
     return {ready:true, detail:'Found '+p.executable+'. No process was started.'+note};
   } catch { return failed('Cannot verify that folder. Check local access and file types.'); }
