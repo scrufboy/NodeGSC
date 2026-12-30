@@ -224,7 +224,8 @@ function createSupervisor({ onExit = () => {} } = {}) {
         const current=active.get(id);
         if(current?.child!==child||pid!==child.pid||!lock.owns())throw Error('Server process changed.');
         const helper=require('./hlds-close');
-        return (srcds?helper.requestSrcdsClose:helper.requestHldsClose)(pid,file,lockRoot,id);
+        return srcds ? helper.requestSrcdsClose(pid,file,lockRoot,id,srcds.map)
+          : helper.requestHldsClose(pid,file,lockRoot,id);
       };
     }
     const previous = history.get(id);

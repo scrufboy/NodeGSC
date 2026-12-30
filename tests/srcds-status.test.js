@@ -42,7 +42,7 @@ test('invalid probes always fail closed without starting a helper',async t=>{
 test('allows only verified SRCDS profiles, lock identity, regular files and current ownership',windows,async t=>{
   const f=fixture(t);
   const calls=t.mock.method(cp,'execFile',()=>{throw Error();});
-  for(const patch of [{map:'2fort'},{map:'gm_construct'},{map:'de_dust2;quit'},{name:'bad\nname'},
+  for(const patch of [{map:'2fort'},{map:'downtown'},{map:'gm_construct'},{map:'de_dust2;quit'},{name:'bad\nname'},
     {slots:17},{slots:0},{port:65535},{port:100},{port:'27015'}])assert.equal(await f.probe(patch),null);
   for(const patch of [{nonce:'invalid'},{nonce:[randomUUID()]},{extra:true},{id:randomUUID()},{owner:1},{created:'bad'},
     {created:new Date(0).toISOString()},{created:new Date(Date.now()+30000).toISOString()}]){
@@ -65,6 +65,19 @@ test('allows only verified SRCDS profiles, lock identity, regular files and curr
   assert.equal(calls.mock.callCount(),0);
 });
 
+test('Nuclear Dawn requires its own server image for private player status',windows,async t=>{
+  const f=fixture(t);
+  const exe=path.join(f.root,'game','ndsrv.exe');
+  fs.writeFileSync(exe,'synthetic');
+  const calls=t.mock.method(cp,'execFile',(file,args,opt,cb)=>cb(null,'0'));
+  assert.equal(await readSrcdsPlayers(f.pid,exe,f.root,f.id,game),null);
+  assert.equal(await readSrcdsPlayers(f.pid,exe,f.root,f.id,{...game,map:'downtown'}),0);
+  assert.equal(calls.mock.callCount(),1);
+  const input=JSON.parse(Buffer.from(calls.mock.calls[0].arguments[2].env.GSC_SRCDS,'base64'));
+  assert.equal(input.image,'ndsrv');
+  assert.equal(input.exe,exe);
+});
+
 test('accepts only bounded counts, excludes credentials and serializes each child',windows,async t=>{
   const f=fixture(t);
   let release;
@@ -74,7 +87,7 @@ test('accepts only bounded counts, excludes credentials and serializes each chil
   assert.equal(calls.mock.callCount(),1);
   release(null,'0\r\n');
   assert.equal(await first,0);
-  for(const [map,output,expected] of [['dod_anzio','2',2],['de_dust2','8',8],['dm_lockdown','9',null],
+  for(const [map,output,expected] of [['zps_cinema','0',0],['dod_anzio','2',2],['de_dust2','8',8],['dm_lockdown','9',null],
     ['dm_lockdown','02',null],['dm_lockdown','-1',null],['dm_lockdown','1\n2',null],['dm_lockdown','',null]]){
     const pending=f.probe({map});
     release(null,output);

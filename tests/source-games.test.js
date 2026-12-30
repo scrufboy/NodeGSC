@@ -134,6 +134,10 @@ for (const [code] of [...source, ...gold]) {
       assert.equal(value('+hide_server'), '1');
       assert.ok(spec.args.includes('-noworkshop') && spec.args.includes('-noaddons'));
     }
+    if(code==='ZPS'){
+      assert.equal(value('+servercfgfile'),'node-gsc.cfg');
+      assert.ok(spec.args.indexOf('+servercfgfile')<spec.args.indexOf('+map'));
+    } else assert.ok(!spec.args.includes('+servercfgfile'));
     if (code === 'INS') assert.deepEqual(spec.args.slice(-3), ['+map', 'market', 'skirmish']);
     if (code === 'L4D2') {
       assert.equal(def.slotMode, 'display');
@@ -206,12 +210,13 @@ test('HLDS never replaces a different or linked ID, or prepares the wrong game',
   }
 });
 
-test('the three native Source consoles keep LAN hostnames across map load without writing passwords',t=>{
+test('the native Source consoles keep LAN hostnames across map load without writing passwords',t=>{
   const {prepareSource}=require('../engine/source-games');
-  assert.deepEqual(definitions.filter(g=>g.nativeSourceConsole).map(g=>g.code).sort(),['CSS','DODS','HL2DM']);
-  for(const code of ['HL2DM','DODS','CSS']){
+  assert.deepEqual(definitions.filter(g=>g.nativeSourceConsole).map(g=>g.code).sort(),['CSS','DODS','HL2DM','NuclearDawn','ZPS']);
+  for(const code of ['HL2DM','DODS','CSS','ZPS','NuclearDawn']){
     const {cwd,def,file,write}=fixture(t,code);
-    const key=def.gameDir+'/cfg/server.cfg';
+    const key=def.gameDir+'/cfg/'+(code==='ZPS'?'node-gsc.cfg':'server.cfg');
+    if(code==='ZPS')write('zps/cfg/server.cfg','// Simulated vendor default');
     for(const bad of ['test;quit','test\nquit','"test"','-test','name ']){
       assert.throws(()=>prepareSource(cwd,def,bad));
     }
@@ -224,6 +229,7 @@ test('the three native Source consoles keep LAN hostnames across map load withou
     write(key,'// Custom host\r\nsv_lan 0\r\n');
     assert.throws(()=>prepareSource(cwd,def,'Private Map'),/Check Source/);
     assert.equal(fs.readFileSync(file(key),'utf8'),'// Custom host\r\nsv_lan 0\r\n');
+    if(code==='ZPS')assert.equal(fs.readFileSync(file('zps/cfg/server.cfg'),'utf8'),'// Simulated vendor default');
   }
   const {def,cwd}=fixture(t,'GMOD');
   assert.throws(()=>prepareSource(cwd,def,'Other'));

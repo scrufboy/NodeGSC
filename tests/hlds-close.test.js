@@ -112,6 +112,15 @@ test('SRCDS stop requires an exact dedicated image, attached lock and explicit q
   assert.equal(req.image,'srcds');
   assert.equal(req.action,'quit');
   assert.equal(req.exe,exe);
+  const nd=path.join(f.dir,'game','ndsrv.exe');
+  fs.writeFileSync(nd,'synthetic');
+  await assert.rejects(requestSrcdsClose(f.pid,nd,f.dir,f.id,'zps_cinema'),/SRCDS/);
+  await assert.rejects(requestSrcdsClose(f.pid,exe,f.dir,f.id,'downtown'),/SRCDS/);
+  await requestSrcdsClose(f.pid,nd,f.dir,f.id,'downtown');
+  assert.equal(calls.mock.callCount(),2);
+  const second=JSON.parse(Buffer.from(calls.mock.calls[1].arguments[2].env.GSC_HLDS,'base64'));
+  assert.equal(second.image,'ndsrv');
+  assert.equal(second.action,'quit');
 });
 
 test('read-only HLDS status keeps missing, malformed or stale counts unknown', windows,async t=>{

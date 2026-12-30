@@ -20,7 +20,8 @@ function define(code, expected, gameDir, map, slots, maxSlots, options = {}) {
   if (code === 'GMOD') required.push('garrysmod/gamemodes/sandbox/gamemode/init.lua');
   return Object.freeze({
     id: code.toLowerCase(), code, name, appId, gameDir, map,
-    nativeSourceConsole: ['CSS','DODS','HL2DM'].includes(code),
+    nativeSourceConsole: ['CSS','DODS','HL2DM','NuclearDawn','ZPS'].includes(code),
+    serverConfig: code==='ZPS' ? 'node-gsc.cfg' : 'server.cfg',
     family: gold ? 'goldsrc' : 'source', arch: options.bin ? 'x64' : 'ia32',
     defaultPort: 27015, defaultSlots: slots, maxSlots, queryOffset: 0,
     passwordLabel: 'Join password', slotMode: code === 'L4D2' ? 'display' : 'launch',
@@ -158,7 +159,7 @@ function prepareSource(cwd, definition, name) {
     throw Error('Game files missing or incompatible. Verify this Source installation and name.');
   }
   const dir=path.join(cwd,def.gameDir,'cfg');
-  const file=path.join(dir,'server.cfg');
+  const file=path.join(dir,def.serverConfig);
   const content=Buffer.from('// Node GSC local server\r\nhostname "'+name+'"\r\nsv_lan 1\r\n','ascii');
   try {
     if(!fs.lstatSync(dir,{throwIfNoEntry:false}))fs.mkdirSync(dir,{mode:0o700});
@@ -166,9 +167,9 @@ function prepareSource(cwd, definition, name) {
     if(!fs.lstatSync(file,{throwIfNoEntry:false})){
       fs.writeFileSync(file,content,{flag:'wx',flush:true,mode:0o600});
     }
-    if(inspect(cwd,def.gameDir+'/cfg/server.cfg',(read,size)=>size===content.length&&read(0,size).equals(content)))return;
+    if(inspect(cwd,def.gameDir+'/cfg/'+def.serverConfig,(read,size)=>size===content.length&&read(0,size).equals(content)))return;
   }catch{}
-  throw Error('Check Source server.cfg. Preserve custom files and match the configured name and LAN mode, or use a fresh instance.');
+  throw Error('Check Source server.cfg. Preserve custom files and match the configured name and LAN mode in '+def.serverConfig+', or use a fresh instance.');
 }
 
 function launch({ cwd, server, password }, definition) {
@@ -197,6 +198,9 @@ function launch({ cwd, server, password }, definition) {
     args.push('-ip', '127.0.0.1', '-port', String(port), '-strictportbind', '-nomaster');
   }
   if (def.code === 'GMOD') args.push('-noaddons', '-noworkshop', '-noconclr');
+  // ZPS ships a server.cfg with its own policy. Keep it intact and opt into
+  // an instance-specific filename before the first map loads.
+  if (def.code === 'ZPS') args.push('+servercfgfile', def.serverConfig);
   args.push('+sv_lan', '1');
   if (def.code === 'GMOD') args.push('+hide_server', '1');
   // The password must be active when the map opens. A generated server.cfg

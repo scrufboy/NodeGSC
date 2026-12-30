@@ -192,11 +192,34 @@ function shatterlineSettings(local, { name, port, slots }) {
 }
 
 function windroseSettings(local, { name, port, slots }) {
-  const config = local.json(windrose);
-  check(config?.ServerName === name && config.MaxPlayerCount === slots && config.UseDirectConnection === true &&
-    config.DirectConnectionServerPort === port && config.DirectConnectionProxyAddress === '127.0.0.1' &&
-    config.CanLaunchMultipleServerInstances !== true && config.IsPasswordProtected === true && protectedByOwner(config.Password),
-    'Use a protected direct loopback Windrose configuration with matching name, port and slots.');
+  const raw = local.read(windrose);
+  let document;
+  try { document = JSON.parse(raw); }
+  catch { throw Error('Invalid private Windrose server JSON.'); }
+  const config = document?.ServerDescription_Persistent;
+  check(config && typeof config === 'object' && !Array.isArray(config), 'Missing Windrose ServerDescription_Persistent settings.');
+  // The server reads a nested block. Never let flat or duplicate fields mask
+  // a different binding. JSON.parse alone silently takes the last duplicate.
+  const fields = ['ServerDescription_Persistent', 'ServerName', 'MaxPlayerCount', 'UseDirectConnection',
+    'DirectConnectionServerPort', 'DirectConnectionProxyAddress', 'P2pProxyAddress',
+    'CanLaunchMultipleServerInstances', 'IsPasswordProtected', 'Password'];
+  const keys = new Map(fields.map(field => [field.toLowerCase(), field]));
+  const seen = new Set();
+  for (const [, token, colon] of raw.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?/g)) {
+    if (!colon) continue;
+    const key = JSON.parse(token);
+    const expected = keys.get(key.toLowerCase());
+    if (!expected) continue;
+    check(key === expected && !seen.has(key) && (key === 'ServerDescription_Persistent' || Object.hasOwn(config, key)),
+      'Ambiguous Windrose server settings.');
+    seen.add(key);
+  }
+  check(config.ServerName === name && config.MaxPlayerCount === slots && config.UseDirectConnection === true &&
+    config.DirectConnectionServerPort === port && config.IsPasswordProtected === true && protectedByOwner(config.Password) &&
+    (!Object.hasOwn(config, 'CanLaunchMultipleServerInstances') || config.CanLaunchMultipleServerInstances === false),
+    'Use a protected direct Windrose server with matching name, port and slots in ServerDescription_Persistent.');
+  check(config.DirectConnectionProxyAddress === '127.0.0.1' && config.P2pProxyAddress === '127.0.0.1',
+    'Set both Windrose addresses in ServerDescription_Persistent to 127.0.0.1 (DirectConnectionProxyAddress and P2pProxyAddress).');
 }
 
 function launch({ cwd, server }, definition) {

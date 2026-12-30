@@ -63,7 +63,9 @@ Fresh Windows trials passed with a private password. Each run confirmed the requ
 
 Half-Life 2 Deathmatch, Day of Defeat Source and Counter-Strike Source can move their console after launch. A command sent to the initial terminal may never reach the server. Node GSC verifies the attached process, instance lock and Windows console before asking that console to quit. If verification fails, the server stays under supervision. A process ID or a successful SteamCMD install alone does not establish readiness.
 
-On first launch Node GSC creates a missing `cfg/server.cfg` under the selected game folder for these three servers. It contains the host name and `sv_lan 1`. The game can reset a command-line host name to the stock name during map load. Existing settings that differ from the generated file are preserved and block startup. If you rename the instance, match the host name in this file before starting again.
+On first launch Node GSC creates a missing `cfg/server.cfg` under the selected game folder for these three servers and Nuclear Dawn. It contains the host name and `sv_lan 1`. The game can reset a command-line host name to the stock name during map load. Existing settings that differ from the generated file are preserved and block startup. If you rename the instance, match the host name in this file before starting again.
+
+Zombie Panic! Source ships a separate server.cfg. Its launch requests `+servercfgfile node-gsc.cfg` and keeps that stock file intact. Check the map and LAN settings after loading. Nuclear Dawn runs `ndsrv.exe` under its own process check. Neither launcher accepts the other game's executable as its own. Installation and a matching file layout alone do not earn a local test badge.
 
 The dashboard uses private status responses only for display. Empty-only scheduled restarts still require a fresh matching network query. A reply for a different map or game, or a capacity or port mismatch, cannot establish that the server is empty.
 

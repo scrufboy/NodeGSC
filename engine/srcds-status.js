@@ -164,7 +164,7 @@ $child=Get-Process -Id ([int]$request.pid)
 $owner=Get-Process -Id ([int]$request.owner)
 $null=$child.Handle
 $started=([DateTimeOffset]$child.StartTime).ToUnixTimeMilliseconds()
-if ($child.ProcessName -ine 'srcds' -or $child.Path -ine $request.exe -or
+if ($request.image -cnotin @('srcds','ndsrv') -or $child.ProcessName -ine $request.image -or $child.Path -ine $request.exe -or
     $child.SessionId -ne $owner.SessionId -or $child.StartTime -lt $owner.StartTime -or
     $started -lt ($request.created - 1000) -or $started -gt ($request.created + 30000)) {exit 1}
 $count=[SrcdsStatus]::Read($child,$child.MainWindowHandle,$request.file,$request.raw,$request.name,$request.address,$request.map,$request.slots)
@@ -197,7 +197,7 @@ async function readSrcdsPlayers(pid, exe, lockRoot, id, game) {
   try {
     const { name, port, map, slots } = game;
     const def = require('./source-games').definitions.find(g =>
-      ['CSS','DODS','HL2DM'].includes(g.code) && g.map === map);
+      g.nativeSourceConsole && g.map === map);
     check(def && Number.isInteger(slots) && slots > 0 && slots <= def.maxSlots &&
       Number.isInteger(port) && port >= 1024 && port <= 65534 &&
       typeof name === 'string' && /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$/.test(name) && name.trim() === name);
@@ -205,7 +205,8 @@ async function readSrcdsPlayers(pid, exe, lockRoot, id, game) {
       pid < 0x7fffffff && pid !== process.pid && typeof id === 'string' && uuid.test(id));
     check(path.basename(local(lockRoot)) === id && path.basename(path.dirname(lockRoot)) === 'instances');
     const folder = local(path.join(lockRoot, 'game'));
-    check(exe === path.join(folder, 'srcds.exe'));
+    const image = def.code === 'NuclearDawn' ? 'ndsrv' : 'srcds';
+    check(def.executable.win32 === image + '.exe' && exe === path.join(folder, def.executable.win32));
     regular(exe);
     const file = path.join(lockRoot, '.lwc-process.lock');
     check(regular(file).size <= 2048);
@@ -223,7 +224,7 @@ async function readSrcdsPlayers(pid, exe, lockRoot, id, game) {
     const root = local(process.env.SystemRoot);
     const ps = path.join(root, 'System32/WindowsPowerShell/v1.0/powershell.exe');
     check(fs.lstatSync(ps).isFile() && !path.relative(ps, fs.realpathSync.native(ps)));
-    const input = { pid, owner: process.pid, created, exe, file, raw, name, map, address: '127.0.0.1:' + port, slots };
+    const input = { pid, owner: process.pid, created, exe, image, file, raw, name, map, address: '127.0.0.1:' + port, slots };
     const args = ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',
       Buffer.from(script, 'utf16le').toString('base64')];
     const options = {

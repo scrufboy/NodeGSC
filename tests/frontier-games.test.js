@@ -69,8 +69,11 @@ function fixture(t, id) {
   if (id === 'risingworld') put('UnityPlayer.dll');
   if (id === 'scum') put(scum, '[General]\r\nscum.ServerName=Test Realm\r\nscum.MaxPlayers=4\r\nscum.ServerPassword=' + pwd);
   if (id === 'windrose') put(windrose, JSON.stringify({
-    ServerName: server.name, MaxPlayerCount: 4, UseDirectConnection: true, DirectConnectionServerPort: 31000,
-    DirectConnectionProxyAddress: '127.0.0.1', IsPasswordProtected: true, Password: pwd,
+    Version: 1, DeploymentId: 'synthetic', ServerDescription_Persistent: {
+      ServerName: server.name, MaxPlayerCount: 4, UseDirectConnection: true, DirectConnectionServerPort: 31000,
+      DirectConnectionServerAddress: '', DirectConnectionProxyAddress: '127.0.0.1', P2pProxyAddress: '127.0.0.1',
+      IsPasswordProtected: true, Password: pwd, CanLaunchMultipleServerInstances: false,
+    },
   }));
   if (id === 'shatterline') put(playlist, JSON.stringify({
     server_name: server.name, server_port: 31000, server_region: 'EU', server_password: pwd, auto_start: true,
@@ -133,6 +136,35 @@ test('Cubic Odyssey seeds only a missing private lobby, then preserves owner set
   }
 });
 
+test('Windrose checks both documented loopback fields inside the persistent settings block', t => {
+  const f = fixture(t, 'windrose');
+  const input = JSON.parse(f.read(windrose));
+  const settings = input.ServerDescription_Persistent;
+  const body = change => JSON.stringify({ ...input, ServerDescription_Persistent: { ...settings, ...change } });
+  const reject = raw => {
+    f.put(windrose, raw);
+    assert.throws(() => f.run(), error => /Windrose/.test(error.message) && !error.message.includes(pwd));
+    assert.equal(f.read(windrose), raw);
+  };
+  for (const key of ['DirectConnectionProxyAddress', 'P2pProxyAddress']) {
+    for (const value of [undefined, null, false, '', '0.0.0.0', '::', '192.0.2.1', 'localhost', '127.0.0.1 ']) {
+      reject(body({ [key]: value, DirectConnectionServerAddress: '127.0.0.1' }));
+    }
+  }
+  for (const change of [{ IsPasswordProtected: false }, { CanLaunchMultipleServerInstances: 'false' },
+    { ServerName: 'Other' }, { MaxPlayerCount: 5 }]) reject(body(change));
+  reject(JSON.stringify(settings));
+  reject(JSON.stringify({ ...settings, ...input }));
+  reject(JSON.stringify({ ...settings, ServerDescription_Persistent: { ...settings, P2pProxyAddress: '0.0.0.0' } }));
+  reject(body({ P2PProxyAddress: '0.0.0.0' }));
+  reject(body({}).replace('"P2pProxyAddress":', '"\\u00502pProxyAddress":"0.0.0.0","P2pProxyAddress":'));
+  for (const raw of [JSON.stringify(input, null, 2), body({ CanLaunchMultipleServerInstances: undefined })]) {
+    f.put(windrose, raw);
+    assert.deepEqual(f.run().args, expected.windrose);
+    assert.equal(f.read(windrose), raw);
+  }
+});
+
 test('rejects public, unprotected, mismatched or malformed owner configurations without echoing secrets', t => {
   for (const [id, key, changes] of [
     ['windrose', windrose, [{ Password: '' }, { UseDirectConnection: false }, { DirectConnectionProxyAddress: '0.0.0.0' },
@@ -143,7 +175,10 @@ test('rejects public, unprotected, mismatched or malformed owner configurations 
     const f = fixture(t, id);
     const raw = f.read(key);
     const original = JSON.parse(raw);
-    for (const body of [pwd + '[', ...changes.map(change => JSON.stringify({ ...original, ...change }))]) {
+    const changed = change => JSON.stringify(id === 'windrose'
+      ? { ...original, ServerDescription_Persistent: { ...original.ServerDescription_Persistent, ...change } }
+      : { ...original, ...change });
+    for (const body of [pwd + '[', ...changes.map(changed)]) {
       f.put(key, body);
       assert.throws(() => f.run(), error => !error.message.includes(pwd));
       assert.equal(f.read(key), body);
