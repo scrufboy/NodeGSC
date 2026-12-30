@@ -16,13 +16,13 @@ function define(code, appId, file, defaultPort, defaultSlots, maxSlots, queryOff
     slotMode: ['BW', 'CodBo3'].includes(code) ? 'display' : 'launch',
     executable: Object.freeze({ win32: file, linux: 'unsupported' }),
     shutdown: Object.freeze({ win32: 'window', linux: 'unsupported' }),
-    description: description + ' Keep the game window visible for Stop and backups private.',
+    description: description + (code === 'BW' ? ' Keep backups private.' : ' Keep the game window visible for Stop and backups private.'),
   });
 }
 
 const definitions = Object.freeze([
   define('BW', 423410, 'BlackwakeServer.exe', 25001, 16, 32, 1, 2,
-    'Import prepared windowed Blackwake with hidden TDM in Server.cfg. Steam port is +1. Match 16 or 32 slots.'),
+    'Import Blackwake with hidden TDM and a password in Server.cfg. Use useIp=127.0.0.1 to request loopback. Steam port is +1. Match 16 or 32 slots.'),
   define('Brink', 72780, 'brink.exe', 27015, 16, 16, 1, 3,
     'Import 32-bit Brink Dedicated Server with base/nodegsc-private.cfg. Objective on Aquarium. May list publicly.'),
   define('CodBo3', 545990, 'BlackOps3_UnrankedDedicatedServer.exe', 27017, 12, 18, 0, 2,
@@ -116,7 +116,9 @@ function blackwake(files) {
     const match = /^([a-zA-Z]+)=([a-zA-Z0-9 ._-]+)$/.exec(line);
     check(match && !Object.hasOwn(options, match[1]));
     const [, key, value] = match;
-    if (!['serverName', 'port', 'sport', 'hideFromList', 'restartHour', 'gamemode', 'password'].includes(key)) {
+    if (key === 'useIp') {
+      check(value === '127.0.0.1');
+    } else if (!['serverName', 'port', 'sport', 'hideFromList', 'restartHour', 'gamemode', 'password'].includes(key)) {
       check(/^(?:friendlyPlayerCollision|friendlySpreadFires|friendlyFire|friendlyShipDamage|forceEqualFactions|shipSpeedFactor|playerUpdateRate|allowGlobalVoice)$/.test(key));
       check(/^\d+(?:\.\d+)?$/.test(value));
     }
@@ -204,7 +206,9 @@ function launch({ cwd, server }, definition) {
     const windowed = ['-screen-fullscreen', '0', '-screen-width', '800', '-screen-height', '600',
       '-logFile', 'nodegsc-player.log'];
     switch (def.code) {
-      case 'BW': return { ...spec, args: windowed };
+      // The Windows dedicated depot requires batch mode. A windowed process
+      // can enter the client loading screen without starting a server.
+      case 'BW': return { ...spec, args: ['-batchmode', '-nographics', '-logFile', 'nodegsc-player.log'] };
       case 'TF': return { ...spec, args: [
         ...windowed, '-configfilepath', path.join(cwd, 'nodegsc-forest.cfg').replaceAll('\\', '/'),
         '-savefolderpath', privatePath('nodegsc-saves') + '/', '-serverip', '127.0.0.1',

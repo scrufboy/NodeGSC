@@ -125,11 +125,10 @@ for (const def of definitions) {
   });
 }
 
-test('Blackwake uses a visible Unity process, private TDM options and adjacent port', t => {
+test('Blackwake uses dedicated Unity batch mode, private TDM options and adjacent port', t => {
   const f = fixture(t, 'bw');
   const plan = f.spec();
-  assert.ok(plan.args.includes('-screen-fullscreen'));
-  assert.ok(!plan.args.includes('-batchmode') && !plan.args.includes('-nographics'));
+  assert.deepEqual(plan.args, ['-batchmode', '-nographics', '-logFile', 'nodegsc-player.log']);
   assert.throws(() => f.spec({ port: 26000 }), /configuration/);
   assert.throws(() => f.spec({ slots: 32 }), /slots/);
   assert.equal(f.read('Server.cfg'), blackwake);
@@ -139,6 +138,19 @@ test('Blackwake uses a visible Unity process, private TDM options and adjacent p
     blackwake.replace('=-1', '=00'), blackwake.replace('gamemode=1', 'gamemode=7'),
     blackwake.replace(marker, ''), blackwake + '\nport=25001', blackwake + '\nother=1']) {
     f.write('Server.cfg', bad);
+    f.rejected();
+  }
+});
+
+test('Blackwake accepts only the literal IPv4 loopback setting when useIp is supplied', t => {
+  const f = fixture(t, 'bw');
+  const normal = f.spec();
+  const local = blackwake + '\nuseIp=127.0.0.1';
+  f.write('Server.cfg', local);
+  assert.deepEqual(f.spec(), normal);
+  assert.equal(f.read('Server.cfg'), local);
+  for (const address of ['', 'localhost', '0.0.0.0', '192.0.2.5', '127.0.0.2', '127.1', '127.0.0.1\nuseIp=127.0.0.1']) {
+    f.write('Server.cfg', blackwake + '\nuseIp=' + address);
     f.rejected();
   }
 });
@@ -223,6 +235,13 @@ test('window close allows each exact reviewed PE and refuses mismatched images o
     for (const def of definitions) {
       const f = fixture(t, def.id);
       const file = f.file(f.exe);
+      if (def.code === 'BW') {
+        await assert.rejects(requestWindowClose(pid, file), /No forced/);
+        const owner = { id: path.basename(path.dirname(f.cwd)), owner: process.pid,
+          created: new Date().toISOString(), nonce: require('node:crypto').randomUUID() };
+        fs.writeFileSync(path.join(path.dirname(f.cwd), '.lwc-process.lock'),
+          JSON.stringify(owner) + '\n' + JSON.stringify({ pid }) + '\n');
+      }
       await requestWindowClose(pid, file);
       assert.equal(seen.at(-1), file);
       f.write(f.exe, header(!f.x86));

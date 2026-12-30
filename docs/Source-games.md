@@ -93,7 +93,15 @@ The anonymous Windows download of app 111710 reported success while providing on
 
 On 2026-12-30 a direct anonymous Steam request for the dedicated app recovered the shared Windows engine (17712), content (17711) and Steam runtime (1004). The engine supplied `ndsrv.exe`, `bin/engine.dll` and `nucleardawn/bin/server.dll`. The content supplied `nucleardawn/maps/downtown.bsp`. All eight Steam runtime files carried valid Valve signatures. Keep the client executables and `nucleardawn/bin/client.dll` out of the dedicated folder. These files stay on the host. Node GSC does not redistribute them.
 
-The desktop importer verified a 2,338-file dedicated subset. Starting it on a fresh instance loaded `downtown`. A private console query returned the expected hostname and loopback address with 0 of 16 players. The manager displayed that count even though the A2S network query was unavailable. The initial run opened two TCP and two UDP listeners, including UDP 27020, on loopback. One `quit` returned code zero in 9.6 seconds and released the process, lock and sockets. Other maps and client connections were not tested.
+The desktop importer verified a 2,338-file dedicated subset. Starting it on a fresh instance loaded `downtown`. A private console query returned the expected hostname and loopback address with 0 of 16 players. The manager displayed that count even though the A2S network query was unavailable. The initial run opened two TCP and two UDP listeners, including UDP 27020, on loopback. One `quit` returned code zero in 9.6 seconds and released the process, lock and sockets. A second trial with `-nohltv` disabled SourceTV and eliminated the UDP 27020 listener. Only game TCP, game UDP and a dynamic TCP listener remained, all on loopback. The manager again displayed 0 of 16 on `downtown` and one normal quit released all three sockets. Other maps and client connections were not tested.
+
+| Dedicated app 111710 | Depot | Manifest used for this trial |
+| --- | ---: | ---: |
+| Windows engine | 17712 | 5738657871174258722 |
+| Shared content | 17711 | 3912602819829299444 |
+| Steam runtime | 1004 | 7604377918839582995 |
+
+The test requested those depots anonymously through DepotDownloader with Windows selected and validation enabled. Keep separate download directories. Select the dedicated components only, including the four Valve-signed x86 runtime libraries. Do not import a game client, downloader cache or an entire Steam library.
 
 ## GoldSrc profiles
 

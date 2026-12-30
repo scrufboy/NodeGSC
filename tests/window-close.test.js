@@ -39,6 +39,60 @@ function fixture(t, result = [null, 'requested', '']) {
 }
 
 const fakePid = 2147483645;
+function lockFixture(game, changes = {}, pid = fakePid) {
+  const root = path.dirname(game);
+  const lock = path.join(root, '.lwc-process.lock');
+  const state = { id: path.basename(root), owner: process.pid, created: new Date().toISOString(),
+    nonce: require('node:crypto').randomUUID(), ...changes };
+  fs.writeFileSync(lock, JSON.stringify(state) + '\n' + JSON.stringify({ pid }) + '\n');
+  return lock;
+}
+for (const image of ['CoreKeeperServer.exe', 'BlackwakeServer.exe']) {
+test(image + ' requests a PID-only close with process, owner, creation, image and lock checks', { skip: !win }, async t => {
+  const { calls, game, file } = fixture(t);
+  const target = path.join(game, image);
+  fs.copyFileSync(file, target);
+  await requestWindowClose(fakePid, file);
+  const lock = lockFixture(game);
+  await requestWindowClose(fakePid, target);
+  assert.doesNotMatch(calls[0].args.at(-1), /taskkill|\/PID/i);
+  const { args, options } = calls[1];
+  const script = args.at(-1);
+  assert.equal(options.env.NODEGSC_WINDOW_EXE, target);
+  assert.equal(options.env.NODEGSC_WINDOW_PID, String(fakePid));
+  assert.equal(options.shell, false);
+  assert.equal(options.env.NODEGSC_OWNER, String(process.pid));
+  assert.equal(options.env.PATHEXT, '.EXE');
+  assert.equal(options.env.PSModuleAnalysisCachePath, 'NUL');
+  assert.equal(options.env.PATH, undefined);
+  assert.equal(options.env.NODEGSC_LOCK, fs.readFileSync(lock, 'utf8'));
+  assert.match(script, /GetProcessById.*\.Handle.*SessionId.*MainModule.FileName.*OrdinalIgnoreCase.*CoreKeeperServer\.exe.*StartTime.*ParentProcessId.*NODEGSC_OWNER.*taskkill\.exe.*ReadAllText.*NODEGSC_LOCK.*HasExited.*\/PID.*LASTEXITCODE.*Dispose\(\)/s);
+  assert.match(script, /-notin @\("CoreKeeperServer.exe", "BlackwakeServer.exe"\)/);
+  assert.equal(script.split('\n').filter(l => l.includes('&')).join('').trim(), '& $tool /PID $target.Id | Out-Null');
+  assert.doesNotMatch(script, /Stop-Process|\/(?:F|T|IM)\b|\.Kill\(|Invoke-Expression|ExecutionPolicy|TerminateProcess/i);
+  assert.ok(!script.includes(target) && !script.includes(String(fakePid)));
+});
+
+test(image + ' refuses missing, malformed, unrelated and aliased process locks', { skip: !win }, async t => {
+  const { calls, game, file } = fixture(t);
+  const target = path.join(game, image);
+  fs.copyFileSync(file, target);
+  const rejected = () => assert.rejects(requestWindowClose(fakePid, target), /No forced/);
+  await rejected();
+  for (const edit of [{ id: 'other' }, { owner: process.pid + 1 }, { created: 'invalid' }, { nonce: '' }]) {
+    lockFixture(game, edit);
+    await rejected();
+  }
+  lockFixture(game, {}, fakePid - 1);
+  await rejected();
+  fs.appendFileSync(lockFixture(game), '{"pid":1}\n');
+  await rejected();
+  fs.linkSync(lockFixture(game), path.join(game, 'alias'));
+  await rejected();
+  assert.equal(calls.length, 0);
+});
+}
+
 test('only active, known server windows receive the literal close request', { skip: !win }, async t => {
   const { calls, file, other, game } = fixture(t);
   await requestWindowClose(fakePid, file);
@@ -46,6 +100,7 @@ test('only active, known server windows receive the literal close request', { sk
   for (const key of ['Over_The_Top_WWI.exe', 'TABG.exe', 'CoreKeeperServer.exe']) {
     const target = path.join(game, key);
     fs.copyFileSync(file, target);
+    if (key === 'CoreKeeperServer.exe') lockFixture(game);
     await requestWindowClose(fakePid, target);
     assert.equal(calls.at(-1).options.env.NODEGSC_WINDOW_EXE, target);
   }
@@ -70,7 +125,8 @@ test('only active, known server windows receive the literal close request', { sk
   assert.ok(options.timeout > 0 && options.timeout <= 10000);
   assert.equal(options.env.NODEGSC_WINDOW_PID, String(fakePid));
   assert.equal(options.env.NODEGSC_WINDOW_EXE, file);
-  assert.equal(Object.keys(options.env).length, 4);
+  assert.equal(options.env.PSModuleAnalysisCachePath, 'NUL');
+  assert.equal(Object.keys(options.env).length, 5);
 });
 
 test('the helper never starts for invalid identities, aliases or corrupt headers', async t => {

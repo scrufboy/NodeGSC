@@ -239,6 +239,9 @@ function launch({ cwd, server, password }, definition) {
   }
   if (def.code === 'GMOD') args.push('-noaddons', '-noworkshop', '-noconclr');
   if (def.code === 'NMRIH') args.push('-nocrashdialog');
+  // Nuclear Dawn reserves UDP 27020 for SourceTV even in LAN mode.
+  // Keep TV off so independent instances can use their own port pairs.
+  if (def.code === 'NuclearDawn') args.push('-nohltv');
   if (def.code === 'INS') {
     // Keep the engine's IP setting aligned with the validated plugin bind.
     // Disable SourceTV and give the client and Steam distinct reserved ports.

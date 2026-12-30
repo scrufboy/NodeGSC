@@ -22,6 +22,7 @@ serverName=Private trial
 port=25001
 sport=25002
 hideFromList=1
+useIp=127.0.0.1
 restartHour=-1
 gamemode=1
 password=<replace locally>
@@ -29,7 +30,7 @@ password=<replace locally>
 
 The adapter also accepts the documented numeric friendly-fire, collision, fire spread, ship damage, team balance, ship speed, player update and global voice options. See [configuration examples](https://pingperfect.com/knowledgebase/583/Blackwake--Server-Configuration.html). Remove launcher scripts from the operational workflow. Use regular manager maintenance windows to accommodate long-session timing issues.
 
-**Windowed mode needs a live trial.** The usual server guide uses headless flags. This adapter requests a visible [Unity player window](https://docs.unity3d.com/2017.4/Documentation/Manual/CommandLineArguments.html) for the verified close path. Verify an actual game window, private match, correct ports, hidden listing and successful exit on the prepared build. If it requires headless mode or starts a replacement process, leave the profile out of scheduled operation.
+Use `-batchmode -nographics` as specified in the shipped server guide. The Windows launcher now passes these flags directly. The original windowed trial started a process but failed to open a server socket. The manager requests a PID-only close after checking ownership. Keep restarts disabled until the game port, listing, match and save behavior have been verified on the actual host.
 
 ## Brink
 

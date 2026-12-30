@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **31 profiles passed isolated Windows tests on 30 distinct adapters.** The remaining 68 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **32 profiles passed isolated Windows tests on 31 distinct adapters.** The remaining 67 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -62,17 +62,17 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Avorion | `AVORION` | SteamCMD | Tested locally, unlisted galaxy |
 | Barotrauma | `BT` | Local import | Tested locally, private lobby only |
 | Beasts of Bermuda | `BoB` | SteamCMD | Experimental |
-| Blackwake | `BW` | Local import | Experimental |
+| Blackwake | `BW` | Local import | Experimental, partial test, batch-mode check pending |
 | Brink | `Brink` | Local import | Experimental |
 | Call of Duty: Black Ops III | `CodBo3` | Local import | Experimental |
 | Conan Exiles | `CE` | SteamCMD | Experimental |
 | Conan Exiles (Legacy) | `ConanExilesLegacy` | Local import | Experimental |
-| Core Keeper | `CoreKeeper` | Local import | Experimental |
+| Core Keeper | `CoreKeeper` | Local import | Tested locally, protected direct session |
 | Counter-Strike 1.6 | `CS` | SteamCMD | Tested locally |
 | Counter-Strike: Condition Zero | `CSCZ` | SteamCMD | Tested locally |
 | Counter-Strike: Global Offensive | `CSGO` | Local import | Experimental |
 | Counter-Strike: Source | `CSS` | SteamCMD | Tested locally |
-| Cubic Odyssey | `CubicOdyssey` | SteamCMD | Experimental |
+| Cubic Odyssey | `CubicOdyssey` | SteamCMD | Experimental, partial test, private lobby pending |
 | Day of Defeat | `DOD` | SteamCMD | Tested locally |
 | Day of Defeat: Source | `DODS` | SteamCMD | Tested locally |
 | DayZ | `DAYZ` | Local import | Experimental |

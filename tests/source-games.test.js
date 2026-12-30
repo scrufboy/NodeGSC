@@ -247,6 +247,7 @@ test('converted templates supply Source and HLDS settings in the established man
     else argv.push('-ip','127.0.0.1','-port','41007','-strictportbind','-nomaster');
     if (code==='GMOD') argv.push('-noaddons','-noworkshop','-noconclr');
     if (code==='NMRIH') argv.push('-nocrashdialog');
+    if (code==='NuclearDawn') argv.push('-nohltv');
     if (code==='INS') argv.push('-nohltv','-steamport','41009','+ip','127.0.0.1','+clientport','41008');
     if (['INS','NMRIH','TF2','TF2_64bit','ZPS','L4D2'].includes(code)) argv.push('+servercfgfile','node-gsc.cfg');
     argv.push('+sv_lan','1');

@@ -6,9 +6,49 @@ const fs = require('node:fs');
 const path = require('node:path');
 const childProcess = require('node:child_process');
 
+// Core Keeper's shipped Windows launcher uses a PID-only close request for
+// its hidden Unity window. Limit this to the two batch-mode Unity servers.
+// Keep the live handle open until the helper exits.
+// Verify the parent, lock bytes, and creation time again before dispatch.
+const batchClose = [
+  '  if ([IO.Path]::GetFileName($image) -notin @("CoreKeeperServer.exe", "BlackwakeServer.exe")) { exit 17 }',
+  '  $lock = [IO.Path]::Combine([IO.Directory]::GetParent([IO.Path]::GetDirectoryName($image)).FullName, ".lwc-process.lock")',
+  '  $created = ([DateTimeOffset]$target.StartTime).ToUnixTimeMilliseconds()',
+  '  if ($created -lt [long]$env:NODEGSC_CREATED -or $created -gt [long]$env:NODEGSC_CREATED + 120000) { exit 18 }',
+  '  $instance = Get-CimInstance -ClassName Win32_Process -Filter ("ProcessId=" + $target.Id) -Property ParentProcessId',
+  '  if (!$instance -or $instance.ParentProcessId -ne [int]$env:NODEGSC_OWNER) { exit 19 }',
+  '  $tool = [IO.Path]::Combine($env:SystemRoot, "System32", "taskkill.exe")',
+  '  if ([IO.File]::ReadAllText($lock) -cne $env:NODEGSC_LOCK -or $target.HasExited) { exit 20 }',
+  '  & $tool /PID $target.Id | Out-Null',
+  '  if ($LASTEXITCODE -ne 0) { exit 21 }',
+].join('\n');
+
+function batchIdentity(file, pid) {
+  const root = path.dirname(path.dirname(file));
+  const lock = path.join(root, '.lwc-process.lock');
+  const stat = fs.lstatSync(lock, { bigint: true });
+  if (!stat.isFile() || stat.nlink !== 1n || stat.size > 2048n ||
+      path.relative(lock, fs.realpathSync.native(lock))) throw Error();
+  const fd = fs.openSync(lock, 'r');
+  try {
+    const current = fs.fstatSync(fd, { bigint: true });
+    if (stat.dev !== current.dev || stat.ino !== current.ino || stat.size !== current.size ||
+        current.nlink !== 1n || !current.isFile()) throw Error();
+    const text = fs.readFileSync(fd, 'utf8');
+    const [line, child] = text.split('\n');
+    const { id, owner, created, nonce } = JSON.parse(line);
+    const stamp = Date.parse(created);
+    if (id !== path.basename(root) || owner !== process.pid || !Number.isFinite(stamp) ||
+        new Date(stamp).toISOString() !== created || !/^[a-f0-9-]{36}$/.test(nonce) ||
+        JSON.stringify({ id, owner, created, nonce }) !== line ||
+        JSON.stringify({ pid }) !== child || text !== line + '\n' + child + '\n') throw Error();
+    return { NODEGSC_OWNER: String(owner), NODEGSC_CREATED: String(stamp), NODEGSC_LOCK: text };
+  } finally { fs.closeSync(fd); }
+}
+
 // Hold the process handle across identity checks. No caller data is a script,
 // command-line switch, window title, wildcard, or process-name selector.
-const command = [
+const command = batch => [
   "$ErrorActionPreference = 'Stop'",
   '$target = $null',
   'try {',
@@ -19,8 +59,8 @@ const command = [
   '  $image = [System.IO.Path]::GetFullPath($target.MainModule.FileName)',
   '  if (![string]::Equals($image, $env:NODEGSC_WINDOW_EXE, [System.StringComparison]::OrdinalIgnoreCase)) { exit 13 }',
   '  $target.Refresh()',
-  '  if ($target.HasExited -or $target.MainWindowHandle -eq [IntPtr]::Zero) { exit 14 }',
-  '  if ($target.HasExited -or !$target.CloseMainWindow()) { exit 15 }',
+  '  if ($target.HasExited) { exit 14 }',
+  batch ? batchClose : '  if ($target.MainWindowHandle -eq [IntPtr]::Zero -or $target.HasExited -or !$target.CloseMainWindow()) { exit 15 }',
   "  [Console]::Out.Write('requested')",
   '} catch { exit 16 } finally { if ($null -ne $target) { $target.Dispose() } }',
 ].join('\n');
@@ -63,10 +103,21 @@ async function requestWindowClose(pid, file) {
     const system = path.join(root, 'System32');
     const shell = path.join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     if (!fs.lstatSync(shell).isFile() || path.relative(shell, fs.realpathSync.native(shell))) throw fail();
+    const batch = /^(?:CoreKeeperServer|BlackwakeServer)\.exe$/i.test(path.basename(file));
+    const env = { SystemRoot: root, WINDIR: root, PSModuleAnalysisCachePath: 'NUL',
+      NODEGSC_WINDOW_PID: String(pid), NODEGSC_WINDOW_EXE: file };
+    if (batch) {
+      const tool = path.join(system, 'taskkill.exe');
+      if (!fs.lstatSync(tool).isFile() || path.relative(tool, fs.realpathSync.native(tool))) throw fail();
+      // Windows PowerShell classifies even an absolute .exe as a document
+      // without PATHEXT. Keep the extension and module locations fixed.
+      Object.assign(env, batchIdentity(file, pid), { PATHEXT: '.EXE',
+        PSModulePath: path.join(path.dirname(shell), 'Modules') });
+    }
     await new Promise((resolve, reject) => {
-      childProcess.execFile(shell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command], {
-        cwd: system, windowsHide: true, shell: false, encoding: 'utf8', maxBuffer: 4096, timeout: 8000,
-        env: { SystemRoot: root, WINDIR: root, NODEGSC_WINDOW_PID: String(pid), NODEGSC_WINDOW_EXE: file },
+      childProcess.execFile(shell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command(batch)], {
+        cwd: system, windowsHide: true, shell: false, encoding: 'utf8', maxBuffer: 4096,
+        timeout: batch ? 25000 : 8000, env,
       }, (error, stdout, stderr) => {
         if (error || stderr || stdout !== 'requested') reject(fail());
         else resolve();

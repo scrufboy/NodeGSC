@@ -4,7 +4,7 @@ Check [game compatibility](Compatibility.md) for the latest results before choos
 
 ## Windows checks on 2026-12-30
 
-Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **67 profiles still need a first live server trial.** Of those, 47 require a prepared folder and 20 use SteamCMD. The two groups include 55 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 31 local passes, 1 failed and 0 partial trials.
+Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **64 profiles still need a first live server trial.** Of those, 45 require a prepared folder and 19 use SteamCMD. The two groups include 52 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 32 local passes, 1 failed and 2 partial trials.
 
 The Steam build column records anonymous branch lookups for all 84 entries with a Steam ID. It uses `public` except for the `latest_experimental` edition of 7 Days to Die. A folder import can have a Steam ID without supporting automated installation. A build number does not confirm access to the files or a successful launch.
 
@@ -32,12 +32,18 @@ Six anonymous Windows downloads supplied the expected server executables. All si
 | --- | ---: | ---: | --- | --- |
 | Automobilista 2 | `1338040` | 27532689 | `server.cfg` with loopback binding, HTTP off and matching consecutive ports | Sports Play tested locally |
 | Barotrauma | `1026340` | 27568457 | `config_player.xml`, private `serversettings.xml` and `nodegsc-saves/Multiplayer` | Private lobby tested locally |
-| Core Keeper | `1963720` | 27381648 | Private `keeper` directory | Prepared |
+| Core Keeper | `1963720` | 27381648 | Private `keeper` directory | Direct session and world save tested |
 | SCP Secret Laboratory | `996560` | 26443947 | LocalAdmin setup including `hoster_policy.txt`, local AppData and port-specific configuration | Stock files only |
 | Windrose | `4129620` | 24913903 | `R5/ServerDescription.json` with nested protected direct settings | Prepared |
 | The Riftbreaker | `4114030` | 22623747 | Operator-prepared `bin/config.cfg` | Stock files only |
 
 These are folder imports. Verify each publisher’s instructions and permission to host before opening network access. A Steam app ID identifies the distribution. It does not establish an entitlement, license acceptance or a private server.
+
+### Additional Windows downloads
+
+- SteamCMD supplied the expected launcher and the manager built a launch plan for Avorion, Eco, Enshrouded, Rust, Beasts of Bermuda, Arma Reforger, Ground Branch, Astro Colony, Cubic Odyssey, Outlaws of the Old West, Insurgency Sandstorm and Mordhau. See the compatibility table for actual launch results. Eco failed during online authentication.
+- Direct Steam downloads supplied the Windows executables for Blackwake, Echoes of Elysium, Plains of Pain, Longvinter and The Forest. They still need game-specific settings. The Forest also needs an account token and a prepared save for this profile. Never copy a token into a report.
+- Nuclear Dawn required separate Windows, content and runtime downloads. The Windows server folder passed import and a local map trial. Risk of Rain 2 still has an empty public depot.
 
 ## Acceptance checklist
 
@@ -171,7 +177,7 @@ Confirm that a recent save exists before sending a close request or interrupt. N
 
 | Profile | Acquire | Steam build | Ports | Specific checks | Stop |
 | --- | --- | --- | --- | --- | --- |
-| `CoreKeeper` Core Keeper | Folder `CoreKeeperServer.exe` | 27381648 | 27015–27016 UDP | Prepare `keeper/` and slot zero. Test the direct loopback listener and possible Steam Game ID relay separately. Confirm autosave and a visible window without the stock wrapper. | Window |
+| `CoreKeeper` Core Keeper | Folder `CoreKeeperServer.exe` | 27381648 | 27015–27016 UDP | Prepare `keeper/` and slot zero. Test the direct loopback listener and possible Steam Game ID relay separately. Verify the world change and the supervised batch-mode stop. | PID-only close |
 | `EGS` Empyrion – Galactic Survival | Folder `DedicatedServer/EmpyrionDedicated.exe` | 27413867 | 30000–30004 TCP + UDP | Match private `dedicated.yaml`, password, unlisted status and all five ports. Wait for the world and playfields. Require every playfield child to exit. | Ctrl+C |
 | `SW` Stormworks: Build and Rescue | Folder `server64.exe` | 14768962 | 25564–25566 UDP | Require a licensed Stormworks installation with a named save in `server_data`. Confirm the save opens and perform an in-game save before shutdown. | Ctrl+C |
 | `VoyagersOfNera` Voyagers of Nera | Folder `BoatGame/Binaries/Win64/BoatGameServer-Win64-Shipping.exe` | 27490480 | 7777–7778 UDP | Match the private host INI, password, display name, capacity and autosave timer. Wait for a fresh island save before the interrupt. | Ctrl+C |
@@ -227,7 +233,7 @@ Use the native application window and confirm it is associated with the exact la
 
 | Profile | Acquire | Steam build | Ports | Specific checks | Stop |
 | --- | --- | --- | --- | --- | --- |
-| `BW` Blackwake | Folder `BlackwakeServer.exe` | 5059939 | 25001–25002 TCP + UDP | Require windowed Blackwake and hidden team deathmatch in `Server.cfg`. Choose 16 or 32 slots and verify the Steam port at +1. | Window |
+| `BW` Blackwake | Folder `BlackwakeServer.exe` | 5059939 | 25001–25002 TCP + UDP | Use batch mode and hidden team deathmatch in `Server.cfg`. Choose 16 or 32 slots and verify the Steam port at +1. | PID-only close |
 | `Brink` Brink | Folder `brink.exe` | 66398 | 27015–27017 TCP + UDP | Import the 32-bit dedicated server and `base/nodegsc-private.cfg`. Load Aquarium Objective. Check for public listing and isolate before launch. | Window |
 | `CodBo3` Call of Duty: Black Ops III | Folder `BlackOps3_UnrankedDedicatedServer.exe` | 4500243 | 27017–27018 TCP + UDP | Import only the prepared UnrankedServer tree. Confirm private team deathmatch on playlist 1 and check listing exposure. | Window |
 | `TF` The Forest | Folder `TheForestDedicatedServer.exe` | 3488796 | 27015–27017 TCP + UDP | Require the local configuration and continue slot 1. Save in game and wait for writes to finish before requesting close. Verify the slot after recovery. | Window |
