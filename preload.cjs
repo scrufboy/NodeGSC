@@ -6,6 +6,7 @@ async function invoke(name,...args){
   return value;
 }
 contextBridge.exposeInMainWorld('tower',{
+  startupStatus:()=>invoke('startupStatus'),setStartup:value=>invoke('setStartup',value),
   readiness:()=>invoke('readiness'),profiles:()=>invoke('profiles'),installer:()=>invoke('installer'),join:id=>invoke('join',id),
   watch:(id,op,value)=>invoke('watch',id,op,value),
   control:()=>invoke('control'),saveControl:body=>invoke('saveControl',body),

@@ -71,6 +71,17 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
   };
   let writing=Promise.resolve(), closing=false, syncing=false, ticking=false, usage={};
   const jobs=new Map(), players=new Map(), pending=new Set();
+  // Reserve each affected row until its operation, including persistence,
+  // finishes. Closing other rows must never wait on unrelated Steam work.
+  function reserve(keys,text){
+    const {promise,resolve}=Promise.withResolvers();
+    const job={text,done:promise,stopFailed:false,release(){
+      for(const key of keys)jobs.delete(key);
+      resolve();
+    }};
+    for(const key of keys)jobs.set(key,job);
+    return job;
+  }
   // Build each write from the last committed state, inside the queue. Never
   // expose a pending edit to a concurrent writer or a failure notification.
   function persist(server,{patch,entry,revision}){
@@ -141,7 +152,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
       else if(['manual','unsupported'].includes(profile(s).shutdown)) reason='No verified graceful stop on this platform.';
       else if(!password(s)) reason='Set a private server password before starting.';
     }
-    return {...running,installed,blocked,reason,task:jobs.get(s.id)||null,responding:running.running&&(practice(s)||running.confirmed||(s.game!=='valheim-crossplay'&&Number.isInteger(players.get(s.id)))),
+    return {...running,installed,blocked,reason,task:jobs.get(s.id)?.text||null,responding:running.running&&(practice(s)||running.confirmed||(s.game!=='valheim-crossplay'&&Number.isInteger(players.get(s.id)))),
       players:running.running?(practice(s)?0:players.get(s.id)??null):null,
       ...(running.running?usage[s.id]:{})};
   }
@@ -176,19 +187,20 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
       launch=await buildLaunch(root(s),s,password(s));
       await checkPorts(s);
     }
+    required(!closing,'Manager is closing. Launch cancelled.');
     await supervisor.start(s.id,{...launch,crossplay:s.game==='valheim-crossplay' ? s.name : false});
     if(practice(s)) required(status(s).running,'The practice server exited unexpectedly.');
   }
   async function snapshot(s){
     required(!status(s).running && !status(s).blocked,'Confirm a clean stop first.');
-    jobs.set(s.id,'Backing up world');
+    jobs.get(s.id).text='Backing up world';
     // Legacy ZIP names are precise only to the second. Reserve the next
     // wall-clock second without losing either snapshot on fast restarts.
     const last=Date.parse(s.latestZipTime || s.latest || '');
     if(Math.floor(last/1000)===Math.floor(Date.now()/1000))
       await new Promise(resolve=>setTimeout(resolve,1010-Date.now()%1000));
     const snap=await storage.backup(root(s),s.game);
-    jobs.set(s.id,'Verifying ZIP');
+    jobs.get(s.id).text='Verifying ZIP';
     const archive=await writeZip(root(s),snap,s.slot);
     s.latest=snap.createdAt;
     s.latestZip=archive.name; s.latestZipTime=snap.createdAt;
@@ -209,12 +221,12 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
       const g=lookup?null:profile({game:body.game});
       required(live && steam && (lookup||(g&&g.id!=='practice')),'Choose a game and configure SteamCMD first.');
       required(!jobs.has('steam'),'SteamCMD is busy.');
-      jobs.set('steam','Checking branches');
+      const query=reserve(['steam'],'Checking branches');
       try{
         if(lookup)return await installer.catalogBranches({code:body.code,appId:body.appId,steam,verifySteam});
         return await installer.listBranches({profile:g,steam,verifySteam});
       }
-      catch(err){required(false,message(err));}finally{jobs.delete('steam');}
+      catch(err){required(false,message(err));}finally{query.release();}
     }
     required(['create','edit','policy','archive','recover','start','stop','restart','backup','restore','distribute','install','update','command'].includes(action),'Unknown action.');
     const s=action==='create'?{id:randomUUID(),revision:0}:get(id);
@@ -226,7 +238,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
     required(!keys.some(key=>jobs.has(key)),'A job is already working on this instance or installer.');
     if(action!=='create' && body.revision!==undefined) required(body.revision===s.revision,'Settings changed. Refresh before continuing.');
     if(action!=='create' && action!=='recover') required(!s.archived,'This server is archived.');
-    keys.forEach(key=>jobs.set(key,action));
+    const job=reserve(keys,action);
     let note='', patch;
     try {
       if(action==='policy'){
@@ -258,7 +270,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
         else if(action==='restart'||action==='stop'){
           required(info.running,'The server is already stopped.');
           if(scheduledUpdate){
-            jobs.set(id,'Validating SteamCMD');
+            job.text='Validating SteamCMD';
             required(live && steam && verifySteam && await verifySteam(steam),'SteamCMD verification failed. The server was left running.');
           }
           if(actor==='Schedule'){
@@ -269,17 +281,19 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
               await record(s,action,'skipped',actor,why);return {id,note:why};
             }
           }
-          jobs.set(id,'Waiting for clean exit');
-          await supervisor.stop(id);
-          required(!status(s).running && !status(s).blocked,'Clean exit could not be confirmed.');
-          if(s.backupOnStop){
-            await snapshot(s);
-            note='Backup verified after stop.';
-            if(!practice(s)) await record(s,'backup','ok',actor,note);
-          }
-          if(scheduledUpdate){
+          job.text='Waiting for clean exit';
+          try{
+            await supervisor.stop(id);
+            required(!status(s).running && !status(s).blocked,'Clean exit could not be confirmed.');
+            if(s.backupOnStop){
+              await snapshot(s);
+              note='Backup verified after stop.';
+              if(!practice(s)) await record(s,'backup','ok',actor,note);
+            }
+          }catch(err){job.stopFailed=true;throw err;}
+          if(scheduledUpdate && !closing){
             try{
-              await installer.install({root:root(s),profile:profile(s),steam,verifySteam,branch:s.branch,progress:text=>jobs.set(id,text)});
+              await installer.install({root:root(s),profile:profile(s),steam,verifySteam,branch:s.branch,progress:text=>{job.text=text;}});
               note='Backup and Steam update verified.';
               await record(s,'update','ok',actor,note);
             }catch(err){
@@ -287,7 +301,15 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
               required(false,'Scheduled update failed. The server remains stopped with a verified backup. Check Activity before retrying.');
             }
           }
-          if(action==='restart'){ jobs.set(id,'Starting'); await launch(s); }
+          if(action==='restart'){
+            if(closing){
+              note=(note?note+' ':'')+'Restart cancelled during shutdown. Server left stopped.';
+              await record(s,action,'skipped',actor,note);
+              return {id,note};
+            }
+            job.text='Starting';
+            await launch(s);
+          }
         } else {
           required(!info.running,'Stop the server before modifying files.');
           if(action==='backup'){
@@ -308,7 +330,8 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
             required(!practice(s) && steam,'Configure a dedicated SteamCMD path on the host first.');
             required((action==='update')===info.installed,'Refresh the install status.');
             if(verifySteam)required(await verifySteam(steam),'Valve signature check failed. Select a valid SteamCMD installation.');
-            await installer.install({root:root(s),profile:profile(s),steam,verifySteam,branch:s.branch,progress:text=>jobs.set(id,text)});
+            required(!closing,'Manager is closing. Installation cancelled.');
+            await installer.install({root:root(s),profile:profile(s),steam,verifySteam,branch:s.branch,progress:text=>{job.text=text;}});
             note='Game files staged separately from world data.';
           }
         }
@@ -319,7 +342,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
       const note=message(err);
       if(action!=='create') await record(s,action,'failed',actor,note);
       required(false,note);
-    } finally { keys.forEach(key=>jobs.delete(key)); if(['stop','restart','restore','backup'].includes(action))historyCache.delete(id); }
+    } finally { job.release(); if(['stop','restart','restore','backup'].includes(action))historyCache.delete(id); }
   }
   function track(p){
     pending.add(p);
@@ -392,11 +415,23 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
   }
   const intervals=timers?[tick,sample].map(fn=>setInterval(()=>fn().catch(()=>logger.warn('LWC polling skipped.')),10000).unref()):[];
   let closePromise;
+  async function stopForExit(s){
+    const job=jobs.get(s.id);
+    if(job){
+      await job.done;
+      // A concurrent stop already tried once. A retry needs a new close
+      // request, and a failed backup must not look like a successful exit.
+      if(job.stopFailed)throw Error('Stop or backup failed. Check server activity.');
+    }
+    if(supervisor.status(s.id).running)await run({action:'stop',id:s.id},'Exit',true);
+  }
   async function drain(){
-    await Promise.allSettled([...pending]);
-    // Direct shutdown and desktop exit share stop, verification and backup.
-    const running=state.servers.filter(s=>supervisor.status(s.id).running);
-    const results=await Promise.allSettled(running.map(s=>run({action:'stop',id:s.id},'Exit',true)));
+    // Stop every available server immediately. Still wait for other pending
+    // work before releasing the manager, including jobs without a server.
+    const [results]=await Promise.all([
+      Promise.allSettled(state.servers.map(stopForExit)),
+      Promise.allSettled([...pending]),
+    ]);
     const failed=results.filter(r=>r.status==='rejected');
     if(failed.length)throw new AggregateError(failed.map(r=>r.reason),'Could not finish shutdown. Check server activity.');
     await writing;
@@ -432,7 +467,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
     required(['choose','refresh','apply','loader','loaderApply'].includes(operation),'Unknown profile operation.');
     const mods=require('./mods');
     const input={root:root(s),profile:profilePath};
-    jobs.set(id,writeMods?'Applying add-ons':'Inspecting add-ons');
+    const job=reserve([id],writeMods?'Applying add-ons':'Inspecting add-ons');
     try{
       if(operation==='loader')return await require('./loader').preview(input);
       if(!writeMods)return await mods.preview({...input,running:info.running});
@@ -444,7 +479,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
     } catch(err){
       if(writeMods)await record(s,'mods','failed','Desktop','Check the add-on preview and instance lock.');
       required(false,err.expose?err.message:'Could not process this profile. Check the selection and refresh the preview.');
-    } finally {jobs.delete(id);}
+    } finally {job.release();}
   }
   const modAction=(...args)=>track(modOperation(...args));
   function modAlert(id,count,staged=0){
@@ -453,7 +488,20 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
       return track(record(s,'modsAvailable','ok','Monitor',count+' mod updates · '+staged+' staged · '+(count-staged)+' upstream. Review in Mods.'));
     }
   }
+  function startupSkipped(row,reason){
+    // Use the persisted identity even for a missing or inaccessible instance
+    // folder. Never log a supplied row, diagnostic, path or credential.
+    const s=state.servers.find(server=>server.id===row?.id);
+    if(closing || !s || s.archived || !s.autoStart)return;
+    const allowed=[
+      'Check the process or storage lock.', 'Another operation is in progress.',
+      'Unable to verify server status.', 'Install the server before starting it.',
+      'Check the server’s startup requirements.', 'Server settings changed during startup.',
+      'Server exited during startup.',
+    ];
+    return track(record(s,'start','skipped','Startup',allowed.includes(reason)?reason:'Startup skipped.'));
+  }
   // Steam catalogue queries do not own a server row, but still hold a job.
-  return {fleet,detail,act,tick,close,connectSteam,joinCode,modAction,modAlert,busy:()=>jobs.size>0};
+  return {fleet,detail,act,tick,close,connectSteam,joinCode,modAction,modAlert,startupSkipped,busy:()=>jobs.size>0};
 }
 module.exports={createManager,nextTime,settings};

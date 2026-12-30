@@ -6,6 +6,12 @@ const {pathToFileURL}=require('node:url');
 const {signedSteamTool}=require('./engine/steam-tool');
 const testing=false;
 process.env.LWC_VALHEIM_CONPTY=testing?'0':'1';
+const {runStartup}=require('./engine/startup-plan');
+const {createStartup}=require('./engine/windows-startup');
+const startup=app.isPackaged && process.platform==='win32' && path.basename(process.execPath).toLowerCase()==='node-gsc.exe'
+  ?createStartup({executable:process.execPath}):null;
+const signIn=!!startup && process.argv.includes('--startup');
+let forceShow=false,draining=false;
 const {createManager}=require('./engine/manager');
 const {createDiscordSettings}=require('./engine/discord-settings');
 const {createObserver}=require('./engine/observer');
@@ -32,6 +38,26 @@ function expose(name,handler){
   });
 }
 function show(){if(win.isMinimized())win.restore();win.show();win.focus();}
+async function minimizeToTray(automatic=false){
+  try{
+    if(!tray){
+      const icon=await app.getFileIcon(process.execPath,{size:'small'});
+      if(exiting||done||win.isDestroyed()||(automatic&&forceShow))return false;
+      if(!tray){
+        if(icon.isEmpty())throw Error('Missing tray icon');
+        tray=new Tray(icon);
+        tray.setToolTip('Node GSC · Game Server Control');
+        tray.setContextMenu(Menu.buildFromTemplate([{label:'Show Node GSC',click:show},{type:'separator'},{label:'Exit Node GSC',click:()=>app.quit()}]));
+        tray.on('click',show);
+      }
+    }
+    if(!automatic||!forceShow)win.hide();
+    return true;
+  }catch{
+    if(!done&&!win.isDestroyed())show();
+    return false;
+  }
+}
 async function init(){
   Menu.setApplicationMenu(null);
   const dev={};
@@ -78,7 +104,7 @@ async function init(){
     }
   });
   let practiceFailed=false;
-  if(!fs.existsSync(store)){
+  if(!fs.existsSync(store)&&!signIn){
     const {id}=await manager.act({action:'create',name:'Local test server',game:'practice',world:'TestWorld',port:27015,slots:10},'Setup');
     // A failed first-run demonstration must not prevent an operator opening the UI.
     await manager.act({action:'start',id},'Setup').catch(()=>{practiceFailed=true;});
@@ -91,7 +117,15 @@ async function init(){
   win.webContents.on('will-navigate',event=>event.preventDefault());
   win.webContents.on('will-attach-webview',event=>event.preventDefault());
   win.on('close',e=>{if(!done){e.preventDefault();if(!exiting)app.quit();}});
-  win.on('ready-to-show',()=>win.show());
+  win.on('query-session-end',event=>{
+    if(done)return;
+    // Windows can override the delay. Begin saving immediately without a prompt.
+    if(!draining&&!manager.busy()&&!manager.fleet().servers.some(s=>s.running))return;
+    event.preventDefault();
+    if(!win.isVisible())win.showInactive();
+    void drainAndExit();
+  });
+  win.on('ready-to-show',()=>{if(!signIn||forceShow)show();});
   expose('fleet',()=>{
     if(Date.now()-lastSample>=1900){
       lastSample=Date.now();
@@ -219,24 +253,15 @@ async function init(){
       return manager.act(body,'Desktop');
     });
   });
-  expose('tray',()=>{
-    if(!tray){
-      const image=win.getNativeWindowHandle();
-      if(!image.length) return false;
-      const icon=app.getFileIcon(process.execPath,{size:'small'});
-      return icon.then(i=>{
-        if(!tray){
-          tray=new Tray(i);
-          tray.setToolTip('Node GSC · Game Server Control');
-          tray.setContextMenu(Menu.buildFromTemplate([{label:'Show Node GSC',click:show},{type:'separator'},{label:'Exit Node GSC',click:()=>app.quit()}]));
-          tray.on('click',show);
-        }
-        win.hide();return true;
-      });
-    }
-    win.hide();return true;
-  });
+  expose('startupStatus',()=>startup?startup.status():{supported:false});
+  expose('setStartup',enabled=>queued(()=>{
+    if(!startup||exiting||typeof enabled!=='boolean')throw Error('Unavailable');
+    return startup.set(enabled);
+  }));
+  expose('tray',()=>minimizeToTray());
   await win.loadURL(ui);
+  if(signIn&&!forceShow)await minimizeToTray(true);
+  if(exiting||done)return;
   if(practiceFailed)void dialog.showMessageBox(win,{type:'warning',title:'Node GSC',
     message:'The practice server could not start.',
     detail:'Review Activity and Readiness before retrying. You can still configure your game servers.'}).catch(()=>{});
@@ -246,9 +271,24 @@ async function init(){
     watchTick.unref();
     void links.tick();
   }
-  for(const s of manager.fleet().servers){
-    if(!s.archived&&s.autoStart&&s.installed&&!s.reason&&!s.running)
-      void queued(()=>manager.act({action:'start',id:s.id},'Startup')).catch(()=>{});
+  void queued(()=>runStartup({
+    fleet:()=>manager.fleet(),paused:()=>exiting||done,
+    start:s=>manager.act({action:'start',id:s.id,revision:s.revision},'Startup'),
+    onSkip:(s,reason)=>manager.startupSkipped(s,reason)
+  })).then(results=>{
+    if(signIn&&!exiting&&results.some(r=>r.status!=='started'&&r.reason!=='Server already running.'))show();
+  }).catch(()=>{if(!exiting)show();});
+}
+async function drainAndExit(){
+  if(done||draining)return;
+  exiting=draining=true;
+  try{
+    await manager.close();
+    clearInterval(watchTick);links?.close();control?.close();observer.close();tray?.destroy();
+    done=true;app.quit();
+  }catch{
+    exiting=draining=false;show();
+    dialog.showErrorBox('Exit paused','Check server activity and backups before trying again.');
   }
 }
 async function quit(){
@@ -265,16 +305,18 @@ async function quit(){
         detail:[...running.slice(0,6).map(s=>'#'+s.slot+'  '+s.name+'  ·  port '+s.port+(s.backupOnStop?'  ·  backup on stop':'')),
           ...(running.length>6?['Plus '+(running.length-6)+' more in this window.']:[]),
           '', 'Other managers and their servers will keep running. To hide this window, choose Keep running, then Tray.'].join('\n')});
+      if(draining||done)return;
       if(choice.response!==1){exiting=false;return;}
     }
     if(manager.busy())throw Error('Operation in progress.');
-    for(const s of running)await manager.act({action:'stop',id:s.id},'Exit');
-    await manager.close();clearInterval(watchTick);links?.close();control?.close();observer.close();tray?.destroy();done=true;app.quit();
+    await drainAndExit();
   }catch(e){exiting=false;show();dialog.showErrorBox('Exit paused',e.expose?e.message:'Wait for operations to finish and check the activity log.');}
 }
 if(!app.requestSingleInstanceLock()){done=true;app.quit();}
 else{
-  app.on('second-instance',()=>{if(win)show();});
+  app.on('second-instance',(_event,argv)=>{
+    if(!argv?.includes('--startup')){forceShow=true;if(win&&!done)show();}
+  });
   app.on('before-quit',event=>{if(!done&&manager){event.preventDefault();void quit();}});
   app.whenReady().then(init).catch(async e=>{
     if(qa)console.error('Desktop initialization failed:',e.name);
