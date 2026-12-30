@@ -10,7 +10,7 @@ Use a separate, trusted copy for each instance. Windows private consoles require
 | --- | --- | --- | --- | --- |
 | Terraria | Import the directory containing `TerrariaServer.exe` | TCP and UDP 7777, join password. Check the firewall. | Small world created as `NodeGSCData/<World>.wld` if missing. Full installation backup. | `exit` |
 | Factorio | Import a licensed standalone Windows build with `bin/x64/factorio.exe` | UDP 34197, loopback | Supply `saves/<World>.zip` before importing. Full installation backup. | `/quit` |
-| Vintage Story | Import a Windows server build with its matching .NET runtime | 42420, loopback | `NodeGSCData/Saves/<World>.vcdbs`. Full installation backup. | `/stop` |
+| Vintage Story | Windows x64 server and matching .NET runtime | TCP and UDP 42420, loopback | `NodeGSCData/Saves/`, including SQLite companion files. Full installation backup. | `/stop` |
 | Rust | Steam 258550 | UDP 28015 and 28016, loopback | The world field selects `server/<World>/`. Full installation backup. | `quit` |
 | Enshrouded | Steam 2278520 | Query port 15637, loopback | One game-managed world under `savegame` per copy. Full installation backup. | Ctrl+C |
 | Eco | Steam 739590 | Game UDP 3000 on loopback, web TCP 3001 | `Storage` with a named save. Full installation backup. | Ctrl+C |
@@ -33,7 +33,15 @@ A 22-file snapshot and a 13,619,917-byte ZIP were created after shutdown. Restor
 
 - **Terraria** uses the [dedicated server parameters](https://terraria.wiki.gg/wiki/Guide%3ASetting_up_a_Terraria_server) to select a world file, capacity, password, ban list and disabled automatic port forwarding. The [IP argument](https://terraria.wiki.gg/wiki/Command-line_parameters) requests loopback. **Do not assume local-only access.** The Windows trial observed wildcard sockets. Use a distinct game password because local process inspection can reveal the argument. The [server console reference](https://terraria.wiki.gg/wiki/Server) describes the save behavior of exit.
 - **Factorio** uses [headless multiplayer](https://wiki.factorio.com/Multiplayer) from the Windows game distribution. The catalogue’s game ID 427520 does not grant access. The adapter selects an existing archive, supplies [explicit config, bind and settings arguments](https://wiki.factorio.com/Command_line_parameters), sets the [write directory](https://forums.factorio.com/viewtopic.php?t=49550) to the isolated copy and requests [clean server termination](https://wiki.factorio.com/Console). Use a clean portable tree without player login data. Generated launch settings in the separate data folder are rebuilt on each start.
-- **Vintage Story** uses [startup overrides](https://wiki.vintagestory.at/Server_startup_parameters) for the data folder, listener and [world configuration](https://wiki.vintagestory.at/Server_Config). Verify runtime requirements and operating instructions in the [dedicated server guide](https://wiki.vintagestory.at/Guide%3ADedicated_Server).
+
+### Vintage Story on Windows
+
+1. Extract the publisher’s [Windows x64 server-only package](https://api.vintagestory.at/stable.json) into a new folder. Keep `VintagestoryServer.exe`, the server libraries, `assets`, `Lib` and `Mods` together. Import the folder containing the executable.
+2. For 1.22.8, the server runtime file requests `Microsoft.NETCore.App` 10.0.0. A matching installed .NET 10 runtime works with the standard .NET host lookup. For a private runtime, extract the [Microsoft .NET 10 Windows x64 runtime ZIP](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) into `NodeGSCRuntime` beside the server executable **before importing**. Keep `dotnet.exe`, `host` and `shared` directly inside that folder. Use one runtime patch version. Node GSC sets [DOTNET_ROOT_X64](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-environment-variables) for this server process only.
+3. Select a new world and a free port. The [server arguments](https://wiki.vintagestory.at/Server_startup_parameters) point at `NodeGSCData`, bind to `127.0.0.1`, and enable the whitelist and player authentication. Advertising and automatic port forwarding are disabled. Keep [startup commands](https://wiki.vintagestory.at/Server_Config) empty and mod searches confined to the bundled `Mods` and `NodeGSCData/Mods` folders. Review imported files before launch. Mods can execute code.
+4. Stop through the manager and wait for exit before copying or restoring. Keep the `.vcdbs` database together with any `-wal` and `-shm` files. Treat backups as private because they contain the full installation, including configuration, player records, logs and any local runtime.
+
+The Windows trial used server 1.22.8 and a private .NET runtime 10.0.16. The manager imported 9,825 files, observed TCP and UDP listeners on loopback at the selected port, and confirmed a clean `/stop`. An outbound TCP connection to port 443 was also observed. No client joined or signed in.
 
 ### Steam installations
 

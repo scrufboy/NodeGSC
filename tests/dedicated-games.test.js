@@ -144,11 +144,11 @@ test('Vintage Story keeps world, data path and console stop private to the selec
   assert.equal(config.VerifyPlayerAuth, true);
   assert.equal(config.Upnp, false);
   assert.equal(config.StartupCommands, null);
-  assert.deepEqual(config.ModPaths, ['Mods', path.join(dir, 'Mods')]);
+  assert.equal(Object.hasOwn(config, 'ModPaths'), false);
   assert.equal(config.AdvertiseServer, false);
   assert.equal(config.WorldConfig.SaveFileLocation, path.join(dir, 'Saves', 'Crater.vcdbs'));
   const file = path.join(dir, 'serverconfig.json');
-  fs.writeFileSync(file, JSON.stringify(config));
+  fs.writeFileSync(file, JSON.stringify({ ...config, ModPaths: ['Mods', path.join(dir, 'Mods')] }));
   assert.deepEqual(run(), spec);
   for (const changed of [{ ModPaths: ['../other'] }, { StartupCommands: '/stop' }, { startupcommands: 'other' },
     { Ip: '0.0.0.0' }, { Upnp: true }, { AdvertiseServer: true }, { VerifyPlayerAuth: false },

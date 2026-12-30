@@ -127,7 +127,7 @@ test('native HLDS parser accepts only the matching live status header',windows,a
   calls.mock.restore();
   const source=Buffer.from(args.at(-1),'base64').toString('utf16le').split('$request=[Text.Encoding]')[0];
   const probe=source + "\n$m=[HldsConsole].GetMethod('ParseHeader',[Reflection.BindingFlags]'NonPublic,Static')\n"+
-    "foreach($s in @('  100.0 fps  0/ 2 on         rc_arena  ','23.2 fps 1/2 on rc_arena','100 fps 3/2 on rc_arena','10 fps 0/3 on rc_arena','10 fps 0/2 on other','chat 10 fps 0/2 on rc_arena','10 fps 0/2 on rc_arena extra','',('100.0 fps  0/ 2 on            rc_arena'+([string][char]0)*42),('10 fps 0/2 on'+[char]0+' rc_arena'))){$m.Invoke($null,@($s,'rc_arena',[int]2))}";
+    "foreach($s in @('  100.0 fps  0/ 2 on         rc_arena  ','23.2 fps 1/2 on rc_arena','100 fps 3/2 on rc_arena','10 fps 0/3 on rc_arena','10 fps 0/2 on other','chat 10 fps 0/2 on rc_arena','10 fps 0/2 on rc_arena extra','',('100.0 fps  0/ 2 on            rc_arena'+([string][char]0)*42+(' '*40)),('10 fps 0/2 on'+[char]0+' rc_arena'))){$m.Invoke($null,@($s,'rc_arena',[int]2))}";
   const {stdout}=await execute(ps,[...args.slice(0,-1),Buffer.from(probe,'utf16le').toString('base64')],options);
   assert.deepEqual(stdout.trim().split(/\s+/).map(Number),[0,1,-1,-1,-1,-1,-1,-1,0,-1]);
 });

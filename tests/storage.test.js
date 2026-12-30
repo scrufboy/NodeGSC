@@ -61,6 +61,36 @@ test('Valheim distribution keeps a bootstrap, plugin and loader settings private
   assert.deepEqual(stock.entries.map(entry => entry.path), [exe]);
 });
 
+test('parallel scans keep manifest order, bound file work and drain writes before cleanup', async t => {
+  const [root]=await fixture(t);
+  const data=join(root,'data');
+  const keys=['a','b','d','e','f','g','h','i','j','k'];
+  for(const key of keys)await fs.writeFile(join(data,key),key);
+  await fs.mkdir(join(data,'c'));
+  await fs.writeFile(join(data,'c','save'),'world');
+  let pending=0,peak=0,fail=false;
+  const copy=fs.copyFile;
+  t.mock.method(fs,'copyFile',async (from,to,flags)=>{
+    pending++;
+    peak=Math.max(peak,pending);
+    try{
+      if(fail&&from===join(data,'b'))throw Error('batch copy failure');
+      await new Promise(resolve=>setTimeout(resolve,from===join(data,'a')?30:5));
+      return await copy(from,to,flags);
+    }finally{pending--;}
+  });
+  const point=await backup(root);
+  assert.ok(peak>1 && peak<=4);
+  assert.equal(pending,0);
+  const manifest=JSON.parse(await text(join(root,'backups',point.name,'manifest.json')));
+  assert.deepEqual(manifest.entries.map(e=>e.path),['a','b','c','c/save',...keys.slice(2)]);
+  fail=true;
+  await assert.rejects(backup(root),/batch copy failure/);
+  assert.equal(pending,0);
+  assert.deepEqual(await fs.readdir(join(root,'backups')),[point.name]);
+  assert.equal(await text(join(data,'c','save')),'world');
+});
+
 test('restore checks bytes, preserves empty folders and creates a safety snapshot', async t => {
   const [root] = await fixture(t);
   const data = join(root, 'data');

@@ -33,10 +33,12 @@ SteamCMD still installs app 90. After checking files and ports, the manager writ
 | Profile | Result |
 | --- | --- |
 | Counter-Strike 1.6 | Passed on first start with ID 10. Confirmed `de_dust2` and a clean quit. |
-| Counter-Strike Condition Zero | Installed. The server exited with code −1 before de_dust2_cz was confirmed. |
+| Counter-Strike Condition Zero | Passed on first start with ID 80. Confirmed `de_dust2_cz` and a clean quit. |
 | Ricochet | Passed on first start with ID 60. Confirmed `rc_arena` and a clean quit. |
 | Team Fortress Classic | Passed on first start with ID 20. Confirmed `2fort` and a clean quit. |
-| Day of Defeat | Installed. The server exited before dod_anzio was confirmed, even with a shorter test path. |
-| Opposing Force | Installed. A runtime error preceded exit with code −1. The map was unconfirmed. |
+| Day of Defeat | Passed on first start with ID 30. Confirmed `dod_anzio` and a clean quit. |
+| Opposing Force | Passed on first start with ID 50. Confirmed `op4_bootcamp` and a clean quit. |
 
-The player query decoder supports classic and modern single-packet GoldSrc responses. The query must match the selected mod, map, port when provided, capacity, dedicated Windows mode and password flag. A missing reply, a different map or an incomplete packet leaves the count unknown. Automated tests used simulated replies. The live pilots did not establish a working query.
+The network query returned no usable count. The decoder accepts matching, single-packet GoldSrc replies. It checks map, mod, capacity, port when present, dedicated Windows mode and password protection. An unanswered or inconsistent query cannot authorize a restart when waiting for an empty server.
+
+For the dashboard, Node GSC can read the first status row of its own HLDS console when the network query is unavailable. The helper verifies process identity, the live ownership lock and console membership before reading. Only a count matching the map and slot limit is returned. The display reuses a sample for up to 30 seconds. A real Condition Zero server reported 0 of 2 players, including when Windows padded the row with null characters and spaces. Occupied sessions remain untested.

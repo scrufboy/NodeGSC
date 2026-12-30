@@ -34,7 +34,7 @@ public static class HldsConsole {
     static extern bool GetConsoleScreenBufferInfo(SafeFileHandle output, [Out] short[] info);
 
     static int ParseHeader(string row, string map, int slots) {
-        var match = System.Text.RegularExpressions.Regex.Match(row.TrimEnd('\0'),
+        var match = System.Text.RegularExpressions.Regex.Match(row.TrimEnd(' ', '\0'),
             @"^\s*\d{1,5}(?:\.\d{1,2})?\s+fps\s+(\d{1,2})\s*/\s*(\d{1,2})\s+on\s+([a-zA-Z0-9_]{1,32})\s*$");
         if (!match.Success || !String.Equals(match.Groups[3].Value, map, StringComparison.OrdinalIgnoreCase) ||
             Int32.Parse(match.Groups[2].Value) != slots) return -1;

@@ -1,6 +1,6 @@
 # Windows Source and GoldSrc servers
 
-[GoldSrc on Windows](HLDS.md) uses a separate console close request. The Deathmatch Classic trial confirmed a local map load and clean shutdown. [GoldSrc trial results](HLDS.md) show which first launches passed after preparing the correct Steam game ID.
+[GoldSrc on Windows](HLDS.md) uses a separate console close request. All seven GoldSrc profiles passed a local map load and clean shutdown. [GoldSrc trial results](HLDS.md) show which first launches passed after preparing the correct Steam game ID.
 
 Node GSC has experimental launch definitions for 18 games and variants. Each selects a Windows executable, game directory and stock map. The manager requests loopback hosting. Use a separate instance per game and architecture, and a distinct port and password for each instance.
 

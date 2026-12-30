@@ -190,7 +190,7 @@ function vintageConfig(data, settings) {
   requireSafe(parsed && typeof parsed === 'object' && !Array.isArray(parsed), message);
   // Newtonsoft's case-insensitive member lookup can disagree with JS on
   // duplicate or differently cased keys. Treat ambiguous input as unsafe.
-  const guarded = new Map([...Object.keys(settings), 'SaveFileLocation'].map(key => [key.toLowerCase(), key]));
+  const guarded = new Map([...Object.keys(settings), 'ModPaths', 'SaveFileLocation'].map(key => [key.toLowerCase(), key]));
   const seen = new Set();
   for (const [token] of raw.matchAll(/"(?:[^"\\]|\\.)*"(?=\s*:)/g)) {
     const name = JSON.parse(token);
@@ -200,7 +200,7 @@ function vintageConfig(data, settings) {
     seen.add(name);
   }
   const paths = parsed.ModPaths;
-  const allowed = [...settings.ModPaths, path.join(path.dirname(data), 'Mods')];
+  const allowed = ['Mods', path.join(data, 'Mods'), path.join(path.dirname(data), 'Mods')];
   requireSafe((parsed.StartupCommands == null || parsed.StartupCommands === '') &&
     (paths === undefined || (Array.isArray(paths) && paths.every(p => allowed.includes(p)))) &&
     (parsed.WorldConfig === undefined || (parsed.WorldConfig && typeof parsed.WorldConfig === 'object' &&
@@ -216,11 +216,14 @@ function vintage({ cwd, server }) {
   const env = vintageRuntime(cwd);
   const data = subdir(cwd, 'NodeGSCData');
   const saves = subdir(data, 'Saves');
+  // 1.22 appends every --withconfig ModPaths entry on every start.
+  // Keep the two server defaults relative to cwd and --dataPath.
+  subdir(data, 'Mods');
   const settings = {
     ServerName: server.name, Ip: loopback, Port: server.port, AdvertiseServer: false,
     Upnp: false, UpnpInfiniteLifetime: false, MaxClients: server.slots,
     WhitelistMode: 2, VerifyPlayerAuth: true, DisableModSafetyCheck: false,
-    StartupCommands: null, ModPaths: ['Mods', subdir(data, 'Mods')],
+    StartupCommands: null,
     WorldConfig: { WorldName: server.world, SaveFileLocation: path.join(saves, server.world + '.vcdbs') },
   };
   vintageConfig(data, settings);

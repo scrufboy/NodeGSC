@@ -118,22 +118,34 @@ async function scan(base, { into, include = () => true, skipMarker = false } = {
     const names = (await fs.readdir(dir)).sort();
     check(new Set(names.map(name => name.toLowerCase())).size === names.length,
       'Storage refuses paths that differ only in case.');
-    for (const name of names) {
-      check(legalName(name), 'Unsafe storage entry name.');
-      const src = path.join(dir, name);
-      const key = rel ? rel + '/' + name : name;
-      const stat = await inspect(src);
-      if (skipMarker && key.toLowerCase() === STOCK) {
-        check(key === STOCK && stat.isFile(), 'Invalid stock marker.');
-        continue;
-      }
-      if (stat.isDirectory()) {
-        if (into) await fs.mkdir(path.join(into, key), PRIVATE);
-        entries.push({ path: key, dir: true });
-        await walk(src, key);
-      } else if (include(key)) {
+    // Work on at most four siblings at a time. Wait for all writes in the
+    // batch before descending into any subdirectory or unwinding to cleanup.
+    // Consume results in name order to keep existing manifest hashes stable.
+    const width = 4;
+    for (let i=0; i<names.length; i+=width) {
+      const results = await Promise.allSettled(names.slice(i,i+width).map(async name => {
+        check(legalName(name), 'Unsafe storage entry name.');
+        const src = path.join(dir, name);
+        const key = rel ? rel + '/' + name : name;
+        const stat = await inspect(src);
+        if (skipMarker && key.toLowerCase() === STOCK) {
+          check(key === STOCK && stat.isFile(), 'Invalid stock marker.');
+          return;
+        }
+        if (stat.isDirectory()) return { path: key, dir: true };
+        if (!include(key)) return;
         if (into) await copyFile(src, path.join(into, key), stat);
-        entries.push({ path: key, size: Number(stat.size), sha256: await hashFile(src) });
+        return { path: key, size: Number(stat.size), sha256: await hashFile(src) };
+      }));
+      const failure = results.find(result=>result.status==='rejected');
+      if (failure) throw failure.reason;
+      for (const {value} of results) {
+        if (!value) continue;
+        entries.push(value);
+        if (value.dir) {
+          if (into) await fs.mkdir(path.join(into,value.path), PRIVATE);
+          await walk(path.join(base,value.path),value.path);
+        }
       }
     }
   }

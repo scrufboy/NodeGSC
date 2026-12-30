@@ -23,9 +23,9 @@ test('only witnessed Windows runs are marked tested and all other trials have a 
   const {bundled} = await collect();
   const list = new Map(profiles.map(game=>[game.id,game.trial]));
   const tested = bundled.filter(p=>list.get(p.adapter)?.result==='tested').map(p=>p.code).sort();
-  assert.deepEqual(tested, ['CS','DMC','GMOD','ProjectZomboid','ProjectZomboid42','RCC','TFC','UNT','Valheim','ValheimCrossplay']);
+  assert.deepEqual(tested, ['CS','CSCZ','DMC','DOD','GMOD','HLOF','ProjectZomboid','ProjectZomboid42','RCC','TFC','UNT','Valheim','ValheimCrossplay']);
   const outcomes = bundled.map(p=>list.get(p.adapter)?.result);
-  assert.equal(outcomes.filter(r=>r==='failed').length,3);
+  assert.equal(outcomes.filter(r=>r==='failed').length,0);
   assert.equal(outcomes.filter(r=>r==='partial').length,1);
   assert.equal(outcomes.filter(r=>!r).length,85);
   for (const info of list.values()) {

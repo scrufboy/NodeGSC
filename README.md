@@ -26,12 +26,12 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 
 ## Included in this beta
 
-- The game editor reports partial and failed Windows trials. Check the [app 90 trials](docs/HLDS.md) and [Terraria networking notes](docs/Dedicated-games.md) before starting a server.
-- 99 profiles use 98 launch adapters. 10 profiles on 9 distinct adapters passed local Windows checks. 89 are experimental. The two Project Zomboid entries share one runtime.
+- Follow the [live-test queue for all 99 profiles](docs/Live-test-queue.md). See [GoldSrc startup](docs/HLDS.md) for the first-launch fix and [Terraria networking notes](docs/Dedicated-games.md) before hosting.
+- 99 profiles use 98 launch adapters. 13 profiles on 12 distinct adapters passed local Windows checks. 86 are experimental. The two Project Zomboid entries share one runtime.
 - [Seven attended profiles](docs/Attended-games.md) need a person at the game console. ASKA, Dragonhold and The Riftbreaker require separate backups of external saves.
 - GoldSrc checks legacy and modern player replies against the selected mod, map and capacity. Incomplete replies leave player counts unknown.
-- [GoldSrc shutdown](docs/HLDS.md) now verifies the native console before sending quit. Garry’s Mod has a private player-count fallback. The fallback cannot authorize scheduled restarts.
-- New experimental Windows profiles include [Source and GoldSrc](docs/Source-games.md), [Minecraft](docs/Minecraft-games.md), [ARK, Conan and Space Engineers](docs/Hosting-games.md) and [eight other dedicated servers](docs/Dedicated-games.md). Check each profile for installer, port and shutdown requirements.
+- [GoldSrc](docs/HLDS.md) prepares the selected game’s ID on first launch. Console player counts are display-only. Restart protection requires a fresh network query matching the configured Source or GoldSrc server.
+- Windows profiles include [Source and GoldSrc](docs/Source-games.md), [Minecraft](docs/Minecraft-games.md), [ARK, Conan and Space Engineers](docs/Hosting-games.md) and [eight other dedicated servers](docs/Dedicated-games.md). Check each profile for installer, port and shutdown requirements.
 - [Jedi Academy, FiveM, RedM and Hytale](docs/Sandbox-games.md) use prepared local server folders.
 - Local imports use a native folder picker. Import only trusted, licensed software. A full installation backup includes the running software, mods, state and possibly private configuration. Keep archives private. New full-install profiles require a fresh instance for version changes.
 - [Windows startup](docs/Windows-startup.md) in the portable build. Enable tray startup at sign-in from Preferences. Choose which servers start in each server editor.
