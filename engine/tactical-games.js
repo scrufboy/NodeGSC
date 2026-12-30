@@ -28,6 +28,7 @@ const definitions = Object.freeze([
   define('CSGO', 740, 'csgo', 'srcds.exe', 27015, 10, 32,
     'Import original CS:GO SRCDS for a loopback game on Dust II. Use a compatible legacy client and a distinct password visible to local process inspection.', {
       manual: true, transport: 'both', queryOffset: 0, a2s: true,
+      nativeSourceConsole: true, map: 'de_dust2',
       files: ['gameinfo.txt', 'bin/server.dll', 'maps/de_dust2.bsp', 'steam.inf'],
     }),
   define('INSS', 581330, 'Insurgency', 'InsurgencyServer-Win64-Shipping.exe', 27102, 8, 12,

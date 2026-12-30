@@ -246,7 +246,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     if(profile(s).family==='goldsrc')require('./source-games').prepareGoldSrc(launch.cwd,profile(s));
     const def=profile(s);
     if(def.pluginCode==='hldm')require('./plugin-games').prepareHalfLife(launch.cwd,def);
-    if(def.nativeSourceConsole)require('./source-games').prepareSource(launch.cwd,def,s.name);
+    if(def.nativeSourceConsole&&def.family==='source')require('./source-games').prepareSource(launch.cwd,def,s.name);
     const consoleGame={name:s.name,port:s.port,slots:s.slots,map:def.map};
     // Insurgency opens an all-interface TCP console even with a loopback IP.
     // Reserve that TCP port without listening. Gameplay uses UDP.

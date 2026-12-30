@@ -7,6 +7,23 @@ const path = require('node:path');
 const { definitions, complete, launch } = require('../engine/tactical-games');
 const catalogue = require('../engine/builtins.json');
 
+test('legacy CS:GO restricts its native console to the reviewed SRCDS image and map', () => {
+  const {consoleProfile} = require('../engine/source-games');
+  const def = definitions.find(g => g.code === 'CSGO');
+  assert.equal(def.nativeSourceConsole, true);
+  assert.equal(def.map, 'de_dust2');
+  // Both Counter-Strike games use the same executable, map and console protocol.
+  const protocol = consoleProfile(def.executable.win32,def.map);
+  assert.equal(protocol.code,'CSS');
+  assert.equal(protocol.maxSlots,def.maxSlots);
+  assert.deepEqual(protocol.executable,def.executable);
+  for (const image of ['srcds_win64.exe','ndsrv.exe','../srcds.exe','cs2.exe']) {
+    assert.equal(consoleProfile(image,def.map),undefined);
+  }
+  assert.equal(consoleProfile('srcds.exe','de_dust2;quit'),undefined);
+  assert.equal(definitions.filter(g => g.nativeSourceConsole).length,1);
+});
+
 const local = 'MultiHome=127.0.0.1';
 const argv = {
   CSGO: ['-game', 'csgo', '-console', '-ip', '127.0.0.1', '-port', '31000', '-strictportbind', '-nomaster',
