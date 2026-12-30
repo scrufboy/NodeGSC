@@ -2,6 +2,17 @@
 
 The Windows x64 service owns the fleet. One Node.js worker handles the servers. The .NET 10 host relays Windows service controls. Electron runs only when you open the local dashboard. Closing it leaves the worker and servers running. Stop games from the dashboard before maintenance.
 
+## Verified copies and the Windows manager
+
+A copied Valheim profile uses a private, authenticated Node GSC worker. The owner can run this worker at Windows sign-in with a limited scheduled task. This is separate from the machine service. The owner task supplies a private local profile directory and the current Windows boot time in Unix milliseconds to `copy-coordinator.cjs`. The dashboard can stay closed. Do not manually run either game's executable or use a separate updater while the coordinator manages the pair.
+
+- **Players** comes from a recent Ravens scout sample. The app checks the world, session, game process, executable, process lock and timestamps. A dash means no reliable reading. A stop needs two fresh empty samples.
+- **Synced** means both world folders matched at the last verification. The coordinator copies completed save generations. Gameplay since the last save is still in memory. It rejects a changed standby world, missing chunks and ambiguous or interrupted switches. Previous generations are kept on the destination volume.
+- **Switching** starts with a normal stop. Wait for the save, backup and synced status, then request the other host. The coordinator checks both games are stopped, verifies both worlds again and makes only the selected launch path available. Start the game in the selected manager. If the Windows manager is already open, use its Start button. A deliberate stop is respected until the next boot.
+- **Discord** uses the existing alert destination with mentions disabled. The game connector handles ordinary player, startup, shutdown and save events. The coordinator handles readiness, backup, update and failure reports. It never transmits player identities, passwords or join codes. Idle means no new manager notification has been attempted since monitoring started.
+
+Only the managed pair is interlocked. Replacing a parked executable outside the managers or forcing an update requires manual reconciliation. On conflict, leave both games stopped. Compare the preserved generations before recovering a world. The coordinator never chooses between independently changed saves.
+
 This service supports practice, Valheim and Valheim crossplay. The wider game catalog, desktop mod tools and connection setup are still available in the standalone application. Do not run the same game, ports or saves under two managers. Disable [portable startup](../docs/Windows-startup.md) before the handoff.
 
 ## Build and check from source

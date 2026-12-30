@@ -16,6 +16,11 @@ function copyProfile(base){
   const owns=(root,s)=>root===expected && s.id===instance&&s.game==='valheim-crossplay'&&s.world===world&&s.port===port&&s.slots===slots;
   const optional=['public','saveinterval','backups','backupshort','backuplong'];
   function launchAllowed(){
+    if(fs.existsSync(path.join(base,'private','coordinator.json'))){
+      const g=require('./ownership.cjs').gate(base),state=g.load();
+      g.check(state);
+      check(state.owner==='node'&&!fs.existsSync(path.join(base,'private','select.json')));
+    }
     check(fs.readFileSync(config.sourcePid,'ascii').trim()==='-1');
     check(!fs.existsSync(path.join(expected,'.lwc-process.lock')) && !fs.existsSync(path.join(expected,'.lwc-switch')));
     const folder=path.join(expected,'data','worlds_local',world);

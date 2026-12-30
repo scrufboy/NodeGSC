@@ -73,7 +73,55 @@ function actionBody(body, rows, creatable, steam) {
   return payload;
 }
 
-function bridge(call,quit,external=async()=>null) {
+function privateCopy(base, local, confirm, options={}) {
+  const {roster, coordinator, pending, stopped, selectOwner}=require('./copy-roster.cjs');
+  const scout=roster(base, options);
+  const readFleet=()=>local('fleet');
+  const row=async id=>(await readFleet()).servers.find(s=>s.id===id);
+  const status=()=>coordinator(base,options.now);
+  function startBlock(info){
+    if(!info)return 'Waiting for a current host status.';
+    if(info.owner==='windows')return 'WindowsGSM is the selected host. If it is already open, start the server there manually.';
+    if(!['synced','waiting'].includes(info.sync.status)||pending(base))return 'Wait for the world sync and host selection to finish.';
+    return '';
+  }
+  let selecting=false;
+  return async(method,...args)=>{
+    if(method==='discord')return status()?.discord??{supported:false,enabled:false,status:'unavailable'};
+    if(method==='action'){
+      const {action,id,revision}=args[0];
+      if(selecting)throw Error('Host request pending.');
+      if(action==='selectOwner'){
+        selecting=true;
+        try{return await selectOwner(base,readFleet,args[0],confirm,options.now);}
+        finally{selecting=false;}
+      }
+      if(!['start','stop','backup'].includes(action))throw Error('Unavailable on a verified copy.');
+      if(action==='start'){
+        const reason=startBlock(status());
+        if(reason)throw Object.assign(Error(reason),{expose:true});
+      }
+      if(action==='stop')await scout.guardStop(()=>row(id),revision);
+    }
+    const result=await local(method,...args);
+    if(method==='detail'){
+      const server=await scout.display(await row(args[0]));
+      return {...result,players:server?.players??null};
+    }
+    if(method!=='fleet')return result;
+    const servers=await Promise.all(result.servers.map(s=>scout.display(s)));
+    const info=status(), reason=startBlock(info);
+    let canSelectOwner=false;
+    try{
+      canSelectOwner=!!info && !selecting && ['synced','waiting'].includes(info.sync.status) &&
+        !pending(base) && stopped(base,result);
+    }catch{ /* Uncertain state is read-only. */ }
+    return {...result,verifiedCopy:true,copyStatus:info,canSelectOwner,discord:info?.discord.enabled??false,
+      servers:servers.map(s=>reason&&!s.running?{...s,reason}:s)};
+  };
+}
+
+function bridge(call,quit,external=async()=>null,copy=false) {
   let rows=new Map(),creatable=new Set(),steam=false;
   return async function invoke(method,...args){
     if(method==='tray'){
@@ -81,7 +129,12 @@ function bridge(call,quit,external=async()=>null) {
       return {value:true};
     }
     if(method==='action'&&args.length===1){
-      const body=actionBody(args[0],rows,creatable,steam);
+      const request=args[0];
+      const target=rows.get(request?.id);
+      const body=copy && request?.action==='selectOwner' && target?.managed && !target.running &&
+        !target.blocked && Number.isSafeInteger(request.revision) && request.revision===target.revision &&
+        ['windows','node'].includes(request.owner)
+        ?pick(request,['action','id','revision','owner']):actionBody(request,rows,creatable,steam);
       if(!body)return {error:'Unsupported service action or outdated server selection. Refresh and check the server.'};
       args=[body];
     }else if(method==='watch'&&rows.has(args[0])&&args[1]==='status'&&args[2]===undefined&&args.length<=3){
@@ -108,7 +161,9 @@ function bridge(call,quit,external=async()=>null) {
       if(method==='action'&&args[0].action==='password')return {value:{id:args[0].id}};
       if(['discord','control','watch','startupStatus'].includes(method)){
         const flags=['enabled','linked','configured','locked','unreadable','supported','connected'];
-        return {value:pick(result,flags.filter(k=>typeof result?.[k]==='boolean'))};
+        const value=pick(result,flags.filter(k=>typeof result?.[k]==='boolean'));
+        if(copy && method==='discord')value.status=result.status;
+        return {value};
       }
       return {value:publicReply(result)};
     }catch(error){
@@ -133,27 +188,13 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu},call,files=fs)
     selected=path.join(profile,'..',label);
     if(files.realpathSync.native(selected)!==selected)throw Error('Redirected local copy');
     const local=require('./client.cjs').client(selected);
-    call=async(method,...args)=>{
-      if(method==='action'){
-        const {action,id}=args[0];
-        if(!['start','stop','backup'].includes(action))throw Error('Unavailable on a verified copy.');
-        if(action==='stop'){
-          const s=(await local('fleet')).servers.find(row=>row.id===id);
-          if(!s?.running||!s.confirmed||!/^[0-9a-f-]{36}$/.test(id))throw Error('Check server.');
-          const file=path.join(selected,'fleet','instances',id,'game','BepInEx','config','lwc-ravens','scout.json');
-          const sample=()=>JSON.parse(files.readFileSync(file,'utf8'));
-          const a=sample();
-          await new Promise(done=>setTimeout(done,4800));
-          const b=sample(),now=Date.now()/1000;
-          if(!a.session||a.session!==b.session||!(b.updated>a.updated)||[a,b].some(x=>x.world!==s.world||
-              x.players!==0||!Number.isSafeInteger(x.updated)||now-x.updated>15||x.updated>now+1)){
-            throw Object.assign(Error('No fresh empty roster. The game is still running.'),{expose:true});
-          }
-        }
-      }
-      const result=await local(method,...args);
-      return method==='fleet'?{...result,verifiedCopy:true}:result;
-    };
+    call=privateCopy(selected,local,async owner=>{
+      const host=owner==='windows'?'WindowsGSM':'Node GSC';
+      const result=await require('electron').dialog.showMessageBox(win,{type:'question',buttons:['Cancel','Request change'],
+        defaultId:0,cancelId:0,message:'Request '+host+' as the next host?',
+        detail:'Both servers must be stopped. The coordinator checks the world and synchronizes saves before changing hosts.'});
+      return result.response===1;
+    });
   }
   app.setPath('userData',profile);
   app.setName('Node GSC Dashboard');
@@ -186,7 +227,7 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu},call,files=fs)
     wc.on(event,e=>e.preventDefault());
   win.on('page-title-updated',event=>event.preventDefault());
   const source=require('./external-valheim.cjs').reader(path.join(profile,'..','external-valheim.json'));
-  const invoke=bridge(call,()=>app.quit(),selected?async()=>null:source);
+  const invoke=bridge(call,()=>app.quit(),selected?async()=>null:source,!!selected);
   for(const name of channels)ipcMain.handle('lwc:'+name,(event,...args)=>{
     if(win.isDestroyed()||event.sender!==wc||event.senderFrame!==wc.mainFrame||event.senderFrame?.url!==ui)
       return {error:'Unauthorized frame.'};
@@ -227,7 +268,7 @@ function dashboardEntry(type,argv){
   return !!entry&&path.relative(__filename,path.resolve(entry))==='';
 }
 
-module.exports={dashboard,bridge,dashboardEntry};
+module.exports={dashboard,bridge,dashboardEntry,privateCopy};
 if(require.main===module || dashboardEntry(process.type,process.argv)){
   const electron=require('electron');
   dashboard(electron,require('./client.cjs').call).catch(()=>{
