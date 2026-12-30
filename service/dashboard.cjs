@@ -123,6 +123,38 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu},call,files=fs)
   const profile=path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'Node GSC','Dashboard');
   files.mkdirSync(profile,{recursive:true});
   if(path.relative(profile,files.realpathSync.native(profile)))throw Error('Dashboard profile redirected.');
+  // An explicitly selected private worker has its own authenticated endpoint.
+  // Fail closed if it goes away. Never dispatch its actions to the system fleet.
+  const selection=path.join(profile,'..','active-copy.json');
+  let selected=null;
+  if(files.existsSync?.(selection)){
+    const label=JSON.parse(files.readFileSync(selection,'utf8')).folder;
+    if(!/^[A-Za-z0-9_-]{1,48}$/.test(label))throw Error('Invalid local copy');
+    selected=path.join(profile,'..',label);
+    if(files.realpathSync.native(selected)!==selected)throw Error('Redirected local copy');
+    const local=require('./client.cjs').client(selected);
+    call=async(method,...args)=>{
+      if(method==='action'){
+        const {action,id}=args[0];
+        if(!['start','stop','backup'].includes(action))throw Error('Unavailable on a verified copy.');
+        if(action==='stop'){
+          const s=(await local('fleet')).servers.find(row=>row.id===id);
+          if(!s?.running||!s.confirmed||!/^[0-9a-f-]{36}$/.test(id))throw Error('Check server.');
+          const file=path.join(selected,'fleet','instances',id,'game','BepInEx','config','lwc-ravens','scout.json');
+          const sample=()=>JSON.parse(files.readFileSync(file,'utf8'));
+          const a=sample();
+          await new Promise(done=>setTimeout(done,4800));
+          const b=sample(),now=Date.now()/1000;
+          if(!a.session||a.session!==b.session||!(b.updated>a.updated)||[a,b].some(x=>x.world!==s.world||
+              x.players!==0||!Number.isSafeInteger(x.updated)||now-x.updated>15||x.updated>now+1)){
+            throw Object.assign(Error('No fresh empty roster. The game is still running.'),{expose:true});
+          }
+        }
+      }
+      const result=await local(method,...args);
+      return method==='fleet'?{...result,verifiedCopy:true}:result;
+    };
+  }
   app.setPath('userData',profile);
   app.setName('Node GSC Dashboard');
   app.setAppUserModelId('NodeGSC.Service.Dashboard');
@@ -154,10 +186,35 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu},call,files=fs)
     wc.on(event,e=>e.preventDefault());
   win.on('page-title-updated',event=>event.preventDefault());
   const source=require('./external-valheim.cjs').reader(path.join(profile,'..','external-valheim.json'));
-  const invoke=bridge(call,()=>app.quit(),source);
+  const invoke=bridge(call,()=>app.quit(),selected?async()=>null:source);
   for(const name of channels)ipcMain.handle('lwc:'+name,(event,...args)=>{
     if(win.isDestroyed()||event.sender!==wc||event.senderFrame!==wc.mainFrame||event.senderFrame?.url!==ui)
       return {error:'Unauthorized frame.'};
+    if(selected&&name==='join'&&args.length===1){
+      // The code is shown in a native window only. No join data goes to IPC.
+      return (async()=>{
+        const [s]=(await call('fleet')).servers;
+        if(!s?.confirmed||!s.running||s.id!==args[0]||!/^[a-f0-9-]{36}$/.test(s.id))throw Error();
+        const file=path.join(selected,'fleet','instances',s.id,'game','BepInEx','LogOutput.log');
+        const fd=files.openSync(file,'r');
+        let tail;
+        try{
+          const size=files.fstatSync(fd).size;
+          const buf=Buffer.alloc(Math.min(size,4194304));
+          const count=files.readSync(fd,buf,0,buf.length,size-buf.length);
+          tail=buf.toString('utf8',0,count);
+        }finally{files.closeSync(fd);}
+        const session=[...tail.matchAll(/Session "([^"\r\n]+)" with join code (\d{6})(?: and IP \S+)? is active with \d+ player/gi)].at(-1);
+        const [now]=(await call('fleet')).servers;
+        if(!session||session[1]!==s.name||!now.confirmed||now.pid!==s.pid)throw Error();
+        const {dialog,clipboard}=require('electron');
+        const answer=await dialog.showMessageBox(win,{message:'Join '+s.world+' with code '+session[2],
+          detail:'In Valheim, choose Join Game → Join Code. Use your existing server password. Share privately.',
+          buttons:['Close','Copy code'],defaultId:0,cancelId:0});
+        if(answer.response===1)clipboard.writeText(session[2]);
+        return {value:null};
+      })().catch(()=>({error:'No confirmed current join code. Wait for PlayFab.'}));
+    }
     return invoke(name,...args);
   });
   win.once('ready-to-show',show);
