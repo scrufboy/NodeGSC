@@ -190,7 +190,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       else if(['manual','unsupported'].includes(profile(s).shutdown)) reason='No verified graceful stop on this platform.';
       else if(profile(s).requiresPassword!==false&&!password(s)) reason='Set a private server password before starting.';
     }
-    return {...running,installed,blocked,reason,task:jobs.get(s.id)?.text||null,responding:running.running&&(practice(s)||running.confirmed||(s.game!=='valheim-crossplay'&&Number.isInteger(players.get(s.id)))),
+    return {...running,installed,blocked,reason,task:jobs.get(s.id)?.text||null,responding:running.running&&(practice(s)||running.confirmed||(!['valheim-crossplay','zomboid'].includes(s.game)&&Number.isInteger(players.get(s.id)))),
       players:running.running?(practice(s)?0:players.get(s.id)??null):null,
       ...(running.running?usage[s.id]:{})};
   }
@@ -229,7 +229,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     }
     required(!closing,'Manager is closing. Launch cancelled.');
     if(profile(s).family==='goldsrc')require('./source-games').prepareGoldSrc(launch.cwd,profile(s));
-    await supervisor.start(s.id,{...launch,goldsrc:profile(s).family==='goldsrc',gmod:s.game==='gmod'?{name:s.name,port:s.port,slots:s.slots,map:profile(s).map}:null,crossplay:s.game==='valheim-crossplay' ? s.name : false});
+    await supervisor.start(s.id,{...launch,zomboid:s.game==='zomboid',goldsrc:profile(s).family==='goldsrc',gmod:s.game==='gmod'?{name:s.name,port:s.port,slots:s.slots,map:profile(s).map}:null,crossplay:s.game==='valheim-crossplay' ? s.name : false});
     if(practice(s)) required(status(s).running,'The practice server exited unexpectedly.');
   }
   async function snapshot(s){
@@ -466,10 +466,11 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
         let count=s.game==='valheim-crossplay'?null:await queryPlayers(s);
         // This display fallback never authorizes a scheduled stop or restart.
         if(count===null&&s.game==='gmod')count=await supervisor.gmodPlayers(s.id,pid);
+        if(count===null&&profile(s).family==='goldsrc')count=await supervisor.hldsPlayers(s.id,pid,profile(s).map,s.slots);
         const current=supervisor.status(s.id);
         if(!current.running||current.pid!==pid)return;
         players.set(s.id,count);
-        if((current.confirmed||Number.isInteger(count))&&announced.get(s.id)!==pid){
+        if((current.confirmed||(s.game!=='zomboid'&&Number.isInteger(count)))&&announced.get(s.id)!==pid){
           announced.set(s.id,pid);
           await record(s,'ready','ok','Monitor');
         }

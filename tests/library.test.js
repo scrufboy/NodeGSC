@@ -15,7 +15,7 @@ test('Windows evidence belongs to a specific runtime and Steam ID', () => {
   }
   assert.equal(trial({id:'valheim-crossplay',appId:896660}).result, 'tested');
   assert.equal(trial({id:'terraria',appId:null}).result, 'partial');
-  assert.equal(trial({id:'zomboid',appId:380870}).result, 'partial');
+  assert.equal(trial({id:'zomboid',appId:380870}).result, 'tested');
   assert.equal(trial({id:'unrecognized',appId:90}), null);
 });
 test('only witnessed Windows runs are marked tested and all other trials have a reason', async () => {
@@ -23,10 +23,10 @@ test('only witnessed Windows runs are marked tested and all other trials have a 
   const {bundled} = await collect();
   const list = new Map(profiles.map(game=>[game.id,game.trial]));
   const tested = bundled.filter(p=>list.get(p.adapter)?.result==='tested').map(p=>p.code).sort();
-  assert.deepEqual(tested, ['DMC','GMOD','UNT','Valheim','ValheimCrossplay']);
+  assert.deepEqual(tested, ['CS','DMC','GMOD','ProjectZomboid','ProjectZomboid42','RCC','TFC','UNT','Valheim','ValheimCrossplay']);
   const outcomes = bundled.map(p=>list.get(p.adapter)?.result);
-  assert.equal(outcomes.filter(r=>r==='failed').length,6);
-  assert.equal(outcomes.filter(r=>r==='partial').length,3);
+  assert.equal(outcomes.filter(r=>r==='failed').length,3);
+  assert.equal(outcomes.filter(r=>r==='partial').length,1);
   assert.equal(outcomes.filter(r=>!r).length,85);
   for (const info of list.values()) {
     if (!info) continue;

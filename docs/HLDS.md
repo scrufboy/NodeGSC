@@ -26,14 +26,16 @@ Deathmatch Classic has no persistent world save. A disposable file inside the pr
 
 ## Additional app 90 trials
 
-All trials used fresh directories, the manager's own SteamCMD installation path and fixed map selections. A download and a process ID alone do not establish game readiness. These entries remain experimental.
+The initial failures occurred before the game map was confirmed. A diagnostic Ricochet launch created `steam_appid.txt` and then exited. The next launch on the same installation loaded the expected map. A separate run on a pristine copy confirmed the fix on the first launch.
+
+SteamCMD still installs app 90. After checking files and ports, the manager writes the selected game’s ID into a missing `steam_appid.txt` in its own instance. A matching file stays untouched. A conflicting ID, link or invalid file stops startup without being replaced. Each passing retest below used a fresh game directory, a private loopback server, a map check in its own console and one stop request. The process exited with code zero and released its lock and ports. No multiplayer clients joined.
 
 | Profile | Result |
 | --- | --- |
-| Counter-Strike 1.6 | Installed. Windows reported a runtime assertion in filesystem_stdio.dll before the map was verified. |
+| Counter-Strike 1.6 | Passed on first start with ID 10. Confirmed `de_dust2` and a clean quit. |
 | Counter-Strike Condition Zero | Installed. The server exited with code −1 before de_dust2_cz was confirmed. |
-| Ricochet | Installed. The server exited with code −1 before rc_arena was confirmed. |
-| Team Fortress Classic | Installed. The server exited with code −1 before 2fort was confirmed. |
+| Ricochet | Passed on first start with ID 60. Confirmed `rc_arena` and a clean quit. |
+| Team Fortress Classic | Passed on first start with ID 20. Confirmed `2fort` and a clean quit. |
 | Day of Defeat | Installed. The server exited before dod_anzio was confirmed, even with a shorter test path. |
 | Opposing Force | Installed. A runtime error preceded exit with code −1. The map was unconfirmed. |
 

@@ -31,6 +31,21 @@ const childSource = String.raw`
   }, 15);
 `;
 
+test('Project Zomboid waits for the Build 42 world marker from its own stdout',async t=>{
+  const {supervisor,options,has}=fixture(t);
+  const marker='LOG  : Network      f:18 st:123,456,789> *** SERVER STARTED ****';
+  await supervisor.start('alpha',{...options,zomboid:true,args:['-e',
+    childSource.replace("console.log('read:' + line);","if(line==='world')console.log("+JSON.stringify(marker)+");else console.log('read:' + line);")]});
+  supervisor.send('alpha','server is listening');
+  supervisor.send('alpha',marker);
+  await waitUntil(()=>has('read:'+marker));
+  assert.equal(supervisor.status('alpha').confirmed,false);
+  supervisor.send('alpha','world');
+  await waitUntil(()=>supervisor.status('alpha').confirmed);
+  await supervisor.stop('alpha');
+  assert.equal(supervisor.status('alpha').confirmed,false);
+});
+
 async function waitUntil(check) {
   for (let attempt = 0; attempt < 1000; attempt++) {
     if (check()) return;

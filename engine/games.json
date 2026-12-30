@@ -38,7 +38,7 @@
     "slotMode": "initial-config",
     "shutdown": { "win32": "stdin", "linux": "stdin" },
     "executable": { "win32": "jre64/bin/java.exe", "linux": "jre64/bin/java" },
-    "description": "Experimental Build 42. New worlds require player accounts. The initial configuration sets the slot limit. Stop sends quit."
+    "description": "Build 42. Local only was tested on this PC. Steam hosting is experimental. New worlds require accounts. The initial setup sets the slot limit. Stop sends quit."
   },
   {
     "id": "unturned",

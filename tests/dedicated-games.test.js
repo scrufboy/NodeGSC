@@ -13,7 +13,9 @@ const seven = ['UnityPlayer.dll', '7DaysToDieServer_Data/Managed/Assembly-CSharp
 const assets = {
   terraria: [],
   factorio: ['data/base/info.json', 'data/server-settings.example.json', 'saves/Crater.zip'],
-  vts: ['VintagestoryServer.dll'],
+  vts: ['VintagestoryServer.dll', 'VintagestoryServer.runtimeconfig.json', 'VintagestoryServer.deps.json',
+    'VintagestoryAPI.dll', 'VintagestoryLib.dll', 'Lib/Newtonsoft.Json.dll', 'Lib/e_sqlite3.dll',
+    'Mods/VSEssentials.dll', 'Mods/VSSurvivalMod.dll', 'Mods/VSCreativeMod.dll', 'assets/game/lang/en.json'],
   rust: ['UnityPlayer.dll', 'RustDedicated_Data/Managed/Assembly-CSharp.dll'],
   enshrouded: ['steam_api64.dll'],
   eco: [],
@@ -135,8 +137,51 @@ test('Vintage Story keeps world, data path and console stop private to the selec
   assert.equal(dir, path.join(cwd, 'NodeGSCData'));
   assert.equal(value(spec.args, '--ip'), '127.0.0.1');
   const config = JSON.parse(value(spec.args, '--withconfig'));
+  assert.deepEqual(spec.env, {});
+  assert.equal(config.Ip, '127.0.0.1');
+  assert.equal(config.Port, 42420);
+  assert.equal(config.WhitelistMode, 2);
+  assert.equal(config.VerifyPlayerAuth, true);
+  assert.equal(config.Upnp, false);
+  assert.equal(config.StartupCommands, null);
+  assert.deepEqual(config.ModPaths, ['Mods', path.join(dir, 'Mods')]);
   assert.equal(config.AdvertiseServer, false);
   assert.equal(config.WorldConfig.SaveFileLocation, path.join(dir, 'Saves', 'Crater.vcdbs'));
+  const file = path.join(dir, 'serverconfig.json');
+  fs.writeFileSync(file, JSON.stringify(config));
+  assert.deepEqual(run(), spec);
+  for (const changed of [{ ModPaths: ['../other'] }, { StartupCommands: '/stop' }, { startupcommands: 'other' },
+    { Ip: '0.0.0.0' }, { Upnp: true }, { AdvertiseServer: true }, { VerifyPlayerAuth: false },
+    { WhitelistMode: 1 }, { WorldConfig: { SaveFileLocation: '../other' } }]) {
+    const raw = JSON.stringify({ ...config, ...changed });
+    fs.writeFileSync(file, raw);
+    assert.throws(run, /Vintage Story settings/);
+    assert.equal(fs.readFileSync(file, 'utf8'), raw);
+  }
+  fs.writeFileSync(file, '{"StartupCommands":"command","StartupCommands":null}');
+  assert.throws(run, /Vintage Story settings/);
+});
+
+test('Vintage Story verifies SDK files and directs only its own apphost to an optional local runtime', t => {
+  const { cwd, run, d } = fixture(t, 'vts');
+  const runtime = path.join(cwd, 'NodeGSCRuntime');
+  const shared = 'shared/Microsoft.NETCore.App/10.0.16/';
+  for (const name of ['dotnet.exe', 'host/fxr/10.0.16/hostfxr.dll', shared + 'coreclr.dll',
+    shared + 'System.Private.CoreLib.dll', shared + 'hostpolicy.dll']) {
+    const file = path.join(runtime, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'synthetic fixture');
+  }
+  const conf = path.join(cwd, 'VintagestoryServer.runtimeconfig.json');
+  const runtimePolicy = version => JSON.stringify({ runtimeOptions: { framework: { name: 'Microsoft.NETCore.App', version } } });
+  fs.writeFileSync(conf, runtimePolicy('10.0.17'));
+  assert.throws(run);
+  fs.writeFileSync(conf, runtimePolicy('10.0.0'));
+  assert.deepEqual(run().env, { DOTNET_ROOT_X64: runtime });
+  fs.unlinkSync(path.join(runtime, shared + 'coreclr.dll'));
+  assert.throws(run);
+  fs.unlinkSync(path.join(cwd, 'Lib/e_sqlite3.dll'));
+  assert.equal(complete(cwd, d), false);
 });
 
 test('Rust binds a dedicated identity and unique query port, never silently allowing server.cfg overrides', t => {

@@ -28,6 +28,47 @@ public static class HldsConsole {
     [DllImport("kernel32.dll")]
     static extern bool WriteConsoleInputW(SafeFileHandle input, byte[] records, uint count, out uint sent);
 
+    [DllImport("kernel32.dll")]
+    static extern bool ReadConsoleOutputCharacterW(SafeFileHandle output, [Out] byte[] bytes, uint count, uint start, out uint read);
+    [DllImport("kernel32.dll")]
+    static extern bool GetConsoleScreenBufferInfo(SafeFileHandle output, [Out] short[] info);
+
+    static int ParseHeader(string row, string map, int slots) {
+        var match = System.Text.RegularExpressions.Regex.Match(row.TrimEnd('\0'),
+            @"^\s*\d{1,5}(?:\.\d{1,2})?\s+fps\s+(\d{1,2})\s*/\s*(\d{1,2})\s+on\s+([a-zA-Z0-9_]{1,32})\s*$");
+        if (!match.Success || !String.Equals(match.Groups[3].Value, map, StringComparison.OrdinalIgnoreCase) ||
+            Int32.Parse(match.Groups[2].Value) != slots) return -1;
+        int players = Int32.Parse(match.Groups[1].Value);
+        return players <= slots ? players : -1;
+    }
+
+    // Read only the fixed top row. No commands, scrollback, chat or raw
+    // screen text cross the process boundary. Unknown counts stay unknown.
+    public static int Players(Process child, IntPtr window, string file, string expected, string map, int slots) {
+        uint pid = (uint)child.Id;
+        uint self = (uint)Process.GetCurrentProcess().Id;
+        if (window == IntPtr.Zero || child.HasExited || pid == self) return -1;
+        FreeConsole();
+        if (!AttachConsole(pid)) return -1;
+        try {
+            using (var output = CreateFile("CONOUT$", 0x80000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
+                uint[] members = new uint[4];
+                var info = new short[11];
+                if (output.IsInvalid || GetConsoleWindow() != window ||
+                    (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0 ||
+                    File.ReadAllText(file) != expected || child.HasExited ||
+                    GetConsoleProcessList(members, 4) != 2 ||
+                    Array.IndexOf(members, pid) < 0 || Array.IndexOf(members, self) < 0 ||
+                    !GetConsoleScreenBufferInfo(output, info) || info[0] < 32 || info[0] > 256) return -1;
+                var bytes = new byte[info[0] * 2];
+                uint read;
+                if (!ReadConsoleOutputCharacterW(output, bytes, (uint)info[0], 0, out read) ||
+                    read != info[0] || child.HasExited || GetConsoleWindow() != window) return -1;
+                return ParseHeader(System.Text.Encoding.Unicode.GetString(bytes), map, slots);
+            }
+        } finally { FreeConsole(); }
+    }
+
     static byte[] QuitKeys() {
         // Win32 INPUT_RECORD has a 4-byte header and a 16-byte event union.
         // Emit key down and up for each character, including Enter.
@@ -76,8 +117,14 @@ $started=([DateTimeOffset]$child.StartTime).ToUnixTimeMilliseconds()
 if ($child.ProcessName -ine 'hlds' -or $child.Path -ine $request.exe -or
     $child.SessionId -ne $owner.SessionId -or $child.StartTime -lt $owner.StartTime -or
     $started -lt ($request.created - 1000) -or $started -gt ($request.created + 30000)) {exit 1}
-if (![HldsConsole]::Request($child,$child.MainWindowHandle,$request.file,$request.raw)) {exit 1}
-Write-Output 'delivered'
+if ($request.action -ceq 'read') {
+    $count=[HldsConsole]::Players($child,$child.MainWindowHandle,$request.file,$request.raw,$request.map,$request.slots)
+    if ($count -lt 0) {exit 1}
+    Write-Output $count
+} elseif ($request.action -ceq 'quit') {
+    if (![HldsConsole]::Request($child,$child.MainWindowHandle,$request.file,$request.raw)) {exit 1}
+    Write-Output 'delivered'
+} else {exit 1}
 `;
 
 function check(ok) {
@@ -97,7 +144,7 @@ function regular(file) {
   return stat;
 }
 
-async function requestHldsClose(pid, exe, lockRoot, id) {
+async function consoleAction(pid, exe, lockRoot, id, operation) {
   try {
     check(process.platform === 'win32' && Number.isSafeInteger(pid) && pid > 0 &&
       pid < 0x7fffffff && pid !== process.pid && typeof id === 'string' && uuid.test(id));
@@ -119,7 +166,7 @@ async function requestHldsClose(pid, exe, lockRoot, id) {
     const root = local(process.env.SystemRoot);
     const ps = path.join(root, 'System32/WindowsPowerShell/v1.0/powershell.exe');
     check(fs.lstatSync(ps).isFile() && !path.relative(ps, fs.realpathSync.native(ps)));
-    const input = { pid, owner: process.pid, created, exe, file, raw };
+    const input = { pid, owner: process.pid, created, exe, file, raw, ...operation };
     const args = ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',
       Buffer.from(script, 'utf16le').toString('base64')];
     const options = {
@@ -131,10 +178,26 @@ async function requestHldsClose(pid, exe, lockRoot, id) {
     const output = await new Promise((resolve, reject) => {
       cp.execFile(ps, args, options, (err, stdout) => err ? reject(err) : resolve(stdout));
     });
+    if (operation.action === 'read') {
+      const value = output.trim();
+      check(/^(?:0|[1-9]\d?)$/.test(value) && Number(value) <= operation.slots);
+      return Number(value);
+    }
     check(output.trim() === 'delivered');
   } catch {
     throw Error('Unable to verify the dedicated HLDS console. No forced termination.');
   }
 }
 
-module.exports = { requestHldsClose };
+function requestHldsClose(pid, exe, lockRoot, id) {
+  return consoleAction(pid, exe, lockRoot, id, { action: 'quit' });
+}
+
+async function readHldsPlayers(pid, exe, lockRoot, id, map, slots) {
+  const game = require('./source-games').definitions.find(g => g.family === 'goldsrc' && g.map === map);
+  if (!game || !Number.isInteger(slots) || slots < 1 || slots > game.maxSlots) return null;
+  try { return await consoleAction(pid, exe, lockRoot, id, { action: 'read', map, slots }); }
+  catch { return null; }
+}
+
+module.exports = { requestHldsClose, readHldsPlayers };

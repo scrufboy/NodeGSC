@@ -46,8 +46,12 @@ const definitions = Object.freeze([
   profile('Factorio', 'bin/x64/factorio.exe', ['data/base/info.json', 'data/server-settings.example.json'],
     34197, 8, 'Localhost only. Import the standalone Windows build with saves/<World>.zip. Uses the named existing save.',
     { manual: true, storage: 'installation' }),
-  profile('VTS', 'VintagestoryServer.exe', ['VintagestoryServer.dll'], 42420, 16,
-    'Localhost only. Import the Windows Vintage Story server and install its required .NET runtime. Uses a private data directory.',
+  profile('VTS', 'VintagestoryServer.exe', [
+    'VintagestoryServer.dll', 'VintagestoryServer.runtimeconfig.json', 'VintagestoryServer.deps.json',
+    'VintagestoryAPI.dll', 'VintagestoryLib.dll', 'Lib/Newtonsoft.Json.dll', 'Lib/e_sqlite3.dll',
+    'Mods/VSEssentials.dll', 'Mods/VSSurvivalMod.dll', 'Mods/VSCreativeMod.dll', 'assets/game/lang/en.json',
+  ], 42420, 16,
+    'Private Windows server with a dedicated save folder. Use .NET 10 for 1.22 or include the official x64 runtime under NodeGSCRuntime. Local mods only. Startup commands are disabled.',
     { manual: true, storage: 'installation', transport: 'both' }),
   profile('RUST', 'RustDedicated.exe', ['UnityPlayer.dll', 'RustDedicated_Data/Managed/Assembly-CSharp.dll'],
     28015, 10, 'Localhost only. The world field selects the server identity. Uses a procedural map, separate query port, no RCON or Rust+.',
@@ -151,17 +155,79 @@ function factorio({ cwd, data, server }) {
   };
 }
 
+// Optional operator-supplied .NET x64 binary archive, expanded alongside
+// the trusted game. This affects only the server process, never the host.
+function vintageRuntime(cwd) {
+  const dir = path.join(cwd, 'NodeGSCRuntime');
+  if (!fs.lstatSync(dir, { throwIfNoEntry: false })) return {};
+  directory(dir);
+  const policy = checkFile(cwd, 'VintagestoryServer.runtimeconfig.json');
+  requireSafe(fs.statSync(policy).size <= 65536);
+  const framework = JSON.parse(fs.readFileSync(policy, 'utf8').replace(/^\uFEFF/, '')).runtimeOptions?.framework;
+  requireSafe(framework?.name === 'Microsoft.NETCore.App' && /^10\.0\.\d+$/.test(framework.version));
+  const fxr = directory(path.join(directory(path.join(dir, 'host')), 'fxr'));
+  const versions = fs.readdirSync(fxr);
+  const version = versions[0];
+  requireSafe(versions.length === 1 && /^10\.0\.\d+$/.test(version) &&
+    Number(version.split('.')[2]) >= Number(framework.version.split('.')[2]));
+  const shared = 'shared/Microsoft.NETCore.App/' + version + '/';
+  for (const file of ['dotnet.exe', 'host/fxr/' + version + '/hostfxr.dll',
+    shared + 'coreclr.dll', shared + 'hostpolicy.dll', shared + 'System.Private.CoreLib.dll']) checkFile(dir, file);
+  return { DOTNET_ROOT_X64: dir };
+}
+
+// --withconfig overlays existing settings. Never let an imported server
+// silently extend the mod search path, run commands or change save roots.
+function vintageConfig(data, settings) {
+  const config = path.join(data, 'serverconfig.json');
+  const info = fs.lstatSync(config, { throwIfNoEntry: false });
+  if (!info) return;
+  const message = 'Check the server INI or Vintage Story settings. Use private saves and mod folders with no startup commands.';
+  requireSafe(info.size <= 1024 * 1024, message);
+  const raw = fs.readFileSync(regular(config), 'utf8').replace(/^\uFEFF/, '');
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { throw Error(message); }
+  requireSafe(parsed && typeof parsed === 'object' && !Array.isArray(parsed), message);
+  // Newtonsoft's case-insensitive member lookup can disagree with JS on
+  // duplicate or differently cased keys. Treat ambiguous input as unsafe.
+  const guarded = new Map([...Object.keys(settings), 'SaveFileLocation'].map(key => [key.toLowerCase(), key]));
+  const seen = new Set();
+  for (const [token] of raw.matchAll(/"(?:[^"\\]|\\.)*"(?=\s*:)/g)) {
+    const name = JSON.parse(token);
+    const expected = guarded.get(name.toLowerCase());
+    if (!expected) continue;
+    requireSafe(expected === name && !seen.has(name), message);
+    seen.add(name);
+  }
+  const paths = parsed.ModPaths;
+  const allowed = [...settings.ModPaths, path.join(path.dirname(data), 'Mods')];
+  requireSafe((parsed.StartupCommands == null || parsed.StartupCommands === '') &&
+    (paths === undefined || (Array.isArray(paths) && paths.every(p => allowed.includes(p)))) &&
+    (parsed.WorldConfig === undefined || (parsed.WorldConfig && typeof parsed.WorldConfig === 'object' &&
+      !Array.isArray(parsed.WorldConfig) && (!Object.hasOwn(parsed.WorldConfig, 'SaveFileLocation') ||
+        parsed.WorldConfig.SaveFileLocation === settings.WorldConfig.SaveFileLocation))) &&
+    (parsed.Ip == null || parsed.Ip === loopback) && !parsed.AdvertiseServer && !parsed.Upnp &&
+    !parsed.UpnpInfiniteLifetime && !parsed.DisableModSafetyCheck &&
+    (parsed.VerifyPlayerAuth === undefined || parsed.VerifyPlayerAuth === true) &&
+    [undefined, 0, 2, 'Default', 'On'].includes(parsed.WhitelistMode), message);
+}
+
 function vintage({ cwd, server }) {
+  const env = vintageRuntime(cwd);
   const data = subdir(cwd, 'NodeGSCData');
   const saves = subdir(data, 'Saves');
   const settings = {
-    ServerName: server.name, AdvertiseServer: false, Upnp: false, MaxClients: server.slots,
+    ServerName: server.name, Ip: loopback, Port: server.port, AdvertiseServer: false,
+    Upnp: false, UpnpInfiniteLifetime: false, MaxClients: server.slots,
+    WhitelistMode: 2, VerifyPlayerAuth: true, DisableModSafetyCheck: false,
+    StartupCommands: null, ModPaths: ['Mods', subdir(data, 'Mods')],
     WorldConfig: { WorldName: server.world, SaveFileLocation: path.join(saves, server.world + '.vcdbs') },
   };
+  vintageConfig(data, settings);
   return {
     args: ['--dataPath', data, '--ip', loopback, '--port', String(server.port),
-      '--withconfig', JSON.stringify(settings)],
-    env: {}, stopSignal: 'CONPTY_SLASH_STOP', stopLine: '/stop',
+      '--maxclients', String(server.slots), '--withconfig', JSON.stringify(settings)],
+    env, stopSignal: 'CONPTY_SLASH_STOP', stopLine: '/stop',
   };
 }
 

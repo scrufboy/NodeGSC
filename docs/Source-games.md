@@ -1,10 +1,10 @@
 # Windows Source and GoldSrc servers
 
-[GoldSrc on Windows](HLDS.md) uses a separate console close request. The Deathmatch Classic trial confirmed a local map load and clean shutdown. [Additional GoldSrc trials](HLDS.md) record launch failures after successful downloads.
+[GoldSrc on Windows](HLDS.md) uses a separate console close request. The Deathmatch Classic trial confirmed a local map load and clean shutdown. [GoldSrc trial results](HLDS.md) show which first launches passed after preparing the correct Steam game ID.
 
 Node GSC has experimental launch definitions for 18 games and variants. Each selects a Windows executable, game directory and stock map. The manager requests loopback hosting. Use a separate instance per game and architecture, and a distinct port and password for each instance.
 
-**Verification status** · All 18 definitions passed offline tests with inert files. The Garry’s Mod profile also passed a local Windows launch, stop, backup, restore and relaunch. Deathmatch Classic also passed a [Windows launch and shutdown](HLDS.md). The other 16 profiles remain experimental. A valid file layout cannot establish playable content, successful networking or reliable shutdown.
+**Verification status** · All 18 definitions passed offline tests with inert files. The Garry’s Mod profile also passed a local Windows launch, stop, backup, restore and relaunch. Deathmatch Classic also passed a [Windows launch and shutdown](HLDS.md). See the [per-game results](Compatibility.md) for additional trials. A valid file layout cannot establish playable content, successful networking or reliable shutdown.
 
 ## Garry’s Mod recovery test
 

@@ -8,14 +8,14 @@ const windows = new Map([
   ['unturned', [1110390, 'tested', 'PEI loaded on Windows. The local player query, clean Shutdown, backup and restore passed. LAN multiplayer joins remain untested.']],
   ['gmod', [4020, 'tested', 'Garry’s Mod passed Windows startup, private console status, clean shutdown, full restore and relaunch. UDP queries and multiplayer joins remain unverified.']],
   ['dmc', [90, 'tested', 'Deathmatch Classic loaded dmc_dm2 on loopback and exited cleanly from its own Windows console. Player queries and multiplayer joins remain unverified.']],
-  ['zomboid', [380870, 'partial', 'Build 42 passed startup, save, quit and recovery with Steam disabled. The Steam-enabled launch still needs verification.']],
+  ['zomboid', [380870, 'tested', 'Local only · this PC passed two Build 42.23.0 launches, saves, clean stops and a 78-file recovery. Both entries use this adapter. Steam hosting and client joins are untested.']],
   ['terraria', [null, 'partial', 'The Windows server generated two worlds, shut down and passed offline restore. It opened wildcard sockets. Check the firewall before launching.']],
   ['dod', [90, 'failed', 'The Windows server exited before the Day of Defeat map could be confirmed.']],
   ['hlof', [90, 'failed', 'Opposing Force showed a Windows runtime error before its map could be confirmed.']],
   ['cscz', [90, 'failed', 'Condition Zero installed, but the Windows server exited before its map was confirmed.']],
-  ['cs', [90, 'failed', 'The dedicated server installed but hit a Windows runtime assertion during startup. Map loading is unverified.']],
-  ['rcc', [90, 'failed', 'The installer verified the game files, but the Windows server exited before the map was confirmed.']],
-  ['tfc', [90, 'failed', 'The installer verified the game files, but the Windows server exited before the map was confirmed.']],
+  ['cs', [90, 'tested', 'Counter-Strike 1.6 loaded de_dust2 on the first Windows start with game ID 10. Loopback and a clean quit passed. No client joined.']],
+  ['rcc', [90, 'tested', 'Ricochet loaded rc_arena on the first Windows start with game ID 60. Loopback and a clean quit passed. No client joined.']],
+  ['tfc', [90, 'tested', 'Team Fortress Classic loaded 2fort on the first Windows start with game ID 20. Loopback and a clean quit passed. No client joined.']],
 ]);
 
 function trial(game) {

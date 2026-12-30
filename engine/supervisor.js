@@ -102,7 +102,10 @@ function capture(stream, entry, label, redact) {
     let line = stripVTControlCharacters(pending).replace(/[\x00-\x1f\x7f]/g, '');
     if (tooLong) line = '[oversized line omitted]';
     else if (entry.crossplay?.accept(line) || sensitive.test(line) || redact.some(value => line.includes(value))) line = '[redacted]';
-    if (!entry.crossplay && /game server connected|server is now connected|server started successfully|server is listening/i.test(line)) entry.ready=true;
+    if (entry.zomboid) {
+      // Build 42 logs socket initialization well before the world is ready.
+      if (label === 'out' && /^LOG\s+:\s+Network\s+f:\d+\s+st:\d+,\d+,\d+>\s+\*{3} SERVER STARTED \*{4}$/.test(line.trim())) entry.ready=true;
+    } else if (!entry.crossplay && /game server connected|server is now connected|server started successfully|server is listening/i.test(line)) entry.ready=true;
     if (line) log(entry, label, line);
     pending = '';
     tooLong = false;
@@ -156,7 +159,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   async function start(id, {
     file, args = [], cwd, lockRoot = cwd, env = {}, stopLine, stopSignal,
-    timeoutMs = 30000, redact = [], crossplay = false, requestStop, gmod, goldsrc, launcherJob,
+    timeoutMs = 30000, redact = [], crossplay = false, zomboid = false, requestStop, gmod, goldsrc, launcherJob,
   }) {
     if (closing) throw new Error('The supervisor is shutting down.');
     if (active.has(id)) throw new Error('Server already running.');
@@ -207,8 +210,15 @@ function createSupervisor({ onExit = () => {} } = {}) {
     }
     // HLDS detaches its console after initialization. Never route its stop
     // through generic keyboard input, a title match or the desktop.
+    let readPlayers;
     if(privateQuit && goldsrc===true){
-      requestStop=pid=>{
+      readPlayers=(map,slots)=>lock.owns()
+        ? require('./hlds-close').readHldsPlayers(child.pid,file,lockRoot,id,map,slots)
+        : null;
+      requestStop=async pid=>{
+        // A read and a quit must never attach at the same time. No new read
+        // may begin once the stop promise has been assigned.
+        if(entry.probe)await entry.probe;
         const current=active.get(id);
         if(current?.child!==child||pid!==child.pid||!lock.owns())throw Error('Server process changed.');
         return require('./hlds-close').requestHldsClose(pid,file,lockRoot,id);
@@ -219,7 +229,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
     history.set(id, record);
     let finish;
     const done = new Promise(resolve => { finish = resolve; });
-    const entry = { child, crossplay:crossplay ? createCrossplay(crossplay) : null, startedAt: now(), lines: record.lines, stopLine, stopSignal, requestStop, timeoutMs, done };
+    const entry = { child, readPlayers, zomboid: zomboid === true, crossplay:crossplay ? createCrossplay(crossplay) : null, startedAt: now(), lines: record.lines, stopLine, stopSignal, requestStop, timeoutMs, done };
     active.set(id, entry);
     let spawned = false;
     if(launcherJob){
@@ -395,6 +405,20 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   return {
     start, stop, status, send, shutdown, sampleUsage,
+    async hldsPlayers(id,pid,map,slots) {
+      const e=active.get(id);
+      const valid=()=>e && active.get(id)===e && !e.stopping && !closing && e.child.pid===pid && e.readPlayers;
+      if(!valid())return null;
+      // Reuse only a recent sample for this exact attached process. Neither
+      // this display value nor the cache participates in restart decisions.
+      if(e.display && performance.now()-e.display.at<30000)return e.display.count;
+      if(!e.probe)e.probe=Promise.resolve().then(()=>valid()?e.readPlayers(map,slots):null)
+        .catch(()=>null).finally(()=>{e.probe=null;});
+      const count=await e.probe;
+      if(!valid())return null;
+      e.display={at:performance.now(),count};
+      return count;
+    },
     async gmodPlayers(id,pid) {
       const e=active.get(id);
       if(!e||e.stopping||closing||e.child.pid!==pid||!e.child.gmodPlayers)return null;

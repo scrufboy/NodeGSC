@@ -71,7 +71,7 @@ const percent=x=>x==null?'—':(+x).toFixed(1)+'%';
 const mem=n=>n==null?'—':n>=1024?(n/1024).toFixed(2)+' GB':Math.round(n)+' MB';
 const duration=ms=>ms==null?'—':Math.floor(ms/3600000)+'h '+Math.floor(ms/60000%60)+'m '+Math.floor(ms/1000%60)+'s';
 const title=s=>s[0].toUpperCase()+s.slice(1);
-const status=s=>s.blocked?'Check lock':s.task?title(s.task):s.running?(s.responding?'Running':s.uptimeMs>180000?'Unconfirmed':'Starting'):s.reason?(s.installed?'Setup':'Not installed'):'Stopped';
+const status=s=>s.blocked?'Check lock':s.task?title(s.task):s.running?(s.responding?'Running':s.uptimeMs>(s.game==='zomboid'?420000:180000)?'Unconfirmed':'Starting'):s.reason?(s.installed?'Setup':'Not installed'):'Stopped';
 const game=(data,s)=>data.games.find(g=>g.id===s.game);
 const Row=({k,v})=><div className="pair"><span>{k}</span><strong>{v}</strong></div>;
 function SearchBox({value,set,placeholder='Search servers or ports'}){

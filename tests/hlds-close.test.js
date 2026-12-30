@@ -7,7 +7,7 @@ const path = require('node:path');
 const cp = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { promisify } = require('node:util');
-const { requestHldsClose } = require('../engine/hlds-close');
+const { requestHldsClose, readHldsPlayers } = require('../engine/hlds-close');
 
 const windows = { skip: process.platform !== 'win32' };
 function fixture(t) {
@@ -95,6 +95,41 @@ test('delivery is a single bounded command with literal credentials-free input a
   assert.match(script, /File.ReadAllText\(file\) != expected/);
   assert.match(script, /child\.Path -ine \$request\.exe/);
   assert.doesNotMatch(script, /SendKeys|TerminateProcess|Stop-Process|\.Kill\(|taskkill|Invoke-Expression|O'Brien/i);
+});
+
+test('read-only HLDS status keeps missing, malformed or stale counts unknown', windows,async t=>{
+  const f=fixture(t);
+  const responses=['0\r\n','2','3','00','-1','0\n1','ignored',null];
+  const calls=t.mock.method(cp,'execFile',(exe,args,options,callback)=>{
+    const request=JSON.parse(Buffer.from(options.env.GSC_HLDS,'base64'));
+    assert.equal(request.action,'read');
+    assert.equal(request.slots,2);
+    assert.equal(request.map,'rc_arena');
+    const response=responses.shift();
+    callback(response===null?Error('no response'):null,response);
+  });
+  const poll=(map='rc_arena',slots=2)=>readHldsPlayers(f.pid,f.exe,f.dir,f.id,map,slots);
+  assert.equal(await poll('not-a-map'),null);
+  assert.equal(await poll('rc_arena',99),null);
+  assert.equal(calls.mock.callCount(),0);
+  for(const expected of [0,2,null,null,null,null,null,null])assert.equal(await poll(),expected);
+  f.write({...f.header,owner:process.pid+1});
+  assert.equal(await poll(),null);
+  assert.equal(calls.mock.callCount(),8);
+});
+
+test('native HLDS parser accepts only the matching live status header',windows,async t=>{
+  const f=fixture(t);
+  const execute=promisify(cp.execFile);
+  const calls=t.mock.method(cp,'execFile',(exe,args,options,callback)=>callback(null,'delivered'));
+  await f.invoke();
+  const [ps,args,options]=calls.mock.calls[0].arguments;
+  calls.mock.restore();
+  const source=Buffer.from(args.at(-1),'base64').toString('utf16le').split('$request=[Text.Encoding]')[0];
+  const probe=source + "\n$m=[HldsConsole].GetMethod('ParseHeader',[Reflection.BindingFlags]'NonPublic,Static')\n"+
+    "foreach($s in @('  100.0 fps  0/ 2 on         rc_arena  ','23.2 fps 1/2 on rc_arena','100 fps 3/2 on rc_arena','10 fps 0/3 on rc_arena','10 fps 0/2 on other','chat 10 fps 0/2 on rc_arena','10 fps 0/2 on rc_arena extra','',('100.0 fps  0/ 2 on            rc_arena'+([string][char]0)*42),('10 fps 0/2 on'+[char]0+' rc_arena'))){$m.Invoke($null,@($s,'rc_arena',[int]2))}";
+  const {stdout}=await execute(ps,[...args.slice(0,-1),Buffer.from(probe,'utf16le').toString('base64')],options);
+  assert.deepEqual(stdout.trim().split(/\s+/).map(Number),[0,1,-1,-1,-1,-1,-1,-1,0,-1]);
 });
 
 test('Windows PowerShell can compile the helper and pack only quit + Enter without attaching', windows, async t => {

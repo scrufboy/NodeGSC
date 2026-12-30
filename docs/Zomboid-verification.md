@@ -10,6 +10,21 @@ The launcher creates a closed, unlisted world with automatic router mapping, RCO
 
 The JVM receives the initial administrator password as a process argument. Use a unique secret on a trusted computer. Anyone able to inspect process arguments might see it. Keep the instance and backups private.
 
+## Windows x64 local-only verification
+
+**Both launches passed with the production local-only settings.** The test compared both bundled catalogue entries against one isolated Build 42.23.0 installation (public build `27379959`). Each produced the same launch plan. The supervisor ran that plan directly on a new one-slot world, then on its restored copy. The test made no changes to the arguments, environment or generated INI.
+
+| Check | Fresh world | After restore |
+| --- | --- | --- |
+| Game readiness message plus loopback UDP listener | 229.37 s | 161.37 s |
+| Explicit save followed by updated, nonempty world file | Passed | Passed |
+| Elapsed time from preparation through clean exit | 247.33 s | 180.81 s |
+| Console quit, exit code zero, lock and ports released | Passed | Passed |
+
+The monitor verified each JVM's identity and ownership. It observed only IPv4 loopback sockets for the server. After the first stop, the manager backed up 78 files and restored the world. The SHA-256 digest of `map_t.bin` matched the saved copy. A separate safety snapshot retained the test file added after backup.
+
+This test covered the production launcher, supervisor and storage operations on Windows. It did not test a remote connection, an actual player joining, Steam hosting, the desktop interface or performance under load.
+
 ## Earlier Windows x64 development probe, 29 December 2026
 
 The bundled `ProjectZomboid` and `ProjectZomboid42` entries both resolved to the `zomboid` adapter for dedicated server app `380870`. The harness compared their complete launch plans for the same fresh world before applying any test overrides. This covers one shared implementation.
@@ -33,6 +48,6 @@ The stock server reported an unrecognised `-statistic` argument and script or as
 ## Test boundaries
 
 - The private probe uses the bundled adapter and a fresh single-slot world. Its launch overrides disable Steam, select IPv4 loopback and keep the Java home, temporary files and game cache inside the test directory. See the [developer's dedicated server options](https://theindiestone.com/forums/topic/19587-dedicated-server-command-line-options/).
-- The test JVM has a 2 GiB maximum heap and two active processors. These are test settings for an empty world. The adapter's 8 GiB ceiling and the supplied launcher's 16 GiB settings are unchanged. The test checks for 5 GiB available memory, 6 GiB free commit capacity and 24 GiB free disk space. These are local safety thresholds.
+- The earlier probe used a 2 GiB maximum heap and two active processors for an empty world. The local-only mode now uses those limits. Steam mode retains its 8 GiB ceiling. Both probes check for 5 GiB available memory, 6 GiB free commit capacity and 24 GiB free disk space. These are local safety thresholds.
 - It checks for an occupied port pair, verifies the child image and lock, inspects sockets by process ID, sends `save` over stdin, checks a fresh world timestamp, then sends `quit`. It requires a clean exit, released ownership and free ports before snapshotting. The restore check compares the saved file digest and locates a new test-only file in the automatic safety snapshot.
 - Scope excludes Steam-enabled hosting, remote clients, player counts, performance, the packaged desktop and the production installer. All generated files remain local to the ignored development area. The scripts and evidence contain no live configuration or game data.

@@ -54,11 +54,12 @@ function CoverageBar({rows, stage, gap, filter}) {
       for (const label of row.gaps) gaps.set(label, (gaps.get(label) || 0) + 1);
     }
   }
+  const testedAdapters = new Set(rows.filter(r=>r.stage==='tested').map(r=>r.game.id));
   const mapped = rows.length - (counts.get('metadata') || 0);
   const count = (n, label) => n + ' ' + label + (n === 1 ? '' : 's');
   return <div className="coverage">
     <div className="coverage-heading">
-      <b>{count(adapters.size,'distinct adapter')} · {count(titles.size,'mapped game')}</b>
+      <b>{count(adapters.size,'distinct adapter')} · {count(titles.size,'mapped game')} · {count(testedAdapters.size,'tested adapter')}</b>
       <small>{mapped} of {rows.length} profiles mapped</small>
     </div>
     <div className="coverage-filters" role="group" aria-label="Profile status">

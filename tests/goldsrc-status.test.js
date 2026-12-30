@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const dgram = require('node:dgram');
 const { profiles, queryPlayers } = require('../engine/games');
-const { goldsrcCount } = require('../engine/goldsrc-status');
+const { goldsrcCount, sourceCount } = require('../engine/goldsrc-status');
 
 const clients = { cs: 10, tfc: 20, dod: 30, dmc: 40, hlof: 50, rcc: 60, cscz: 80 };
 const games = profiles.filter(p => p.family === 'goldsrc');
@@ -84,6 +84,25 @@ test('every truncated mandatory field and incomplete declared extension returns 
     reply({ map: 'A'.repeat(513) }), Buffer.alloc(4097)]) assert.equal(count(bad), null);
 });
 
+test('Source replies must identify the expected Windows game, map, capacity, port and locked server', () => {
+  const ids = {gmod:4000, css:240, dods:300, hl2dm:320, tf2:440, tf2_64bit:440, l4d2:550,
+    ins:222880, nmrih:224260, nucleardawn:17710, zps:17500};
+  const source=profiles.filter(p=>p.family==='source');
+  assert.deepEqual(source.map(p=>p.id).sort(),Object.keys(ids).sort());
+  for (const game of source) {
+    const app=ids[game.id];
+    const gameId=Buffer.alloc(8);
+    gameId.writeUInt32LE(app);
+    const extra=Buffer.concat([bytes(0x81),u16(port),gameId]);
+    const read = opt => sourceCount(reply({game,app,protocol:17,extra,...opt}),game,game.defaultSlots,port);
+    assert.equal(read({}),0,game.id);
+    assert.equal(read({players:2}),2);
+    for (const bad of [{app:0},{map:'other'},{folder:'other'},{capacity:1},{players:254},{bots:1},
+      {password:0},{system:108},{type:112},{extra:extras},{legacy:true},{extra:extra.subarray(0,9)},
+      {extra:Buffer.concat([bytes(0x80),u16(port+1)])}]) assert.equal(read(bad),null,game.id);
+  }
+});
+
 test('manager uses both formats only for GoldSrc and retains a single challenge retry without network I/O', async t => {
   let queue, sent, closes;
   t.mock.method(dgram, 'createSocket', type => {
@@ -117,5 +136,7 @@ test('manager uses both formats only for GoldSrc and retains a single challenge 
   await check('dmc', [reply({ map: 'other' })], null);
   await check('dmc', [challenge, challenge], null);
   await check('css', [reply({ legacy: true })], null);
-  await check('css', [reply({ protocol: 17, players: 3 })], 3);
+  await check('css', [reply({ protocol: 17, players: 3 })], null);
+  const css = profiles.find(p=>p.id==='css');
+  await check('css', [challenge,reply({game:css,app:240,protocol:17,capacity:dmc.defaultSlots,players:3})], 3);
 });
