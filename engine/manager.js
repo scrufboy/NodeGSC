@@ -14,6 +14,8 @@ const games = [{id:'practice',name:'Practice server',defaultPort:27015,defaultSl
   description:'A working local process with a small test world. No ports, Steam downloads or game files.'},...profiles];
 const profile = s => games.find(p => p.id === s.game);
 const practice = s => s.game === 'practice';
+const span = s => profile(s)?.portSpan||2;
+const steamManaged = s => !practice(s)&&!!profile(s)?.appId&&!profile(s).manual;
 const nowISO = () => new Date().toISOString();
 const required = (condition, message) => { if (!condition) throw Object.assign(new Error(message),{expose:true}); };
 function settings(input, previous) {
@@ -25,25 +27,30 @@ function settings(input, previous) {
   required(/^[a-z0-9][a-z0-9_-]{0,47}$/i.test(world) && !/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(world),'Choose a world name with 1 to 48 letters, numbers, underscores or hyphens.');
   required(Number.isInteger(port) && port>=1024 && port<=65534,'Choose a port from 1024 to 65534.');
   required(Number.isInteger(slots) && slots>=1 && slots<=254,'Choose 1 to 254 slots.');
+  required(port+span({game})<=65536,'The server needs more consecutive ports. Choose a lower base port.');
   required(game!=='valheim-crossplay'||slots<=10,'Valheim Crossplay supports up to 10 slots.');
   required(game!=='unturned' || slots<=24,'Unturned supports up to 24 slots.');
+  const def = profile({game});
+  required(!def.maxSlots||slots<=def.maxSlots,'Match slots to the game limit of '+def.maxSlots+'.');
   const backupOnStop = input.backupOnStop !== false;
   required(!schedule || backupOnStop,'Scheduled restarts require a backup on stop.');
   let branch;
-  try {branch=normalizeBranch(input.branch??previous?.branch??'');}
+  try {branch=normalizeBranch(input.branch??previous?.branch??def.defaultBranch??'');}
   catch(e){required(false,e.message);}
-  required(!branch||game!=='practice','Select a Steam game to use branches.');
+  required(!branch||steamManaged({game}),'Select a Steam game to use branches.');
+  if(def.defaultBranch)required(branch===normalizeBranch(def.defaultBranch),'The selected edition requires its matching Steam branch.');
   required(!previous||branch===(previous.branch||''),'Use a new instance for a different Steam branch.');
   const backupSchedule=String(input.backupSchedule||'').trim();
   const updateOnRestart=!!schedule && input.updateOnRestart===true;
   const deferIfPlayers=!!schedule && input.deferIfPlayers===true;
-  required(!updateOnRestart||game!=='practice','Only a Steam game can update on restart.');
+  required(!updateOnRestart||steamManaged({game}),'Only a Steam game can update on restart.');
+  required(!updateOnRestart||def.storage!=='installation','Use a fresh installation for games that store saves alongside binaries.');
   return {game,name,world,port,slots,schedule,backupOnStop,autoStart:input.autoStart===true,next:nextTime(schedule),
     branch,backupSchedule,nextBackup:nextTime(backupSchedule),updateOnRestart,deferIfPlayers};
 }
 function message(err){
   if(err.expose) return err.message;
-  if(/^(Steam branch |SteamCMD did not |Configure a dedicated local SteamCMD |Keep SteamCMD outside |UDP port \d+|Match slots to|Set a distinct|Game files missing|Project Zomboid Build|Check the existing process|Choose a display|Requires Windows|Check the server INI|Linked or special file|Instance path must)/.test(err.message)) return err.message;
+  if(/^(Steam branch |SteamCMD did not |Configure a dedicated local SteamCMD |Keep SteamCMD outside |(?:TCP|UDP) port \d+|Match slots to|Set a distinct|Game files missing|Project Zomboid Build|Check the existing process|Choose a display|Requires Windows|Check the server INI|Linked or special file|Instance path must)/.test(err.message)) return err.message;
   if(/timed out|did not exit|still running/i.test(err.message)) return 'Graceful stop was not confirmed. No forced stop or backup was attempted.';
   if(/lock|switch/i.test(err.message)) return 'Unresolved process or file lock. Check the instance before continuing.';
   if(/modified|collision|unmarked|stock|conflict/i.test(err.message)) return 'Update blocked to protect local files. Verify the installation against its stock manifest.';
@@ -51,7 +58,7 @@ function message(err){
   if(/snapshot|integrity|manifest|digest|checksum/i.test(err.message)) return 'Backup verification failed. Check the snapshot and its manifest.';
   return 'Operation failed. Check the console, available storage and file permissions.';
 }
-async function createManager({home,read,write,live=false,steam,credentials,initial,verifySteam,discord=createDiscord({webhook:''}),paused=()=>false,enqueue=fn=>fn(),logger=console,timers=true}) {
+async function createManager({home,read,write,live=false,steam,chooseFolder,credentials,initial,verifySteam,discord=createDiscord({webhook:''}),paused=()=>false,enqueue=fn=>fn(),logger=console,timers=true}) {
   const parent = path.resolve(home,'instances');
   fs.mkdirSync(parent,{recursive:true});
   required(fs.realpathSync.native(parent)===parent,'Instance storage must be local and free of links.');
@@ -93,7 +100,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
         if(creating || entry?.action==='edit'){
           const others=data.servers.filter(x=>x.id!==server.id);
           required(!others.some(x=>x.name.toLowerCase()===patch.name.toLowerCase()),'This name is already in use.');
-          required(!others.some(x=>Math.abs(x.port-patch.port)<2),'That port pair overlaps another instance. Choose a port at least two away.');
+          required(!others.some(x=>x.port<patch.port+span(patch)&&patch.port<x.port+span(x)),'That port pair overlaps another instance. Choose a port at least two away.');
         }
         if(creating){
           required(data.servers.length<200,'Instance limit reached.');
@@ -147,10 +154,11 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
     let reason='';
     if (blocked) reason='Check the process lock or incomplete file operation.';
     else if (!practice(s)) {
-      if(!live) reason='Native games are disabled in practice mode.';
+      if(!live&&!(profile(s).manual&&chooseFolder)) reason='Native games are disabled in practice mode.';
+      else if(!installed&&profile(s).manual) reason='Import a trusted Windows dedicated server folder before starting.';
       else if(!installed) reason='Install the game files first.';
       else if(['manual','unsupported'].includes(profile(s).shutdown)) reason='No verified graceful stop on this platform.';
-      else if(!password(s)) reason='Set a private server password before starting.';
+      else if(profile(s).requiresPassword!==false&&!password(s)) reason='Set a private server password before starting.';
     }
     return {...running,installed,blocked,reason,task:jobs.get(s.id)?.text||null,responding:running.running&&(practice(s)||running.confirmed||(s.game!=='valheim-crossplay'&&Number.isInteger(players.get(s.id)))),
       players:running.running?(practice(s)?0:players.get(s.id)??null):null,
@@ -208,7 +216,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
   }
   function scheduleSafe(s) {
     required(!s.archived,'Return the server to the active list first.');
-    required(live||practice(s),'Native operations are disabled in practice mode.');
+    required(live||practice(s)||(profile(s).manual&&chooseFolder),'Native operations are disabled in practice mode.');
     required(!status(s).blocked,'Check the process or storage lock.');
   }
   async function run(body,actor,shutdownStop=false){
@@ -219,7 +227,7 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
     if(action==='branches'||action==='catalogBranches'){
       const lookup=action==='catalogBranches';
       const g=lookup?null:profile({game:body.game});
-      required(live && steam && (lookup||(g&&g.id!=='practice')),'Choose a game and configure SteamCMD first.');
+      required(live && steam && (lookup||(g&&steamManaged({game:g.id}))),'Choose a game and configure SteamCMD first.');
       required(!jobs.has('steam'),'SteamCMD is busy.');
       const query=reserve(['steam'],'Checking branches');
       try{
@@ -228,12 +236,15 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
       }
       catch(err){required(false,message(err));}finally{query.release();}
     }
-    required(['create','edit','policy','archive','recover','start','stop','restart','backup','restore','distribute','install','update','command'].includes(action),'Unknown action.');
+    required(['create','edit','policy','archive','recover','start','stop','restart','backup','restore','distribute','install','importFolder','update','command'].includes(action),'Unknown action.');
     const s=action==='create'?{id:randomUUID(),revision:0}:get(id);
     const source=action==='distribute'?get(body.source):null;
     required(!source || (source!==s && source.game===s.game && !practice(s)),'Choose a different installation of this game.');
     required(!source||(s.branch||'')===(source.branch||''),'Use a source on the same Steam branch.');
+    if(action==='install'||action==='update')required(steamManaged(s),'This profile requires a prepared local folder.');
+    if(action==='update'||action==='distribute')required(profile(s).storage!=='installation','Updates and stock sharing require a fresh instance for this game.');
     const scheduledUpdate=actor==='Schedule' && action==='restart' && s.updateOnRestart===true;
+    if(scheduledUpdate)required(steamManaged(s)&&profile(s).storage!=='installation','Automatic updates are unavailable for this profile.');
     const keys=[s.id,...(source?[source.id]:[]),...((scheduledUpdate||['install','update'].includes(action))?['steam']:[])];
     required(!keys.some(key=>jobs.has(key)),'A job is already working on this instance or installer.');
     if(action!=='create' && body.revision!==undefined) required(body.revision===s.revision,'Settings changed. Refresh before continuing.');
@@ -312,7 +323,19 @@ async function createManager({home,read,write,live=false,steam,credentials,initi
           }
         } else {
           required(!info.running,'Stop the server before modifying files.');
-          if(action==='backup'){
+          if(action==='importFolder'){
+            const def=profile(s);
+            required(actor==='Desktop'&&def.manual&&chooseFolder&&!info.installed,'Only a new local server can import game files.');
+            const selection=await chooseFolder(def,s.name);
+            if(!selection)return {id,cancelled:true};
+            required(!closing&&!status(s).running&&!status(s).blocked,'Server state changed. Check the instance before importing.');
+            const result=await require('./folder-import').importFolder({
+              root:root(s),folder:selection.folder,profile:def,
+              progress:text=>{job.text=text;},
+              validate:(dest,game)=>!closing&&require('./adapters').complete(dest,game)
+            });
+            note=result.files+' local files imported. Check the server settings before starting.';
+          } else if(action==='backup'){
             const snap=await snapshot(s);
             note=snap.files+' files · '+snap.size+' bytes';
           } else if(action==='restore'){

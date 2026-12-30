@@ -68,6 +68,12 @@ function spawnTerminal(file, args, { cwd, env }) {
   };
 
   terminal.on('error', report);
+  child.finishGame = signal => {
+    const line = new Map([['CONPTY_EXIT','exit'],['CONPTY_SLASH_QUIT','/quit'],['CONPTY_SLASH_STOP','/stop'],['CONPTY_STOP','stop']]).get(signal);
+    if (!line || disconnected || streamError) throw Error('Private console unavailable.');
+    terminal.write(line+'\r');
+    return true;
+  };
   terminal.onData(data => { if (!disconnected) child.stdout.write(data); });
   terminal.onExit(({ exitCode }) => {
     if (disconnected) return;

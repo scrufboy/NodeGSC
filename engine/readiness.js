@@ -104,14 +104,14 @@ async function readiness({ home, fleet, steam, verifySteam, encryption } = {}) {
   // configuration rules. This deliberately does not probe or bind sockets.
   const reservations = new Set();
   let overlaps = false;
-  for (const { port } of all) {
-    if (!Number.isInteger(port) || port < 1024 || port > 65534 ||
-        reservations.has(port) || reservations.has(port + 1)) {
+  for (const { port, game } of all) {
+    const count=games.get(game)?.portSpan||2;
+    if (!Number.isInteger(port) || port < 1024 || port+count>65536 ||
+        Array.from({length:count},(_,i)=>port+i).some(n=>reservations.has(n))) {
       overlaps = true;
       break;
     }
-    reservations.add(port);
-    reservations.add(port + 1);
+    for(let i=0;i<count;i++)reservations.add(port+i);
   }
   if (overlaps) {
     add('fail', 'Port reservations', 'Use base ports from 1024 to 65534 at least two apart, including archived entries.');

@@ -1,4 +1,6 @@
-# Node GSC adapter roadmap for 0.1.0-beta.2
+# Node GSC adapter research history
+
+This is the original Beta 2 research queue. Use [current game compatibility](Compatibility.md) for the live status of each edition. The original groups below record the priorities and evidence behind the work.
 
 Start with Garry's Mod to prove the Source console and query workflow. Follow with Counter-Strike 1.6 to test installation of game-specific content under a shared Steam ID. Together the two families cover 18 profiles. Test each profile independently.
 

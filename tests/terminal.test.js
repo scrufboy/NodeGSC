@@ -74,7 +74,7 @@ test('Windows private console delivers Ctrl+C to a synthetic child with no shell
   assert.equal(fs.existsSync(lock), false);
 });
 
-for (const [signal,command] of [['CONPTY_SHUTDOWN','Shutdown'],['CONPTY_QUIT','quit']])
+for (const [signal,command] of [['CONPTY_SHUTDOWN','Shutdown'],['CONPTY_QUIT','quit'],['CONPTY_EXIT','exit'],['CONPTY_STOP','stop'],['CONPTY_SLASH_STOP','/stop'],['CONPTY_SLASH_QUIT','/quit']])
 test('fixed private '+command+' saves in the console child and rejects unrelated input', {
   timeout: 35000, skip: process.platform !== 'win32' && 'Requires Windows ConPTY',
 }, async t => {

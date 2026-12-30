@@ -5,6 +5,8 @@ const path = require('node:path');
 const dgram = require('node:dgram');
 const { networkInterfaces } = require('node:os');
 const conpty = require('./terminal');
+const additional = require('./adapters');
+const net = require('node:net');
 
 const isPort = n => Number.isInteger(n) && n >= 1024 && n <= 65534;
 const isSlots = n => Number.isInteger(n) && n > 0 && n <= 254;
@@ -17,7 +19,7 @@ const adapters = new Map([
 
 // The catalogue is shipped as data. Only a reviewed adapter builds argv. An
 // instance record cannot pick an executable, command, query host or save path.
-const profiles = Object.freeze(require('./games.json').map(def => {
+const baseProfiles = require('./games.json').map(def => {
   if (adapters.get(def.id)?.appId !== def.appId || !def.appId ||
       !isPort(def.defaultPort) || !isSlots(def.defaultSlots) ||
       ![0, 1].includes(def.queryOffset) ||
@@ -31,13 +33,19 @@ const profiles = Object.freeze(require('./games.json').map(def => {
     ...def, executable: Object.freeze(def.executable),
     shutdown: ['valheim', 'valheim-crossplay', 'unturned'].includes(def.id) && conpty.enabled() ? 'conpty' : def.shutdown[process.platform] || 'unsupported',
   });
-}));
+});
+const profiles = Object.freeze([...baseProfiles,...additional.definitions.map(def=>{
+  if(!isPort(def.defaultPort)||def.defaultPort+def.portSpan>65536||!isSlots(def.defaultSlots))throw Error('Invalid adapter defaults for '+def.code);
+  const method=def.shutdown[process.platform] || 'unsupported';
+  return Object.freeze({...def,executable:Object.freeze(def.executable),
+    shutdown:method==='conpty'&&!conpty.enabled()?'manual':method});
+})]);
 if (new Set(profiles.map(p => p.id)).size !== profiles.length) throw new Error('Duplicate game ID.');
 
 function profile(server) {
   const game = profiles.find(p => p.id === server?.game);
   if (!game) throw new Error('Unknown game profile.');
-  if (!isPort(server.port)) throw new Error('Select a game port from 1024 through 65534.');
+  if (!isPort(server.port)||server.port+(game.portSpan||2)>65536) throw new Error('Select a game port from 1024 through 65534.');
   return game;
 }
 
@@ -97,8 +105,8 @@ async function buildLaunch(instanceRoot, server, password) {
   }
   if (!isSlots(slots)) throw new Error('Slots must be an integer from 1 through 254.');
   if (game.maxSlots && slots > game.maxSlots) throw new Error('Match slots to the game limit of ' + game.maxSlots + '.');
-  if (typeof password !== 'string' || !/^[a-z0-9_][a-z0-9_.-]{7,63}$/i.test(password) ||
-      [name, world].some(value => value.toLowerCase().includes(password.toLowerCase()))) {
+  if (game.requiresPassword!==false && (typeof password !== 'string' || !/^[a-z0-9_][a-z0-9_.-]{7,63}$/i.test(password) ||
+      [name, world].some(value => value.toLowerCase().includes(password.toLowerCase())))) {
     throw new Error('Set a distinct 8–64 character game credential starting with a letter, digit or underscore.');
   }
   if (!path.isAbsolute(instanceRoot) || path.relative(instanceRoot, fs.realpathSync.native(instanceRoot))) {
@@ -112,6 +120,15 @@ async function buildLaunch(instanceRoot, server, password) {
   const data = directory(path.join(root, 'data'));
   const file = stockFile(cwd, game.executable[process.platform]);
   await validateData(data);
+  if (game.code) {
+    if (game.shutdown==='manual') throw Error('Requires Windows private console support.');
+    await validateData(cwd);
+    const options={cwd,data,server,password:game.requiresPassword===false?undefined:password};
+    const spec=await additional.launch(options,game);
+    if (fs.lstatSync(path.join(root,'.lwc-process.lock'),{throwIfNoEntry:false}))throw Error('Process ownership changed.');
+    return {...spec,cwd,file,lockRoot:root,timeoutMs:spec.timeoutMs||120000,
+      redact:[...new Set([options.password,...(spec.redact||[])].filter(Boolean))]};
+  }
   if (game.id === 'unturned') {
     // U3DS always places mutable worlds underneath the installation. Storage
     // snapshots this whole private directory and excludes it from stock.
@@ -236,13 +253,21 @@ function zomboid({ cwd, data, server, password }) {
 // Check each local IPv4 address separately before testing the wildcard bind.
 // This is a preflight only. The actual bind remains the game's responsibility.
 async function checkPorts(server) {
-  profile(server);
+  const game=profile(server);
   const addresses = new Set(['127.0.0.1', '0.0.0.0']);
   for (const nic of Object.values(networkInterfaces()).flat()) {
     if (nic?.family === 'IPv4') addresses.add(nic.address);
   }
   for (const address of addresses) {
-    for (const port of [server.port, server.port + 1]) {
+    for (let port=server.port; port<server.port+(game.portSpan||2); port++) {
+      if (['tcp','both'].includes(game.transport)) {
+        await new Promise((resolve,reject)=>{
+          const probe=net.createServer({pauseOnConnect:true},client=>client.destroy());
+          probe.once('error',()=>reject(Error('TCP port '+port+' is unavailable.')));
+          probe.listen({port,host:address,exclusive:true},()=>probe.close(resolve));
+        });
+        if(game.transport==='tcp') continue;
+      }
       const socket = dgram.createSocket('udp4');
       try {
         await new Promise((resolve, reject) => {
@@ -272,7 +297,11 @@ function playerCount(packet) {
 
 async function queryPlayers(server) {
   let port;
-  try { port = server.port + profile(server).queryOffset; } catch { return null; }
+  try {
+    const game=profile(server);
+    if(game.code&&!['source','goldsrc'].includes(game.family)&&game.a2s!==true)return null;
+    port = server.port + game.queryOffset;
+  } catch { return null; }
   return new Promise(resolve => {
     const socket = dgram.createSocket('udp4');
     let done = false;

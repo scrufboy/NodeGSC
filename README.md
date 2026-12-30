@@ -1,6 +1,6 @@
 # Node GSC
 
-Node Game Server Control · Public beta · 0.1.0-beta.2 · Windows x64
+Node Game Server Control · Public beta · 0.1.0-beta.3 · Windows x64
 
 Node GSC is a local desktop manager for dedicated game servers. Electron runs the Node.js supervisor and a React interface. Each instance keeps its game files, saves and backups separate.
 
@@ -26,6 +26,9 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 
 ## Included in this beta
 
+- New experimental Windows profiles include [Source and GoldSrc](docs/Source-games.md), [Minecraft](docs/Minecraft-games.md), [ARK, Conan and Space Engineers](docs/Hosting-games.md) and [eight other dedicated servers](docs/Dedicated-games.md). Check each profile for installer, port and shutdown requirements.
+- [Jedi Academy, FiveM, RedM and Hytale](docs/Sandbox-games.md) use prepared local server folders.
+- Local imports use a native folder picker. Import only trusted, licensed software. A full installation backup includes the running software, mods, state and possibly private configuration. Keep archives private. New full-install profiles require a fresh instance for version changes.
 - [Windows startup](docs/Windows-startup.md) in the portable build. Enable tray startup at sign-in from Preferences. Choose which servers start in each server editor.
 - On sign-out the app attempts graceful stops and configured backups. For a planned restart use Stop and exit first. Windows can override shutdown delays.
 - Keep the manager open if the first practice launch fails. Exit now waits for the operator to finish a Steam branch lookup and retry.
@@ -38,7 +41,7 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 - The [headless Node experiment](docs/Windows-startup.md#headless-experiment) uses disposable practice worlds only. It is separate from the portable app.
 
 - [Project Zomboid 42.23.0](docs/Zomboid-verification.md) passed a local save and recovery test with Steam disabled.
-- [Garry’s Mod verification](docs/Source-verification.md) records the Windows pilot, clean shutdown and remaining network and backup issues. The isolated prototype lives in `next`. Run `node --test next/source.test.js next/source-state.test.js` for fixture checks. The prototype has no launch controls in the release.
+- [Garry’s Mod verification](docs/Source-verification.md) records the Windows pilot, clean shutdown and remaining network and backup issues. The isolated prototype lives in `next`. Run `node --test next/source.test.js next/source-state.test.js` for fixture checks. The new Windows adapter is separate from that prototype.
 - The [Discord and Ravens integration matrix](docs/Integration-gaps.md) records which Windows features still require a game-side bridge.
 
 ## Run from source

@@ -126,10 +126,20 @@ async function plan(root, snapshot, slot) {
   const fh = await openSource(meta, stat);
   const raw = await fh.readFile().finally(() => fh.close());
   check(hash(raw).digest('base64url') === snapshot.name.slice(18), 'Snapshot manifest checksum mismatch.');
-  const { version, createdAt, entries } = JSON.parse(raw.toString('utf8'));
+  const { version, createdAt, entries, layout = 'data', profile } = JSON.parse(raw.toString('utf8'));
   const date = new Date(createdAt);
   check(version === 1 && Array.isArray(entries) && createdAt === snapshot.createdAt &&
     date.toISOString() === createdAt && createdAt.replace(/\D/g, '') === snapshot.name.slice(0, 17));
+  // A complete installation is one private save tree. Preserve the relative
+  // game layout and its marker. Never derive paths from the profile name.
+  if (layout === 'installation') {
+    check(typeof profile === 'string' && profile === snapshot.profile &&
+      require('./games').profiles.find(p => p.id === profile)?.storage === 'installation' &&
+      entries.some(e => e?.path === '.lwc-stock.json' && !e.dir && e.size > 0),
+      'Invalid installation snapshot profile or manifest.');
+  } else {
+    check(['data', 'unturned'].includes(layout) && profile === undefined && snapshot.profile === undefined);
+  }
 
   // The snapshot is authoritative. Never read from the live data tree. Walk
   // the actual tree to avoid using manifest paths as filesystem arguments.

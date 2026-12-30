@@ -10,6 +10,7 @@ const queryOS = promisify(execFile);
 
 const LOCK = '.lwc-process.lock';
 const MAX_LINE = 2048;
+const terminalStops=new Map([['CONPTY_EXIT','exit'],['CONPTY_SLASH_QUIT','/quit'],['CONPTY_SLASH_STOP','/stop'],['CONPTY_STOP','stop']]);
 const MAX_LINES = 200;
 const now = () => new Date().toISOString();
 const sensitive = /pass(?:word|phrase|wd)|credential|token|secret|api.?key|private.?key|authorization|bearer\s|webhooks?\/|cookie:|:\/\/[^/\s]+:[^/\s]+@/i;
@@ -155,19 +156,21 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   async function start(id, {
     file, args = [], cwd, lockRoot = cwd, env = {}, stopLine, stopSignal,
-    timeoutMs = 30000, redact = [], crossplay = false,
+    timeoutMs = 30000, redact = [], crossplay = false, requestStop,
   }) {
     if (closing) throw new Error('The supervisor is shutting down.');
     if (active.has(id)) throw new Error('Server already running.');
     const privateShutdown = process.platform === 'win32' && stopSignal === 'CONPTY_SHUTDOWN';
     const privateQuit = process.platform === 'win32' && stopSignal === 'CONPTY_QUIT';
-    const useTerminal = privateQuit || privateShutdown || (process.platform === 'win32' && stopSignal === 'CTRL_C_EVENT');
+    const fixed=process.platform==='win32' && terminalStops.get(stopSignal);
+    const useTerminal = !!fixed || privateQuit || privateShutdown || (process.platform === 'win32' && stopSignal === 'CTRL_C_EVENT');
     const useInterrupt = process.platform !== 'win32' && stopSignal === 'SIGINT';
     if (!id || String(id).length > 200 || !path.isAbsolute(file) || !path.isAbsolute(cwd) || !path.isAbsolute(lockRoot) ||
         !Array.isArray(args) || args.some(arg => typeof arg !== 'string' || arg.includes('\0')) ||
         !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600000 ||
         (stopLine != null && stopLine !== '' && !validLine(stopLine)) ||
-        (privateQuit ? stopLine !== 'quit' : privateShutdown ? stopLine !== 'Shutdown' : (stopSignal && (stopLine || !(useTerminal || useInterrupt)))) ||
+        (requestStop!=null&&(typeof requestStop!=='function'||stopLine||stopSignal)) ||
+        (fixed ? stopLine!==fixed : privateQuit ? stopLine !== 'quit' : privateShutdown ? stopLine !== 'Shutdown' : (stopSignal && (stopLine || !(useTerminal || useInterrupt)))) ||
         !Array.isArray(redact) || redact.some(value => typeof value !== 'string')) {
       throw new Error('Invalid launch settings.');
     }
@@ -190,7 +193,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
     history.set(id, record);
     let finish;
     const done = new Promise(resolve => { finish = resolve; });
-    const entry = { child, crossplay:crossplay ? createCrossplay(crossplay) : null, startedAt: now(), lines: record.lines, stopLine, stopSignal, timeoutMs, done };
+    const entry = { child, crossplay:crossplay ? createCrossplay(crossplay) : null, startedAt: now(), lines: record.lines, stopLine, stopSignal, requestStop, timeoutMs, done };
     active.set(id, entry);
     let spawned = false;
     capture(child.stdout, entry, 'out', secrets);
@@ -252,7 +255,12 @@ function createSupervisor({ onExit = () => {} } = {}) {
     }
     if (entry.stopping) return entry.stopping;
     // On Windows Node maps SIGINT to abrupt termination. Never use it there.
-    if (entry.stopSignal === 'CONPTY_QUIT' && process.platform === 'win32') {
+    if (entry.requestStop) {
+      // The adapter checks ownership before sending its fixed stop request.
+      // Count this operation as pending until both transport and exit finish.
+    } else if (terminalStops.has(entry.stopSignal) && process.platform==='win32') {
+      if(entry.child.finishGame(entry.stopSignal)!==true)throw Error('Private console unavailable.');
+    } else if (entry.stopSignal === 'CONPTY_QUIT' && process.platform === 'win32') {
       try {
         if (entry.child.quitSource() !== true) throw new Error();
       } catch {
@@ -280,7 +288,9 @@ function createSupervisor({ onExit = () => {} } = {}) {
       let timer;
       try {
         const { released, clean } = await Promise.race([
-          entry.done,
+          entry.requestStop
+            ? Promise.all([entry.done,Promise.resolve().then(()=>entry.requestStop(entry.child.pid))]).then(([result])=>result)
+            : entry.done,
           new Promise((_, reject) => {
             timer = setTimeout(() => reject(new Error('Graceful stop timed out. No forced termination.')), entry.timeoutMs);
           }),

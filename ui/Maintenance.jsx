@@ -46,7 +46,7 @@ export function Maintenance({server:s,data,error,busy,close,save}){
  {cron('schedule','Restart schedule','Example 0 6 * * *')}
  <div className="row">{[['Off',''],['Daily at 06:00','0 6 * * *'],['Every six hours','0 */6 * * *']].map(([label,x])=><button type="button" key={label} className={'compact '+(x===v.schedule?'on':'')} onClick={()=>change('schedule',x)}>{label}</button>)}</div>
  {option('backupOnStop','Verify a backup after a clean stop',!!v.schedule)}
- {s.game!=='practice'&&option('updateOnRestart','Update Steam files after backup and before restart',!v.schedule||!data.steam)}
+ {s.game!=='practice'&&data.games.find(g=>g.id===s.game)?.storage!=='installation'&&option('updateOnRestart','Update Steam files after backup and before restart',!v.schedule||!data.steam)}
  {option('deferIfPlayers','Restart only after confirming zero players',!v.schedule)}
  <small>If the player count is unknown, this option skips the restart. A failed backup or update leaves the server stopped.</small>
  {cron('backupSchedule','Offline backup schedule','Example 30 3 * * *')}

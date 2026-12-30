@@ -146,16 +146,45 @@ function totals(entries) {
   return { files: files.length, size: files.reduce((sum, file) => sum + file.size, 0) };
 }
 
-// U3DS writes to a fixed Servers directory inside its own installation.
-// Only this explicit game ID can select it. Never use a path from metadata.
+// Only reviewed game definitions may select a whole installation. Resolve
+// lazily so that game adapters can use storage without a module-load cycle.
 function saveLayout(game) {
-  return game === 'unturned' ? 'unturned' : 'data';
+  if (game === 'unturned') return 'unturned';
+  if (game && game !== 'practice' &&
+      require('./games').profiles.find(p => p.id === game)?.storage === 'installation') return 'installation';
+  return 'data';
+}
+
+// The initial inventory can include operator files. Its digest records the
+// original import only. Nothing in this layout is reusable distribution stock.
+// A snapshot has its own manifest of the actual (possibly modified) tree.
+function installationMarker(profile, state, initialDigest) {
+  const record = { version: 2, layout: 'installation', profile, state, initialDigest };
+  return JSON.stringify({ ...record, checksum: digest(JSON.stringify(record)) });
+}
+
+async function installationIdentity(dir, profile, state, entries) {
+  const raw = await metadata(path.join(dir, STOCK));
+  const { initialDigest } = JSON.parse(raw);
+  check(typeof initialDigest === 'string' && /^[A-Za-z0-9_-]{43}$/.test(initialDigest) &&
+    raw === installationMarker(profile, state, initialDigest),
+    'Installation manifest is invalid or belongs to a different profile.');
+  if (entries) {
+    const marker = entries.find(e => e.path === STOCK);
+    check(marker?.sha256 === createHash('sha256').update(raw).digest('hex'),
+      'Installation manifest failed snapshot verification.');
+  }
+  return initialDigest;
 }
 
 async function saveTree(base, game) {
   const layout = saveLayout(game);
   if (layout === 'data') return { layout, data: await folder(path.join(base, 'data')) };
   const install = await folder(path.join(base, 'game'));
+  if (layout === 'installation') {
+    await installationIdentity(install, game, 'installed');
+    return { layout, data: install };
+  }
   const exe = process.platform === 'win32' ? 'Unturned.exe' : 'Unturned_Headless.x86_64';
   check((await inspect(path.join(install, exe))).isFile(), 'Unturned installation is incomplete.');
   return { layout, data: await folder(path.join(install, 'Servers'), true) };
@@ -169,12 +198,14 @@ async function snapshot(base, game) {
     const into = await folder(path.join(staging, 'data'), true);
     const entries = await scan(data, { into });
     check(same(entries, await scan(into)), 'Snapshot verification failed.');
+    const profile = layout === 'installation' ? game : undefined;
+    if (profile) await installationIdentity(into, profile, 'installed', entries);
     const createdAt = new Date().toISOString();
-    const manifest = JSON.stringify({ version: 1, id: randomUUID(), createdAt, layout, entries });
+    const manifest = JSON.stringify({ version: 1, id: randomUUID(), createdAt, layout, profile, entries });
     const name = stamp(createdAt) + '-' + digest(manifest);
     await writeManifest(path.join(staging, 'manifest.json'), manifest);
     await fs.rename(staging, path.join(home, name));
-    return { name, createdAt, ...totals(entries) };
+    return { name, createdAt, ...totals(entries), ...(profile ? { profile } : {}) };
   } catch (error) {
     await fs.rm(staging, { recursive: true, force: true });
     throw error;
@@ -186,11 +217,15 @@ async function readBackup(home, name) {
   const dir = await folder(path.join(home, name));
   const raw = await metadata(path.join(dir, 'manifest.json'));
   check(digest(raw) === name.slice(18), 'Backup manifest checksum mismatch.');
-  const { version, createdAt, entries, layout = 'data' } = JSON.parse(raw);
-  check(version === 1 && ['data', 'unturned'].includes(layout) &&
+  const { version, createdAt, entries, layout = 'data', profile } = JSON.parse(raw);
+  check(version === 1 && ['data', 'unturned', 'installation'].includes(layout) &&
     stamp(createdAt) === name.slice(0, 17) && Array.isArray(entries),
     'Invalid backup manifest.');
-  return { dir, entries, layout, info: { name, createdAt, ...totals(entries) } };
+  if (layout === 'installation') {
+    check(typeof profile === 'string' && saveLayout(profile) === layout, 'Invalid backup profile.');
+    await installationIdentity(await folder(path.join(dir, 'data')), profile, 'installed', entries);
+  } else check(profile === undefined, 'Invalid backup profile.');
+  return { dir, entries, layout, info: { name, createdAt, ...totals(entries), ...(profile ? { profile } : {}) } };
 }
 
 async function listBackups(root, game) {
@@ -204,7 +239,8 @@ async function listBackups(root, game) {
     // This is a metadata check. Restore separately verifies every file.
     try {
       const { dir, info, layout } = await readBackup(home, name);
-      if (game !== undefined) check(layout === saveLayout(game), 'Incompatible save layout.');
+      if (game !== undefined) check(layout === saveLayout(game) &&
+        (layout !== 'installation' || info.profile === game), 'Incompatible save layout or profile.');
       await folder(path.join(dir, 'data'));
       list.push(info);
     } catch {
@@ -253,6 +289,7 @@ async function restore(root, name, game) {
   const { dir, entries, info, layout } = await readBackup(home, name);
   // Reject a mismatch before saveTree can create an empty Servers directory.
   check(layout === saveLayout(game), 'Backup belongs to a different save layout.');
+  if (layout === 'installation') check(info.profile === game, 'Backup belongs to a different game profile.');
   const tree = await saveTree(base, game);
   return replaceTree(base, path.relative(base, tree.data), async (_, into) => {
     const copied = await scan(path.join(dir, 'data'), { into });
@@ -310,7 +347,19 @@ async function writeStock(game, entries) {
 }
 
 async function markStock(root, { validate, profile } = {}) {
-  const game = await folder(path.join(await offline(root), 'game'));
+  const base = await offline(root);
+  const game = await folder(path.join(base, 'game'));
+  if (saveLayout(profile) === 'installation') {
+    check(isInstallStage(base), 'A fresh installation stage is required.');
+    const entries = await scan(game);
+    check(!entries.some(e => e.path.toLowerCase() === STOCK), 'Unexpected installation stock marker.');
+    const files = entries.filter(e => !e.dir);
+    check(files.some(e => e.size > 0), 'No installation files found.');
+    const initial = digest(JSON.stringify(entries));
+    if (validate) await validate(files);
+    await writeManifest(path.join(game, STOCK), installationMarker(profile, 'staged', initial));
+    return totals(files);
+  }
   const entries = (await scan(game, { include: key => isStockPath(key, profile === 'unturned') })).filter(e => !e.dir);
   check(entries.some(e => !isFactoryDefault(e.path)), 'No distributable game files found.');
   // Check the exact set that will be copied, before publishing a stock marker.
@@ -343,7 +392,29 @@ function verifyStock(expected, current) {
     'Game files differ from trusted stock. Distribution cancelled.');
 }
 
-async function distribute(sourceRoot, targetRoot) {
+function isInstallStage(root) {
+  return /^\.lwc-install-[a-z0-9_-]+$/i.test(path.basename(root));
+}
+
+async function firstInstallation(from, to, source, profile) {
+  check(isInstallStage(from) && !isInstallStage(to) && path.dirname(from) === path.dirname(to),
+    'Installation requires a sibling staging directory.');
+  const initial = await installationIdentity(source, profile, 'staged');
+  return replaceTree(to, 'game', async (target, into) => {
+    check(!(await fs.readdir(target)).length, 'Installation requires an empty game directory.');
+    // Copy every relative file and empty folder, including launch scripts,
+    // optional Steam receipt, game defaults, maps and operator configurations.
+    const entries = await scan(source, { into, skipMarker: true });
+    check(digest(JSON.stringify(entries)) === initial && same(entries, await scan(into)),
+      'Installation files differ from their verified inventory.');
+    await writeManifest(path.join(into, STOCK), installationMarker(profile, 'installed', initial));
+    await installationIdentity(into, profile, 'installed');
+    check(!(await fs.readdir(target)).length, 'The installation target changed.');
+    return totals(entries);
+  });
+}
+
+async function distribute(sourceRoot, targetRoot, { profile } = {}) {
   const from = await offline(sourceRoot);
   const to = await offline(targetRoot);
   const inside = (a, b) => {
@@ -352,6 +423,7 @@ async function distribute(sourceRoot, targetRoot) {
   };
   check(!inside(from, to) && !inside(to, from), 'Choose disjoint source and target instances.');
   const source = await folder(path.join(from, 'game'));
+  if (saveLayout(profile) === 'installation') return firstInstallation(from, to, source, profile);
   const trusted = await stock(source);
   const allowed = new Map(trusted.map(e => [e.path, e]));
   const files = (await scan(source, { include: key => allowed.has(key), skipMarker: true }))

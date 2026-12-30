@@ -9,6 +9,7 @@ const fsp = fs.promises;
 const path = require('node:path');
 const childProcess = require('node:child_process');
 const { profiles } = require('./games');
+const additional = require('./adapters');
 const { markStock, distribute } = require('./storage');
 const { normalizeBranch, parseBranches, verifyManifest, validBuild } = require('./branches');
 
@@ -63,6 +64,7 @@ function complete(game, profile) {
     const executable = path.join(game, profile.executable[process.platform]);
     if (!regular(executable)) return false;
     fs.accessSync(executable, fs.constants.X_OK);
+    if(profile.code)return additional.complete(game,profile);
     return profile.id !== 'zomboid' || regular(path.join(game, 'java', 'projectzomboid.jar'));
   } catch { return false; }
 }
@@ -86,8 +88,8 @@ function environment() {
 }
 
 function supported(profile) {
-  const game = profiles.find(p => p.appId === profile?.appId && (!profile.id || p.id === profile.id));
-  check(game, 'Choose a supported Steam game.');
+  const game = profiles.find(p => p.appId === profile?.appId && (p.code ? p.id === profile.id && p.code === profile.code : (!profile.id || p.id === profile.id)));
+  check(game && !game.manual && game.appId, 'Choose a supported Steam game.');
   return game;
 }
 
@@ -158,6 +160,7 @@ function noDowngrade(current, next) {
 
 function checkDistribution({ sourceRoot, targetRoot, profile, branch }) {
   const game = supported(profile);
+  check(game.storage!=='installation','Installation snapshots cannot be distributed.');
   const name = normalizeBranch(branch);
   check(idle(sourceRoot) && idle(targetRoot) && ready(sourceRoot),
     'Distribution requires an installed source and two idle instances.');
@@ -189,12 +192,15 @@ async function recordBuild(dir, game, branch, expectedBuild, previousBuild) {
     { flag: 'wx', mode: 0o600, flush: true });
 }
 
-function download(steam, destination, appId, branch, notify) {
+function download(steam, destination, game, branch, notify) {
+  const { appId }=game;
   // SteamCMD parses "-beta" as a top-level option if it is split out on
   // some builds. Keep the validated app ID and selector in one argv entry.
   const update = branch ? String(appId) + ' -beta ' + branch : String(appId);
   const args = ['+@ShutdownOnFailedCommand', '1', '+@NoPromptForPassword', '1',
-    '+force_install_dir', destination, '+login', 'anonymous', '+app_update', update, 'validate', '+quit'];
+    '+force_install_dir', destination, '+login', 'anonymous',
+    ...(game.family==='goldsrc'?['+app_set_config','90','mod',game.gameDir]:[]),
+    '+app_update', update, 'validate', '+quit'];
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(steam, args, {
       cwd: path.dirname(steam), env: environment(), shell: false, windowsHide: true,
@@ -236,10 +242,12 @@ function download(steam, destination, appId, branch, notify) {
 async function install({ root, profile, steam, progress, branch: input, verifySteam }) {
   const game = supported(profile);
   const branch = normalizeBranch(input);
+  check(!game.defaultBranch||branch===normalizeBranch(game.defaultBranch),'Steam branch does not match the selected edition.');
   check(validTool(steam), 'Configure a dedicated local SteamCMD executable first.');
   check(idle(root), 'Installation requires an isolated, unlocked and stopped instance.');
   const dir = path.join(root, 'game');
   const existing = (await fsp.readdir(dir)).length > 0;
+  check(!existing || game.storage!=='installation','Game files and saves share a folder. Install updates in a fresh instance.');
   check(!existing || (ready(root) && complete(dir, game)),
     'Existing game directory is incomplete, unmarked or for a different game.');
   const previousBuild = existing ? installedBuild(dir, game, branch) : null;
@@ -266,8 +274,15 @@ async function install({ root, profile, steam, progress, branch: input, verifySt
     const destination = path.join(stage, 'game');
     await fsp.mkdir(destination, { mode: 0o700 });
     notify('SteamCMD is installing a clean copy for validation.');
-    try { await download(steam, destination, game.appId, branch, notify); }
-    catch { throw new Error('SteamCMD did not confirm a complete installation. Check the tool and retry.'); }
+    for(let pass=1;pass<=(game.family==='goldsrc'?3:1);pass++){
+      if(pass>1){
+        notify('Checking missing Half-Life game content, pass '+pass+' of 3.');
+        await signed(steam,verifySteam);
+      }
+      try { await download(steam,destination,game,branch,notify); }
+      catch { throw new Error('SteamCMD did not confirm a complete installation. Check the tool and retry.'); }
+      if(complete(destination,game))break;
+    }
     check(complete(destination, game), 'SteamCMD did not supply the required game files.');
     await recordBuild(destination, game, branch, expectedBuild, previousBuild);
     notify('Verifying staged files.');
@@ -288,7 +303,7 @@ async function install({ root, profile, steam, progress, branch: input, verifySt
         'SteamCMD did not supply Project Zomboid server media scripts.');
     } });
     notify('Applying verified files while preserving instance data.');
-    return await distribute(stage, root);
+    return await distribute(stage, root,{profile:game.id});
   } finally {
     check(path.dirname(stage) === parent && path.basename(stage).startsWith('.lwc-install-') &&
       directory(stage), 'Could not verify the staging directory for cleanup.');

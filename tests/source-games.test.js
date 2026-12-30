@@ -1,0 +1,209 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { definitions, complete, launch } = require('../engine/source-games');
+const catalogue = require('../engine/builtins.json');
+
+// Explicit expectations independent of the module's list of required files.
+const source = [
+  ['GMOD', 4020, 'garrysmod', 'gm_construct', 'srcds_console_win64.exe', 'bin/win64'],
+  ['CSS', 232330, 'cstrike', 'de_dust2'],
+  ['DODS', 232290, 'dod', 'dod_anzio'],
+  ['HL2DM', 232370, 'hl2mp', 'dm_lockdown'],
+  ['TF2', 232250, 'tf', 'ctf_2fort'],
+  ['TF2_64bit', 232250, 'tf', 'ctf_2fort', 'srcds_win64.exe', 'bin/x64'],
+  ['L4D2', 222860, 'left4dead2', 'c1m1_hotel'],
+  ['INS', 237410, 'insurgency', 'market'],
+  ['NMRIH', 317670, 'nmrih', 'nmo_chinatown'],
+  ['NuclearDawn', 111710, 'nucleardawn', 'downtown', 'ndsrv.exe'],
+  ['ZPS', 17505, 'zps', 'zps_cinema'],
+];
+const gold = [
+  ['CS', 'cstrike', 'de_dust2', 'mp.dll'],
+  ['CSCZ', 'czero', 'de_dust2_cz', 'mp.dll'],
+  ['DOD', 'dod', 'dod_anzio', 'dod.dll'],
+  ['DMC', 'dmc', 'dmc_dm2', 'dmc.dll'],
+  ['HLOF', 'gearbox', 'op4_bootcamp', 'opfor.dll'],
+  ['RCC', 'ricochet', 'rc_arena', 'mp.dll'],
+  ['TFC', 'tfc', '2fort', 'tfc.dll'],
+];
+const byCode = code => definitions.find(d => d.code === code);
+const password = 'Private_fixture.123-4';
+const server = d => ({ game: d.id, port: 38151, slots: d.defaultSlots, name: 'Test server 3' });
+
+// Header-shaped inert bytes without executable sections. Never run a game.
+function binary(x64, dll, subsystem = 3) {
+  const bytes = Buffer.alloc(512);
+  bytes.write('MZ');
+  bytes.writeUInt32LE(64, 60);
+  bytes.write('PE', 64);
+  bytes.writeUInt16LE(x64 ? 0x8664 : 0x14c, 68);
+  bytes.writeUInt16LE(dll ? 0x2000 : 0, 86);
+  bytes.writeUInt16LE(x64 ? 0x20b : 0x10b, 88);
+  bytes.writeUInt16LE(subsystem, 156);
+  return bytes;
+}
+
+function fixture(t, code) {
+  const base = fs.realpathSync.native(__dirname);
+  const root = fs.mkdtempSync(path.join(base, 'source-game-'));
+  t.after(() => {
+    assert.equal(path.dirname(root), base);
+    assert.equal(fs.realpathSync.native(root), root);
+    assert.match(path.basename(root), /^source-game-[a-z0-9]{6}$/i);
+    fs.rmSync(root, { recursive: true, maxRetries: 3 });
+  });
+  const cwd = path.join(root, 'game');
+  const data = path.join(root, 'data');
+  fs.mkdirSync(data);
+  const file = key => path.join(cwd, key);
+  function write(key, bytes) {
+    fs.mkdirSync(path.dirname(file(key)), { recursive: true });
+    fs.writeFileSync(file(key), bytes);
+  }
+  const bsp = Buffer.alloc(2048);
+  const hl = gold.find(g => g[0] === code);
+  if (hl) {
+    const [, dir, map, dll] = hl;
+    write('hlds.exe', binary(false, false));
+    for (const key of ['swds.dll', 'valve/dlls/hl.dll', dir + '/dlls/' + dll]) write(key, binary(false, true));
+    write(dir + '/liblist.gam', 'fixture');
+    bsp.writeUInt32LE(30);
+    write(dir + '/maps/' + map + '.bsp', bsp);
+  } else {
+    const [, , dir, map, exe = 'srcds.exe', bin = 'bin'] = source.find(g => g[0] === code);
+    write(exe, binary(bin !== 'bin', false));
+    for (const key of [bin + '/engine.dll', bin + '/dedicated.dll', dir + '/' + bin + '/server.dll']) {
+      write(key, binary(bin !== 'bin', true));
+    }
+    write(dir + '/gameinfo.txt', 'fixture');
+    if (code === 'GMOD') write(dir + '/gamemodes/sandbox/gamemode/init.lua', '-- fixture');
+    bsp.write('VBSP');
+    write(dir + '/maps/' + map + '.bsp', bsp);
+  }
+  const def = byCode(code);
+  return { cwd, data, def, file, write, options: { cwd, data, server: server(def), password } };
+}
+
+test('the catalogue agrees on all 18 fixed profiles, including shared IDs and architecture', () => {
+  assert.equal(definitions.length, 18);
+  assert.equal(new Set(definitions.map(d => d.id)).size, 18);
+  assert.ok(Object.isFrozen(definitions));
+  assert.ok(!byCode('SDK2013'));
+  for (const [code, id] of [...source, ...gold.map(([code]) => [code, 90])]) {
+    const d = byCode(code);
+    assert.equal(d.id, code.toLowerCase());
+    assert.equal(d.appId, id);
+    assert.equal(d.name, catalogue.find(x => x.code === code).name);
+    assert.deepEqual(d.shutdown, { win32: 'conpty', linux: 'unsupported' });
+    assert.equal(d.queryOffset, 0);
+    assert.ok(d.defaultSlots <= d.maxSlots);
+    assert.ok(Object.isFrozen(d) && Object.isFrozen(d.executable) && Object.isFrozen(d.required));
+  }
+});
+
+for (const [code] of [...source, ...gold]) {
+  test(code + ' requires its own runtime and map, builds a loopback command and requests a single console quit', t => {
+    const { def, cwd, options, file } = fixture(t, code);
+    const resolved = { ...def, shutdown: 'conpty' };
+    assert.equal(complete(cwd, resolved), true);
+    const before = fs.readdirSync(cwd, { recursive: true });
+    const spec = launch(options, resolved);
+    const value = key => spec.args[spec.args.indexOf(key) + 1];
+    assert.equal(value('-game'), def.gameDir);
+    assert.equal(value('+map'), def.map);
+    assert.equal(value('+sv_lan'), '1');
+    assert.ok(spec.args.indexOf('+sv_lan') < spec.args.indexOf('+map'));
+    assert.ok(spec.args.includes('-console') && spec.args.includes('-nomaster'));
+    assert.equal(value(def.appId === 90 ? '+ip' : '-ip'), '127.0.0.1');
+    assert.equal(value(def.appId === 90 ? '+port' : '-port'), '38151');
+    assert.equal(value('+hostname'), options.server.name);
+    assert.equal(value('+sv_password'), password);
+    assert.equal(spec.args.filter(x => x === password).length, 1);
+    assert.deepEqual(spec.redact, [password]);
+    assert.equal(spec.stopSignal, 'CONPTY_QUIT');
+    assert.equal(spec.stopLine, 'quit');
+    assert.deepEqual(spec.env, {});
+    assert.ok(!spec.args.some(a => /rcon|steamaccount|^[-+]exec|p2p/i.test(a)));
+    assert.deepEqual(fs.readdirSync(cwd, { recursive: true }), before);
+    if (code === 'GMOD') {
+      assert.equal(value('+gamemode'), 'sandbox');
+      assert.equal(value('+hide_server'), '1');
+      assert.ok(spec.args.includes('-noworkshop') && spec.args.includes('-noaddons'));
+    }
+    if (code === 'INS') assert.deepEqual(spec.args.slice(-3), ['+map', 'market', 'skirmish']);
+    if (code === 'L4D2') {
+      assert.equal(def.slotMode, 'display');
+      assert.equal(value('+mp_gamemode'), 'coop');
+      assert.equal(value('+sv_allow_lobby_connect_only'), '0');
+      assert.ok(!spec.args.some(a => a.endsWith('maxplayers')));
+    } else {
+      const key = spec.args.find(a => a.endsWith('maxplayers'));
+      assert.ok(key);
+      assert.equal(value(key), String(def.defaultSlots));
+    }
+    for (const key of [def.executable.win32, ...def.required, def.gameDir + '/maps/' + def.map + '.bsp']) {
+      const name = file(key);
+      const bytes = fs.readFileSync(name);
+      fs.unlinkSync(name);
+      assert.equal(complete(cwd, def), false, key);
+      assert.throws(() => launch(options, def), /Game files/);
+      fs.writeFileSync(name, bytes);
+    }
+  });
+}
+
+test('games sharing a server runtime never authorize the wrong subgame, map format or architecture', t => {
+  for (const [code] of gold) {
+    const { cwd, def, write } = fixture(t, code);
+    for (const [other] of gold) if (code !== other) assert.equal(complete(cwd, byCode(other)), false);
+    write(def.gameDir + '/maps/' + def.map + '.bsp', Buffer.alloc(2048, 'VBSP'));
+    assert.equal(complete(cwd, def), false);
+  }
+  const { cwd, def, write } = fixture(t, 'TF2_64bit');
+  assert.equal(complete(cwd, byCode('TF2')), false);
+  write(def.executable.win32, binary(false, false));
+  assert.equal(complete(cwd, def), false);
+  write(def.executable.win32, binary(true, true));
+  assert.equal(complete(cwd, def), false);
+  write(def.executable.win32, binary(true, false));
+  write('tf/bin/x64/server.dll', binary(false, true));
+  assert.equal(complete(cwd, def), false);
+});
+
+test('incomplete, redirected, linked and altered executable paths are refused', t => {
+  const { cwd, def, file, write, data, options } = fixture(t, 'GMOD');
+  const exe = def.executable.win32;
+  write(exe, binary(true, false, 2));
+  assert.equal(complete(cwd, def), false);
+  write(exe, binary(true, false));
+  fs.linkSync(file(exe), path.join(data, 'shared'));
+  assert.equal(complete(cwd, def), false);
+  fs.unlinkSync(path.join(data, 'shared'));
+  assert.equal(complete(cwd, def), true);
+  const alternate = { ...def, executable: { win32: '../other.exe' } };
+  assert.equal(complete(cwd, alternate), false);
+  assert.throws(() => launch(options, alternate));
+  const maps = file('garrysmod/maps');
+  const target = path.join(data, 'maps');
+  fs.renameSync(maps, target);
+  fs.symlinkSync(target, maps, process.platform === 'win32' ? 'junction' : 'dir');
+  assert.equal(complete(cwd, def), false);
+});
+
+test('refuses console injection and never treats per-instance settings as commands or paths', t => {
+  const { options, def } = fixture(t, 'CS');
+  for (const fields of [{ name: 'test; quit' }, { name: 'bad\nexec' }, { name: 'x"c' }, { name: '+cmd' },
+    { name: 'a +exec x' }, { name: password }, { slots: 0 }, { slots: 1.5 }, { slots: 33 },
+    { port: '1111' }, { port: 1023 }, { port: 65535 }, { game: 'cscz' }]) {
+    assert.throws(() => launch({ ...options, server: { ...options.server, ...fields } }, def));
+  }
+  for (const bad of ['', 'short', '+exec123', 'x'.repeat(65), password + '\n', password + ';quit', null]) {
+    assert.throws(() => launch({ ...options, password: bad }, def), /credential/);
+  }
+  const extra = { map: '../foreign', world: 'override', args: ['+exec'], ip: '0.0.0.0', executable: 'other.exe' };
+  assert.deepEqual(launch({ ...options, server: { ...options.server, ...extra } }, def), launch(options, def));
+});

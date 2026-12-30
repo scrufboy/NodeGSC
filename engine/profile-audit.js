@@ -15,9 +15,13 @@ const validId = n => Number.isInteger(n) && n > 0 && n <= 4294967295;
 const lower = value => typeof value === 'string' ? value.toLowerCase() : '';
 const list = value => Array.isArray(value) ? value : [];
 
-function match(p) {
+function match(p, runtimes) {
   // Do not normalize away punctuation or conflate crossplay with Steam.
   const key = lower(p.code);
+  const extra = p.source==='builtin'||p.source==='bundled'
+    ? list(runtimes).find(game=>game.code===p.code && game.id===key && game.appId===p.appId)
+    : null;
+  if(extra)return extra;
   const def = definitions.find(game => game.id === keys.get(key));
   if (!def || p.appId !== def.appId || p.steamAnonymous === false) return null;
   if (def.id === 'unturned' && p.source !== 'builtin') return null;
@@ -28,22 +32,23 @@ function match(p) {
   return def;
 }
 
-function portPlan(p, def, servers) {
+function portPlan(p, def, servers, runtimes) {
   // Match the manager's reservation policy, including inactive and archived
   // records. Only mapped adapters are known to reserve a consecutive pair.
   const used = new Set();
   for (const s of list(servers)) {
     if (!validPort(s?.port)) continue;
-    used.add(s.port);
-    used.add(s.port + 1);
+    const size=list(runtimes).find(item=>item.id===s.game)?.portSpan||2;
+    for(let i=0;i<size;i++)used.add(s.port+i);
   }
   const base = def?.defaultPort ?? p.defaultPort;
-  const ports = new Set(def ? [base, base + 1] : [base, p.queryPort].filter(validPort));
+  const range=port=>Array.from({length:def?.portSpan||2},(_,i)=>port+i);
+  const ports = new Set(def ? range(base) : [base, p.queryPort].filter(validPort));
   const conflicts = [...ports].filter(n => used.has(n));
   let suggestedPort = null;
   if (def) {
-    for (let port = base; port <= 65534; port += 2) {
-      if (!used.has(port) && !used.has(port + 1)) {
+    for (let port = base; port+(def.portSpan||2)<=65536; port += 2) {
+      if (range(port).every(n=>!used.has(n))) {
         suggestedPort = port;
         break;
       }
@@ -54,12 +59,12 @@ function portPlan(p, def, servers) {
 
 function auditProfile(profile, fleet = {}, peers = []) {
   const p = profile || {};
-  const def = match(p);
+  const def = match(p,fleet.games);
   const adapter = def?.id ?? null;
   const checks = [];
   const add = (level, label, detail) => checks.push({ level, label, detail });
   const runtime = list(fleet.games).find(g => g?.id === adapter);
-  const { ports, conflicts, suggestedPort } = portPlan(p, def, fleet.servers);
+  const { ports, conflicts, suggestedPort } = portPlan(p, def, fleet.servers, fleet.games);
   const shared = validId(p.appId) && list(peers).some(other =>
     other && other !== p && other.appId === p.appId && lower(other.code) !== lower(p.code));
   let nextStep;
@@ -88,7 +93,9 @@ function auditProfile(profile, fleet = {}, peers = []) {
     nextStep = 'Verify installation, save location, player query and clean shutdown in an isolated instance.';
   }
 
-  if (!validId(p.appId)) {
+  if (def?.manual) {
+    add('info','Source','Import a prepared local folder. SteamCMD is optional.');
+  } else if (!validId(p.appId)) {
     add('review', 'Install', 'No usable Steam server ID is declared.');
   } else if (p.steamAnonymous === false) {
     add('review', 'Install', 'The plugin disables anonymous Steam access.');
@@ -136,7 +143,11 @@ function auditProfile(profile, fleet = {}, peers = []) {
     add('review', 'Shutdown', 'A verified stop method is unavailable on this host.');
     nextStep = 'Enable and verify graceful shutdown before starting a server.';
   }
-  if (def && fleet.live === false) {
+  if(def?.manual){
+    add('review','Install','Use a trusted, prepared local server folder. Review its settings and license before importing.');
+    nextStep='Create a server, then import its dedicated server folder.';
+  }
+  if (def && !def.manual && fleet.live === false) {
     add('info', 'Session', 'Native games are disabled in practice mode.');
     nextStep = 'Review settings in practice mode. Native controls remain disabled.';
   }

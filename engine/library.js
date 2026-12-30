@@ -2,7 +2,7 @@
 
 const builtin = require('./builtins.json');
 const directory = require('./community.json');
-const defaults = require('./games.json');
+const {profiles:defaults} = require('./games');
 const { auditProfile } = require('./profile-audit');
 const catalog = require('./catalog');
 
@@ -26,7 +26,7 @@ async function collect(folder) {
     const old = rows.get(code);
     // Always audit the replacement itself. Never inherit an adapter or an
     // install ID from a similarly named public entry when importing metadata.
-    const adapter = auditProfile(p).adapter;
+    const adapter = auditProfile(p,{games:defaults}).adapter;
     const spec = defaults.find(g => g.id === adapter);
     rows.set(code, {
       ...p, steamLookup: builtin.some(b => b.code === p.code && Number.isSafeInteger(b.appId) && b.appId > 0 && b.appId === p.appId),

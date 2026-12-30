@@ -95,6 +95,19 @@ async function init(){
   manager=await createManager({
     discord,
     enqueue:fn=>queued(fn),
+    chooseFolder:portable?async(game,name)=>{
+      if(exiting||!game.manual)throw Error('Unavailable');
+      const pick=await dialog.showOpenDialog(win,{title:'Select a prepared '+game.name+' server folder',properties:['openDirectory']});
+      if(exiting||pick.canceled||pick.filePaths.length!==1)return null;
+      const folder=pick.filePaths[0];
+      const confirm=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Import trusted server'],defaultId:0,cancelId:0,
+        message:'Import '+game.name+' for '+name+'?',
+        detail:[folder,'Expected program: '+game.executable.win32,
+          'Only import a trusted dedicated server distribution. Starting this server runs its software, mods and configuration under your Windows account.',
+          'The entire folder will be copied and included in your private backups. Remove credentials and unrelated files from the source before importing.'].join('\n\n')});
+      if(exiting||confirm.response!==1)return null;
+      return {folder};
+    }:undefined,
     home,live:native,credentials:password,steam:dev.steam,verifySteam:signedSteamTool,paused:()=>exiting,
     read:()=>fs.existsSync(store)?JSON.parse(fs.readFileSync(store,'utf8')):null,
     write:async value=>{
@@ -246,7 +259,7 @@ async function init(){
       if(exiting)throw Error('Application closing.');
       if(body?.action==='password'){
         const s=manager.fleet().servers.find(x=>x.id===body.id);
-        if(!s||s.running||s.blocked||s.game==='practice'||!native)throw Error('Invalid target');
+        if(!s||s.running||s.blocked||s.game==='practice'||(!native&&!(portable&&manager.fleet().games.find(g=>g.id===s.game)?.manual)))throw Error('Invalid target');
         setPassword(s.id,body.password);
         return {id:s.id};
       }
