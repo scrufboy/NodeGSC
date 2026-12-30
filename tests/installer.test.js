@@ -262,7 +262,7 @@ test('a fresh Windows Steam Source install adopts its private stage without copy
   response.binary = image(false);
   response.media = {
     'bin/engine.dll': image(true), 'bin/dedicated.dll': image(true), 'nmrih/bin/server.dll': image(true),
-    'nmrih/gameinfo.txt': 'fixture', 'nmrih/maps/nmo_chinatown.bsp': 'VBSP' + '0'.repeat(1048576),
+    'nmrih/gameinfo.txt': 'fixture', 'nmrih/maps/nmo_broadway.bsp': 'VBSP' + '0'.repeat(1048576),
     'steamapps/appmanifest_317670.acf': '"AppState" { "appid" "317670" "StateFlags" "4" "buildid" "123" }',
   };
   t.mock.method(fs.promises, 'copyFile', async () => assert.fail('Unexpected payload copy'));
@@ -270,7 +270,7 @@ test('a fresh Windows Steam Source install adopts its private stage without copy
   assert.equal(result.files, 8);
   assert.ok(events.includes('Verifying staged files · 8 files · 1.0 MiB read'));
   assert.ok(events.includes('Rechecking moved files · 8 files · 1.0 MiB read'));
-  assert.ok(events.every(message => !/chinatown|nmrih|sensitive|[\\/]/i.test(message)));
+  assert.ok(events.every(message => !/chinatown|broadway|nmrih|sensitive|[\\/]/i.test(message)));
   assert.equal(ready(root), true);
   assert.equal(JSON.parse(read(path.join(dir, receiptName))).buildId, '123');
   assert.equal(JSON.parse(read(path.join(dir, '.lwc-stock.json'))).state, 'installed');

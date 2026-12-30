@@ -17,7 +17,7 @@ const source = [
   ['TF2_64bit', 232250, 'tf', 'ctf_2fort', 'srcds_win64.exe', 'bin/x64'],
   ['L4D2', 222860, 'left4dead2', 'c1m1_hotel'],
   ['INS', 237410, 'insurgency', 'market'],
-  ['NMRIH', 317670, 'nmrih', 'nmo_chinatown'],
+  ['NMRIH', 317670, 'nmrih', 'nmo_broadway'],
   ['NuclearDawn', 111710, 'nucleardawn', 'downtown', 'ndsrv.exe'],
   ['ZPS', 17505, 'zps', 'zps_cinema'],
 ];
@@ -246,6 +246,7 @@ test('converted templates supply Source and HLDS settings in the established man
     if (def.appId===90) argv.push('-nomaster','+ip','127.0.0.1','+port','41007');
     else argv.push('-ip','127.0.0.1','-port','41007','-strictportbind','-nomaster');
     if (code==='GMOD') argv.push('-noaddons','-noworkshop','-noconclr');
+    if (code==='NMRIH') argv.push('-nocrashdialog');
     if (['INS','NMRIH','TF2','TF2_64bit','ZPS','L4D2'].includes(code)) argv.push('+servercfgfile','node-gsc.cfg');
     argv.push('+sv_lan','1');
     if (code==='GMOD') argv.push('+hide_server','1');
@@ -293,9 +294,9 @@ test('games sharing a server runtime never authorize the wrong subgame, map form
 
 test('console ownership for the published Broadway map is restricted to the reviewed NMRIH image', () => {
   const {consoleProfile} = require('../engine/source-games');
-  const original = consoleProfile('srcds.exe','nmo_chinatown');
+  const original = consoleProfile('srcds.exe','nmo_broadway');
   assert.equal(original.code,'NMRIH');
-  assert.equal(consoleProfile('srcds.exe','nmo_broadway'),original);
+  assert.equal(consoleProfile('srcds.exe','nmo_chinatown'),undefined);
   for(const exe of ['ndsrv.exe','srcds_win64.exe','hlds.exe','./srcds.exe']) {
     assert.equal(consoleProfile(exe,'nmo_broadway'),undefined);
   }

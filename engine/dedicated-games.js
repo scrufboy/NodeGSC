@@ -286,11 +286,11 @@ function terraria({ cwd, server, password }) {
   }
   // Keep both transports reserved. The stock IP option does not establish
   // that every 1.4.6 socket is local. UPnP controls router forwarding only.
+  const approved = ['-ip', loopback, '-savedirectory', saves, '-world', file, ...param,
+    '-port', String(server.port), '-players', String(server.slots), '-banlist', banlist, '-noupnp'];
   const rendered = require('./game-ports').plan('terraria', {
     serverFiles: cwd, map: server.world, ip: loopback, port: server.port, maxPlayers: server.slots, param,
   });
-  const approved = ['-ip', loopback, '-savedirectory', saves, '-world', file, ...param,
-    '-port', String(server.port), '-players', String(server.slots), '-banlist', banlist, '-noupnp'];
   const message = 'Check the Terraria launch recipe. Expected private world, ports and ban list.';
   requireSafe(Array.isArray(rendered) && rendered.length === approved.length && rendered.every(arg => typeof arg === 'string'), message);
   const args = rendered.slice();
@@ -386,7 +386,7 @@ function sdtd({ cwd, server }, definition) {
 
 function launch(context, definition) {
   const def = registered(definition);
-  const { server, cwd, data, password } = context;
+  const { server, cwd, data } = context;
   requireSafe(complete(cwd, def));
   directory(data);
   requireSafe(path.dirname(cwd) === path.dirname(data) && path.basename(cwd) === 'game' &&

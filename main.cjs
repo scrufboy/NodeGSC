@@ -104,6 +104,7 @@ async function init(){
         message:'Import '+game.name+' for '+name+'?',
         detail:[folder,'Expected program: '+game.executable.win32,
           'Only import a trusted dedicated server distribution. Starting this server runs its software, mods and configuration under your Windows account.',
+          game.externalSaves?'The entire folder will be copied. Back up game files and external saves separately. Remove credentials before import.':
           'The entire folder will be copied and included in your private backups. Remove credentials and unrelated files from the source before importing.'].join('\n\n')});
       if(exiting||confirm.response!==1)return null;
       return {folder};
@@ -264,6 +265,18 @@ async function init(){
     if(body?.action==='preview')return manager.act(body,'Desktop');
     return queued(async()=>{
       if(exiting)throw Error('Application closing.');
+      if(body?.action==='start'){
+        const fleet=manager.fleet();
+        const server=fleet.servers.find(s=>s.id===body.id);
+        const game=fleet.games.find(g=>g.id===server?.game);
+        if(game?.pluginCode){
+          const answer=await dialog.showMessageBox(win,{type:'warning',title:'Start attended server',
+            buttons:['Cancel','Start attended server'],defaultId:0,cancelId:0,
+            message:'Start '+server.name+' with '+game.name+'?',
+            detail:[game.executable.win32,game.description,'Start only trusted files. Check your firewall and access settings first.'].join('\n\n')});
+          if(exiting||answer.response!==1)throw Object.assign(Error('Start cancelled.'),{expose:true});
+        }
+      }
       if(body?.action==='password'){
         const s=manager.fleet().servers.find(x=>x.id===body.id);
         if(!s||s.running||s.blocked||s.game==='practice'||(!native&&!(portable&&manager.fleet().games.find(g=>g.id===s.game)?.manual)))throw Error('Invalid target');

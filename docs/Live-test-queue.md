@@ -83,7 +83,7 @@ Use loopback, LAN mode and a separate join password. Verify matching engine and 
 | `HL2DM` Half-Life 2: Deathmatch | SteamCMD `232370` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `hl2mp` and `dm_lockdown`. Verify the 16-slot ceiling. | quit |
 | `INS` Insurgency | SteamCMD `237410` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `insurgency` and `market`. Confirm the original Insurgency server and its game DLL. | quit |
 | `L4D2` Left 4 Dead 2 | SteamCMD `222860` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `left4dead2` and `c1m1_hotel`. Confirm four-player co-op. Capacity is fixed. | quit |
-| `NMRIH` No More Room in Hell | SteamCMD `317670` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `nmrih` and `nmo_chinatown`. Verify the objective map with at most eight slots. | quit |
+| `NMRIH` No More Room in Hell | SteamCMD `317670` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `nmrih` and `nmo_broadway`. Verify the objective map with at most eight slots. | quit |
 | `NuclearDawn` Nuclear Dawn | SteamCMD `111710` or trusted dedicated folder | 27015–27016 TCP + UDP | The public depot can report success with only redistributables. On a fresh default-branch instance with SteamCMD configured, use Import server folder for a complete dedicated distribution. Verify x86 `ndsrv.exe`, engine and server DLLs, `nucleardawn` and `downtown`. Client folders are rejected. | quit |
 | `TF2` Team Fortress 2 | SteamCMD `232250` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `tf` and `ctf_2fort`. Keep the x86 runtime separate from its x64 sibling. | quit |
 | `TF2_64bit` Team Fortress 2 (64-bit) | SteamCMD `232250` | 27015–27016 TCP + UDP | Verify x64 `srcds_win64.exe`, `tf` and `ctf_2fort`. Check the x64 engine and game DLLs in both bin trees. | quit |

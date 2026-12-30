@@ -46,7 +46,7 @@ const definitions = Object.freeze([
   define('TF2_64bit', 232250, 'tf', 'ctf_2fort', 24, 32, { file: 'srcds_win64.exe', bin: 'bin/x64' }),
   define('L4D2', 222860, 'left4dead2', 'c1m1_hotel', 4, 4),
   define('INS', 237410, 'insurgency', 'market', 16, 32),
-  define('NMRIH', 317670, 'nmrih', 'nmo_chinatown', 8, 8),
+  define('NMRIH', 317670, 'nmrih', 'nmo_broadway', 8, 8),
   define('NuclearDawn', 111710, 'nucleardawn', 'downtown', 16, 32, { file: 'ndsrv.exe' }),
   define('ZPS', 17505, 'zps', 'zps_cinema', 16, 24),
   define('CS', 90, 'cstrike', 'de_dust2', 16, 32, { library: 'mp.dll' }),
@@ -60,11 +60,9 @@ const definitions = Object.freeze([
 
 // A manager profile may have its shutdown field resolved for the platform.
 // Resolve all filesystem and console tokens against the original constants.
-// The published NMRIH server template selects Broadway. Keep the list
-// literal and bound to this game's reviewed executable and Steam app.
+// Resolve both status and stop against the same reviewed executable and map.
 function consoleProfile(image, map) {
-  return definitions.find(def => def.nativeSourceConsole && def.executable.win32 === image &&
-    (def.map === map || (def.code === 'NMRIH' && def.appId === 317670 && map === 'nmo_broadway')));
+  return definitions.find(def => def.nativeSourceConsole && def.executable.win32 === image && def.map === map);
 }
 
 function trusted(candidate) {
@@ -239,6 +237,7 @@ function launch({ cwd, server, password }, definition) {
     args.push('-ip', recipe.ip, '-port', recipe.port, '-strictportbind', '-nomaster');
   }
   if (def.code === 'GMOD') args.push('-noaddons', '-noworkshop', '-noconclr');
+  if (def.code === 'NMRIH') args.push('-nocrashdialog');
   // Keep vendor server.cfg files intact. Select a separate configuration
   // before the first map loads.
   if (def.serverConfig !== 'server.cfg') args.push('+servercfgfile', def.serverConfig);

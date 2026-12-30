@@ -27,12 +27,12 @@ function catalogue(bundled) {
     const issues = [];
     if (p.code==='hivepzbeta') issues.push('Uses the managed Build 42 runtime. Select the appropriate Steam branch when creating the server.');
     if (p.needsWork) issues.push('Upstream flagged this plugin for review.');
-    if (p.platform !== 'win32') issues.push('Linux server only.');
+    if (p.platform !== 'win32') issues.push('Linux host only. Use the Pavlov runner from the source package. Reserve the game port and its offset of 400.');
     if (!p.executable) issues.push('The original executable was a placeholder.');
     if (p.hook) issues.push('Prepare the files locally. Third-party installation scripts are disabled.');
     if (p.sourceSteam && p.sourceSteam !== p.steam) issues.push('Using the local profile instead of the published app ID ' + p.sourceSteam + '.');
     if (!p.recipe.length) issues.push('No command-line template supplied. Check the server configuration.');
-    if (!base && !attended) issues.push('No managed launch yet. Verify files and review the launch plan.');
+    if (!base && !attended && p.platform==='win32') issues.push('No managed launch yet. Verify files and review the launch plan.');
     return {
       id:'port-'+p.code, source:'port', code:p.code, name:p.name, appId:p.steam,
       adapter:base?.adapter ?? attended?.id ?? null, executableHint:p.executable, steamLookup:!!p.steam,
@@ -55,8 +55,12 @@ function branchEntry(code, appId) {
 function inspect(folder, code) {
   const p = byCode.get(code);
   const failed = detail => ({ready:false,detail});
-  if (!p?.executable || p.platform !== 'win32') return failed('No Windows server executable specified.');
+  if (!p?.executable) return failed('No server executable specified.');
   try {
+    if (code==='pavlov') {
+      const {ports}=require('./pavlov').check(folder);
+      return {ready:true,detail:'Found the Linux server and launcher. UDP ports '+ports.join(' and ')+'.'};
+    }
     if (!path.isAbsolute(folder) || folder.startsWith('\\\\') || path.resolve(folder)!==folder ||
         path.relative(folder,fs.realpathSync.native(folder)) || !fs.lstatSync(folder).isDirectory()) return failed('Choose a local folder without links.');
     function regular(file) {

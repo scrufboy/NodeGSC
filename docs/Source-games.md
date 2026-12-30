@@ -41,7 +41,7 @@ The game directory follows `-game`. The stock map loads after the LAN settings. 
 | TF2_64bit | [232250](https://steamdb.info/depot/232250/) | tf | ctf_2fort | [srcds_win64.exe](https://steamdb.info/depot/232255/) |
 | L4D2 | [222860](https://steamdb.info/depot/222861/) | left4dead2 | c1m1_hotel | [Default](https://steamdb.info/depot/222862/), four-player co-op |
 | INS | [237410](https://steamdb.info/depot/237411/) | insurgency | market | [Skirmish](https://steamcommunity.com/sharedfiles/filedetails/?id=345661185) |
-| NMRIH | [317670](https://steamdb.info/depot/317673/) | nmrih | nmo_chinatown | [Default](https://steamdb.info/depot/317671/) with [game binary](https://steamdb.info/depot/317674/) |
+| NMRIH | [317670](https://steamdb.info/depot/317673/) | nmrih | nmo_broadway | [Default](https://steamdb.info/depot/317671/) with [game binary](https://steamdb.info/depot/317674/) |
 | NuclearDawn | [111710](https://steamdb.info/depot/17711/) | nucleardawn | downtown | [ndsrv.exe](https://steamdb.info/depot/17712/) |
 | ZPS | [17505](https://steamdb.info/depot/686473/) | zps | zps_cinema | [Default](https://steamdb.info/depot/686471/) |
 
@@ -76,7 +76,8 @@ Insurgency, Left 4 Dead 2, No More Room in Hell and both Team Fortress 2 profile
 - Team Fortress 2 build 27630350 supplied both Windows architectures in one download. Before launch, the 32-bit trial received a separate copy with a matching inventory of 1,176 files. Both executables independently loaded `ctf_2fort` and confirmed the host, port and zero of 24 players in the private console. Each used three loopback UDP endpoints and two loopback TCP listeners. Each exited with code zero after a single quit, releasing the lock and all endpoints. The 64-bit trial took 37.5 seconds to confirm readiness and 7.3 seconds to quit. The 32-bit trial took 37.4 and 7.4 seconds respectively. Neither returned a UDP count. No client joined.
 - Left 4 Dead 2 build 26770943 loaded `c1m1_hotel` in co-op mode. The private console matched the configured name, map and endpoint, including the extra public address field and the empty lobby markers. The manager confirmed zero of four players in about 24.5 seconds. One quit exited with code zero in 6.8 seconds and released the lock, one UDP endpoint and two TCP listeners. All three were on loopback. The UDP query did not return a count. No client joined.
 - Insurgency build 20000984 passed installation and started. A listener bound beyond loopback, so the trial stopped before checking the map. One quit exited with code zero and released the lock and sockets. Use an isolated network.
-- No More Room in Hell build 24996675 passed installation. Windows reported that the Steam support library could not load. The process exited with code -1 before map readiness. Specifying the game's Steam ID in the private process environment did not resolve it.
+- For a fresh No More Room in Hell installation, the installer checks for the exact affected set of Steam DLLs. It verifies the replacement set from your local SteamCMD before changing the new staging folder. The package does not contain Valve software. Existing instances are left alone. Install into a new instance to use this fix.
+- No More Room in Hell build 24996675 shipped incompatible x86 Steam libraries. The stock copy exited before the map loaded. A separate installation with the matching Valve-signed SteamCMD set (11.36.18.21) loaded `nmo_broadway` in about 31 seconds with normal Steam settings. The native console reported 0 of 8 players. Three UDP and two TCP sockets stayed on loopback. One quit exited with code 0 in about six seconds and released all five sockets and the instance lock. A2S and client joins remain unverified.
 
 ## Zombie Panic! Source
 

@@ -73,6 +73,33 @@ const duration=ms=>ms==null?'—':Math.floor(ms/3600000)+'h '+Math.floor(ms/6000
 const title=s=>s[0].toUpperCase()+s.slice(1);
 const status=s=>s.blocked?'Check lock':s.task?title(s.task):s.running?(s.responding?'Running':s.uptimeMs>(s.game==='zomboid'?420000:180000)?'Unconfirmed':'Starting'):s.reason?(s.installed?'Setup':'Not installed'):'Stopped';
 const game=(data,s)=>data.games.find(g=>g.id===s.game);
+// Match engine/plugin-games.reservation. Query ports move with the base
+// even for negative offsets, while any fixed ports stay put.
+function portBounds(g){
+ const offset=g.pluginCode?g.queryOffset:0;
+ return {min:Math.max(1024,1024-offset),max:Math.min(65536-(g.portSpan||2),65535-offset)};
+}
+function reservedPorts(g,base){
+ const ports=Array.from({length:g?.portSpan||2},(_,i)=>base+i);
+ if(g?.pluginCode)ports.push(base+g.queryOffset,...g.extraPorts);
+ return ports;
+}
+function portLabel(g,base){
+ const range=base+'–'+(base+(g.portSpan||2)-1);
+ if(!g.pluginCode)return range;
+ return range+' · Query '+(base+g.queryOffset)+(g.extraPorts.length?' · Fixed '+g.extraPorts.join(', '):'');
+}
+function sparePort(g,taken){
+ const {min,max}=portBounds(g);
+ if(g.pluginCode&&g.extraPorts.some(n=>taken.has(n)))return '';
+ const first=Math.max(min,Math.min(max,g.defaultPort));
+ const free=n=>reservedPorts(g,n).every(p=>!taken.has(p));
+ // Prefer the existing pair-by-pair sequence, then check odd gaps and wrap.
+ for(let n=first;n<=max;n+=2)if(free(n))return n;
+ for(let n=first+1;n<=max;n+=2)if(free(n))return n;
+ for(let n=first-1;n>=min;n--)if(free(n))return n;
+ return '';
+}
 const Row=({k,v})=><div className="pair"><span>{k}</span><strong>{v}</strong></div>;
 function SearchBox({value,set,placeholder='Search servers or ports'}){
  return <label className="search"><Search/><input type="search" value={value} onChange={e=>set(e.target.value)} placeholder={placeholder}/></label>
@@ -115,9 +142,13 @@ function Modal({label,children,close}){
  return <dialog ref={dia} onCancel={e=>{e.preventDefault();close()}}><div className="strip"><h2>{label}</h2><button aria-label="Close dialog" className="bare" onClick={close}><X/></button></div>{children}</dialog>
 }
 function Editor({s,data,preset,save,close,busy,error}){
- const spare=g=>{let port=g.defaultPort;while(port+(g.portSpan||2)<=65536&&data.servers.some(x=>x.port<port+(g.portSpan||2)&&port<x.port+(game(data,x)?.portSpan||2)))port+=2;return port;};
- const initial=g=>({game:g.id,...(g.id==='zomboid'?{zomboidMode:'steam'}:{}),branch:g.defaultBranch||'',backupSchedule:'',world:'World'+(data.servers.length+1),name:'',port:spare(g),slots:g.defaultSlots,schedule:'',backupOnStop:!g.externalSaves});
- const [v,set]=state(s||initial(preset||data.games[0])), [next,preview]=state('');
+ const taken=new Set(data.servers.filter(x=>x.id!==s?.id).flatMap(x=>reservedPorts(game(data,x),x.port)));
+ const initial=g=>({game:g.id,...(g.id==='zomboid'?{zomboidMode:'steam'}:{}),branch:g.defaultBranch||'',backupSchedule:'',world:'World'+(data.servers.length+1),name:'',port:sparePort(g,taken),slots:g.defaultSlots,schedule:'',backupOnStop:!g.externalSaves});
+ const [v,set]=state(()=>s||initial(preset||data.games[0])), [next,preview]=state('');
+ const profile=game(data,v),bounds=portBounds(profile),base=Number(v.port);
+ const valid=Number.isInteger(base)&&base>=bounds.min&&base<=bounds.max;
+ const fixed=profile.pluginCode&&profile.extraPorts.find(n=>taken.has(n));
+ const conflict=valid&&reservedPorts(profile,base).find(n=>taken.has(n));
  const prop=k=>({value:v[k],onChange:e=>set({...v,[k]:e.target.value})});
  effect(()=>{let current=true;const timer=setTimeout(()=>api.act({action:'preview',schedule:v.schedule}).then(r=>{if(current)preview(r.next?'Next restart · '+stamp(r.next):'Manual restarts only')}).catch(e=>{if(current)preview(e.message)}),180);return()=>{clearTimeout(timer);current=false}},[v.schedule]);
  return <Modal label={s?'Server settings':'Add server'} close={close}><form className="editor" onSubmit={e=>{e.preventDefault();save(v)}}>
@@ -136,7 +167,11 @@ function Editor({s,data,preset,save,close,busy,error}){
  {game(data,v).defaultBranch&&<small>Required Steam branch · {game(data,v).defaultBranch}</small>}
  {v.game!=='practice'&&!game(data,v).manual&&!game(data,v).defaultBranch&&<SteamBranch key={v.game} v={v} set={set} assigned={!!s} steam={data.steam}/>}
  <label>Server name<input autoFocus required maxLength={64} placeholder="Name this instance" {...prop('name')}/></label>
- <div className="fields"><label>World<input required disabled={!!s} {...prop('world')}/></label><label>Base port<input type="number" min="1024" max="65534" required {...prop('port')}/></label><label>Slots<input type="number" min="1" max={v.zomboidMode==='loopback'?1:game(data,v).maxSlots||254} readOnly={v.zomboidMode==='loopback'} required {...prop('slots')}/></label></div>
+ <div className="fields"><label>World<input required disabled={!!s} {...prop('world')}/></label><label>Base port<input type="number" {...bounds} required {...prop('port')}/></label><label>Slots<input type="number" min="1" max={v.zomboidMode==='loopback'?1:game(data,v).maxSlots||254} readOnly={v.zomboidMode==='loopback'} required {...prop('slots')}/></label></div>
+ {profile.pluginCode&&valid&&<small aria-label="Reserved ports">Reserved TCP/UDP {portLabel(profile,base)}</small>}
+ {fixed?<small className="warning" role="alert">Fixed port {fixed} is already reserved. Changing this base port cannot free it.</small>:
+  !valid?<small className="warning" role="alert">Choose a base port from {bounds.min} to {bounds.max}.</small>:
+  conflict?<small className="warning" role="alert">Port {conflict} is already reserved. Choose another base port.</small>:null}
  {game(data,v).externalSaves?<small>This game stores saves outside the installation. Use its own backup tools.</small>:<label className="row"><input type="checkbox" checked={v.backupOnStop} onChange={e=>set({...v,backupOnStop:e.target.checked})}/>Back up the world after a clean stop</label>}
  {game(data,v).shutdown==='operator'?<small>Save and exit in the game window before closing Node GSC. Automatic starts and schedules are disabled.</small>:<>
  <label className="row"><input type="checkbox" checked={!!v.autoStart} onChange={e=>set({...v,autoStart:e.target.checked})}/>Start when Node GSC opens</label>
@@ -144,7 +179,7 @@ function Editor({s,data,preset,save,close,busy,error}){
  <div className="row">{[['Off',''],['Daily at 6 am','0 6 * * *'],['Every 6 hours','0 */6 * * *'],['Sundays','0 6 * * 0']].map(([l,a])=><button type="button" key={l} className={'compact '+(a===v.schedule?'on':'')} onClick={()=>set({...v,schedule:a,backupOnStop:a?true:v.backupOnStop})}>{l}</button>)}</div>
  <small>{next}</small></>}
  {error&&<div className="error">{error}</div>}
- <footer><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy}><Check/>{s?'Save settings':'Create server'}</button></footer>
+ <footer><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy||!valid||!!fixed||!!conflict}><Check/>{s?'Save settings':'Create server'}</button></footer>
  </form></Modal>
 }
 function App(){
@@ -222,7 +257,7 @@ function App(){
  {!!d.zips?.length&&<div className="zip"><ShieldCheck/> {d.zips.length} ZIP archives · {d.zips[0].name}</div>}
  {d.backups?.length?d.backups.map(x=>x.invalid?<div key={x.name} className="warning"><LockKeyhole/>Unreadable snapshot · {x.name} · Restore unavailable</div>:<div className="entry backup" key={x.name}><ShieldCheck/><div><strong>{stamp(x.createdAt)}</strong><small>{x.files} files · {x.size.toLocaleString()} bytes</small></div><button disabled={game(data,s).externalSaves||s.running||s.blocked||!!s.task||busy||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} onClick={()=>confirm('restore',{name:x.name},'Restore the world from '+stamp(x.createdAt)+'? A safety snapshot will preserve the current world first.')}>Restore</button></div>):<small className="pad">No backups recorded for this world.</small>}</div>;
  const statusPanel=s&&<section className="card serverDetail">
- <div className="strip actions"><div><h2>{s.name}</h2><small>{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(s.zomboidMode==='loopback'?'This PC only':game(data,s).manual?'Local':s.branch||'public')+' · '+(game(data,s).transport==='both'?'TCP/UDP':(game(data,s).transport||'udp').toUpperCase())+' '+s.port+'–'+(s.port+(game(data,s).portSpan||2)-1)}</small></div>
+ <div className="strip actions"><div><h2>{s.name}</h2><small>{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(s.zomboidMode==='loopback'?'This PC only':game(data,s).manual?'Local':s.branch||'public')+' · '+(game(data,s).transport==='both'?'TCP/UDP':(game(data,s).transport||'udp').toUpperCase())+' '+portLabel(game(data,s),s.port)}</small></div>
  <div className="row">
  {archived?<button onClick={()=>run('recover')}>Return to servers</button>:<>
  {s.running&&['valheim','valheim-crossplay'].includes(s.game)&&<button disabled={busy||s.blocked||(s.game==='valheim-crossplay'&&!s.confirmed)} onClick={()=>api.join(s.id).then(ok=>{if(ok)say(ok)}).catch(e=>fail(e.message))}><Users/>{s.game==='valheim-crossplay'&&!s.confirmed?'Waiting for PlayFab':'Join details'}</button>}

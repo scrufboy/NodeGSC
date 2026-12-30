@@ -190,6 +190,7 @@ async function recordBuild(dir, game, branch, expectedBuild, previousBuild) {
   noDowngrade(previousBuild, buildId);
   await fsp.writeFile(receipt, JSON.stringify({ appId: game.appId, branch, buildId }),
     { flag: 'wx', mode: 0o600, flush: true });
+  return buildId;
 }
 
 function download(steam, destination, game, branch, notify) {
@@ -285,11 +286,17 @@ async function install({ root, profile, steam, progress, branch: input, verifySt
       if(complete(destination,game))break;
     }
     check(complete(destination, game), 'SteamCMD did not supply the required game files.');
-    await recordBuild(destination, game, branch, expectedBuild, previousBuild);
+    const buildId=await recordBuild(destination, game, branch, expectedBuild, previousBuild);
+    let validateRuntime;
+    if (!existing && !branch && game.id==='nmrih' && game.appId===317670) {
+      validateRuntime=await require('./nmrih-runtime').prepareRuntime({stage,owner,buildId,steam});
+      if (validateRuntime) notify('Using the matching Valve runtime from verified SteamCMD.');
+    }
     notify('Verifying staged files.');
     const report = phase => ({ files, bytes }) =>
       notify(phase + ' · ' + files + ' files · ' + (bytes / 1048576).toFixed(1) + ' MiB read');
     await markStock(stage, { profile: game.id, progress: report('Verifying staged files'), validate(entries) {
+      validateRuntime?.(entries);
       if (game.id === 'unturned') {
         const unity = process.platform === 'win32' ? 'Unturned_Data' : 'Unturned_Headless_Data';
         const files = new Set(entries.filter(file => file.size > 0).map(file => file.path));

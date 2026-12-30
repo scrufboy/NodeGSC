@@ -46,7 +46,7 @@ function settings(input, previous) {
   required(/^[a-z0-9][a-z0-9_-]{0,47}$/i.test(world) && !/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(world),'Choose a world name with 1 to 48 letters, numbers, underscores or hyphens.');
   required(Number.isInteger(port) && port>=1024 && port<=65534,'Choose a port from 1024 to 65534.');
   required(Number.isInteger(slots) && slots>=1 && slots<=254,'Choose 1 to 254 slots.');
-  required(occupied({game,port}).every(n=>n>=1024&&n<=65535),'The server needs more consecutive ports. Choose a lower base port.');
+  required(occupied({game,port}).every(n=>n>=1024&&n<=65535),profile({game}).pluginCode?'Choose a base port that keeps game and query ports from 1024 through 65535.':'The server needs more consecutive ports. Choose a lower base port.');
   required(game!=='valheim-crossplay'||slots<=10,'Valheim Crossplay supports up to 10 slots.');
   required(game!=='unturned' || slots<=24,'Unturned supports up to 24 slots.');
   const def = profile({game});
@@ -124,7 +124,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
         if(creating || entry?.action==='edit'){
           const others=data.servers.filter(x=>x.id!==server.id);
           required(!others.some(x=>x.name.toLowerCase()===patch.name.toLowerCase()),'This name is already in use.');
-          required(!others.some(x=>occupied(x).some(port=>occupied(patch).includes(port))),'That port pair overlaps another instance. Choose a port at least two away.');
+          required(!others.some(x=>occupied(x).some(port=>occupied(patch).includes(port))),'The game port pair, query port or fixed port overlaps another instance.');
         }
         if(creating){
           required(data.servers.length<200,'Instance limit reached.');

@@ -148,3 +148,18 @@ test('all Windows plugin imports and simulated Steam installs use isolated stage
   }
   assert.deepEqual([imports,downloads],[20,76]);
 });
+
+test('Linux Pavlov checks both files and port 400 above the base without running the server',t=>{
+  const root=directory(t),{check}=require('../engine/pavlov');
+  const dir=path.join(root,'Pavlov','Binaries','Linux');
+  fs.mkdirSync(dir,{recursive:true});
+  const image=Buffer.alloc(20);
+  image.writeUInt32BE(0x7f454c46);image[4]=2;image[5]=1;image.writeUInt16LE(62,18);
+  fs.writeFileSync(path.join(dir,'PavlovServer'),image);
+  assert.throws(()=>check(root));
+  fs.writeFileSync(path.join(root,'PavlovServer.sh'),'inert');
+  assert.deepEqual(check(root).ports,[7777,8177]);
+  assert.deepEqual(check(root,8800).args,['-port=8800','-log']);
+  assert.throws(()=>check(root,65136));
+  assert.equal(require('../engine/game-ports').inspect(root,'pavlov').ready,true);
+});
