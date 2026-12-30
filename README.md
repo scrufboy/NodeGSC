@@ -27,7 +27,7 @@ Try the [portable Windows download](../../releases) or build from source. See th
 ## Verification
 
 - [Project Zomboid 42.23.0](docs/Zomboid-verification.md) passed a local save and recovery test with Steam disabled.
-- [Garry’s Mod verification](docs/Source-verification.md) covers the first candidate in the Source family. The isolated prototype lives in `next`. Run `node --test next/source.test.js` for fixture checks. The prototype has no launch controls in the release.
+- [Garry’s Mod verification](docs/Source-verification.md) records the Windows pilot, clean shutdown and remaining network and backup issues. The isolated prototype lives in `next`. Run `node --test next/source.test.js next/source-state.test.js` for fixture checks. The prototype has no launch controls in the release.
 - The [Discord and Ravens integration matrix](docs/Integration-gaps.md) records which Windows features still require a game-side bridge.
 
 ## Run from source

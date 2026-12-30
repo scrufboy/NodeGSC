@@ -1,6 +1,6 @@
 # Valheim profile review and update alerts
 
-1. In Gale or r2modman, download the desired package versions to a Valheim profile. Open **Manage add-ons** and choose that profile’s top-level folder. It should contain `BepInEx/plugins`.
+1. In Gale or r2modman, download the desired package versions to a Valheim profile. On your Valheim server, click **Manage mods**. Under **Manage add-ons**, click **Choose profile** and select that profile’s top-level folder. It should contain `BepInEx/plugins`.
 2. Review the package names, versions and dependencies. **Installed** is the version recorded when the manager last verified a package. **Staged** comes from the local profile. **Available** comes from the optional Thunderstore check.
 3. Choose individual packages or **Select all updates**. Batch selection leaves new packages unchecked. Review required dependencies and explicitly include any additions. Disabled, pinned, edited, unmanaged or conflicting packages cannot be overwritten.
 4. Stop the instance. Confirm that the selected packages are trusted and compatible with a dedicated server, then choose **Apply approved**. Add-ons are executable code. Installing them copies bytes without loading assemblies. A subsequent server launch can run that code with server permissions.
@@ -18,6 +18,6 @@ The manager checks a fresh review digest, stages and hashes each file, rechecks 
 
 ## Opt-in monitoring
 
-Enabling monitoring saves a local profile link. The watcher reads package receipts and manifests while the server runs. It requests the [public Valheim package index](https://thunderstore.io/c/valheim/api/v1/package-listing-index/) and its metadata chunks from Thunderstore’s CDN. It sends no profile paths, installed package list, game credentials or account data in the request. As with any network request, the remote service can see the connection’s public IP address.
+After reviewing a profile, select **Remember profile and alert admins about updates** to save the local profile link. The manager can review files and send alerts while the game is running. Only a stopped server can apply changes. The watcher reads package receipts and manifests while the server runs. It requests the [public Valheim package index](https://thunderstore.io/c/valheim/api/v1/package-listing-index/) and its metadata chunks from Thunderstore’s CDN. It sends no profile paths, installed package list, game credentials or account data in the request. As with any network request, the remote service can see the connection’s public IP address.
 
 Automatic checks reuse catalog data for 30 minutes. Manual checks respect a five-minute cache and failed requests back off for ten minutes. When offline, the watcher still reports local version changes and labels the catalog as unavailable. Notifications distinguish a newer upstream release from a local update ready for review. No scheduled check downloads a mod, applies a package or restarts a game.

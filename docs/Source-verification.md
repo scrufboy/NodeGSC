@@ -1,8 +1,29 @@
 # Serves-U-Right | Garry’s Mod dedicated server verification contract
 
-## Decision on 29 December 2026
+## Windows pilot results
 
-Keep Garry’s Mod controls disabled pending a Windows test. The first candidate is the console build of the Source Dedicated Server (SRCDS) in a private Windows pseudoconsole. The critical question is whether the same process accepts `status` and `quit` through that console and exits cleanly. This document records public-source research only. No Source depot, server, account or token was used.
+Garry’s Mod launch controls remain disabled. The Windows console accepted a private quit command. Network isolation and save recovery still need verification.
+
+| Check | Result |
+| --- | --- |
+| Install | Anonymous app 4020, public build 27128718. SteamCMD validated the depot. The pilot checked 50 VPK archives and verified all 2,366 working files before launch. |
+| Start | The 64-bit console started a stock Sandbox instance. The process and instance lock matched. Initial sockets were on loopback. |
+| Network | Additional TCP activity outside loopback caused the pilot to stop before a valid local status reply. The sample lacked the TCP state needed to distinguish outbound connections from listeners. Public reachability remains unknown. |
+| Stop | One fixed ConPTY `quit` ended the process in 5.754 seconds with exit code 0. All owned locks and sockets cleared. |
+| Recovery | The test created `garrysmod/sv.db` and configuration files under the game directory. A synthetic test reproduced a zero-file generic backup that omitted the database. The generic restore left a changed database unchanged. |
+| Distribution | The generic stock list omitted `gameinfo.txt` and game mode definitions. A fresh install must supply those files before testing redistribution. |
+
+The next pilot needs per-socket state, a verified offline save layout and a successful restore followed by a second start. The original test design follows.
+
+### Offline recovery prototype
+
+[Source state snapshots](../next/source-state.js) are isolated from the released adapter list. [Fixture tests](../next/source-state.test.js) use a synthetic SQLite database and verify the recovered data, file hashes, sidecar handling and rollback. The prototype preserves the previous state before switching selected files. If rollback cannot finish, it keeps the locks and recovery files in place. A stopped game and exclusive access to the directory are essential. Backup hashes detect changes and cannot authenticate a snapshot from an untrusted party.
+
+This test covers the database, recognized sidecars, configuration, data, saves and ban lists. It leaves addons and maps in place. A real game restore, addon-specific storage and a second launch remain unverified.
+
+## Original decision on 29 December 2026
+
+Keep Garry’s Mod controls disabled pending a Windows test. The first candidate is the console build of the Source Dedicated Server (SRCDS) in a private Windows pseudoconsole. The critical question is whether the same process accepts `status` and `quit` through that console and exits cleanly. The initial design used public documentation. The pilot above records the later Windows test.
 
 ## What the publisher documents
 
