@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { definitions, complete, launch } = require('../engine/source-games');
+const { definitions, complete, launch, prepareGoldSrc } = require('../engine/source-games');
 const catalogue = require('../engine/builtins.json');
 
 // Explicit expectations independent of the module's list of required files.
@@ -172,6 +172,38 @@ test('games sharing a server runtime never authorize the wrong subgame, map form
   write(def.executable.win32, binary(true, false));
   write('tf/bin/x64/server.dll', binary(false, true));
   assert.equal(complete(cwd, def), false);
+});
+
+test('fresh HLDS roots receive the selected mod ID once and never the shared install ID', t => {
+  for (const [code, id] of Object.entries({CS:10, TFC:20, DOD:30, DMC:40, HLOF:50, RCC:60, CSCZ:80})) {
+    const {cwd,def,file,write}=fixture(t,code);
+    const key='steam_appid.txt';
+    assert.equal(fs.existsSync(file(key)),false);
+    prepareGoldSrc(cwd,{...def,shutdown:'conpty',clientId:90});
+    assert.equal(fs.readFileSync(file(key),'utf8'),String(id));
+    write(key,id+'\r\n');
+    const before=fs.statSync(file(key),{bigint:true}).mtimeNs;
+    prepareGoldSrc(cwd,def);
+    assert.equal(fs.statSync(file(key),{bigint:true}).mtimeNs,before);
+    assert.equal(fs.readFileSync(file(key),'utf8'),id+'\r\n');
+  }
+});
+test('HLDS never replaces a different or linked ID, or prepares the wrong game',t=>{
+  const {cwd,def,file,write,data}=fixture(t,'CS');
+  const key='steam_appid.txt';
+  for (const value of ['','90','80','10\0','10\n1','10 '.repeat(1000)]) {
+    write(key,value);
+    assert.throws(()=>prepareGoldSrc(cwd,def),/Check HLDS/);
+    assert.equal(fs.readFileSync(file(key),'utf8'),value);
+  }
+  write(key,'10');
+  fs.linkSync(file(key),path.join(data,'external'));
+  assert.throws(()=>prepareGoldSrc(cwd,def),/Check HLDS/);
+  fs.unlinkSync(file(key));
+  for(const other of [byCode('GMOD'),byCode('TFC'),{...def,gameDir:'valve'}]){
+    assert.throws(()=>prepareGoldSrc(cwd,other),/Game files/);
+    assert.equal(fs.existsSync(file(key)),false);
+  }
 });
 
 test('incomplete, redirected, linked and altered executable paths are refused', t => {

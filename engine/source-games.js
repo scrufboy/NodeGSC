@@ -124,6 +124,29 @@ function complete(dir, definition) {
   } catch { return false; }
 }
 
+// SteamCMD installs every HLDS variant as app 90. On a fresh Windows
+// installation the engine can exit after creating this file for its mod.
+// Prepare it once, exclusively, in the private game directory. Never write
+// the installation ID or overwrite an operator's existing selection.
+function prepareGoldSrc(cwd, definition) {
+  const def = trusted(definition);
+  const { clientIds } = require('./goldsrc-status');
+  if (def?.family !== 'goldsrc' || !Object.hasOwn(clientIds, def.code) || !complete(cwd, def)) {
+    throw Error('Game files missing or incompatible. Verify the Windows HLDS installation.');
+  }
+  const key = 'steam_appid.txt';
+  const id = String(clientIds[def.code]);
+  const file = path.join(cwd, key);
+  try {
+    if (!fs.lstatSync(file, { throwIfNoEntry: false })) {
+      fs.writeFileSync(file, id, { flag: 'wx', mode: 0o600, flush: true });
+    }
+    if (inspect(cwd, key, (read, size) => size <= id.length + 2 &&
+        [id, id + '\n', id + '\r\n'].includes(read(0, size).toString('latin1')))) return;
+  } catch { /* Report a fixed message without paths or file contents. */ }
+  throw Error('Check HLDS steam_appid.txt. Expected a private file containing ' + id + ' for ' + def.name + '.');
+}
+
 function launch({ cwd, server, password }, definition) {
   const def = trusted(definition);
   if (!def || server?.game !== def.id || !complete(cwd, def)) {
@@ -166,4 +189,4 @@ function launch({ cwd, server, password }, definition) {
   return { args, env: {}, stopSignal: 'CONPTY_QUIT', stopLine: 'quit', timeoutMs: 60000, redact: [password] };
 }
 
-module.exports = { definitions, complete, launch };
+module.exports = { definitions, complete, launch, prepareGoldSrc };

@@ -76,4 +76,4 @@ function goldsrcCount(packet, game, slots, port) {
   } catch { return null; }
 }
 
-module.exports = { goldsrcCount };
+module.exports = { goldsrcCount, clientIds };

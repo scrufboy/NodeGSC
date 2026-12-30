@@ -1,6 +1,16 @@
 # Node GSC | Project Zomboid Build 42 verification
 
-## Windows x64, 29 December 2026
+## Choosing a hosting mode
+
+Both Project Zomboid profiles use one Build 42 launcher. Select **Hosting mode** while creating the instance. Existing servers and records without a mode keep Steam enabled. Create a new instance to change modes.
+
+**Local only · this PC** runs one local slot on Windows x64. It sets the JVM's Steam switch to zero, passes the [dedicated server options](https://theindiestone.com/forums/topic/19587-dedicated-server-command-line-options/) `-nosteam -ip 127.0.0.1`, and reserves the game port and the next UDP port. This mode requires the server's non-Steam native library and either a new private data folder or a matching local-only backup. It has a 2 GiB maximum Java heap and uses two logical processors. Leave extra memory for native allocations and the operating system.
+
+The launcher creates a closed, unlisted world with automatic router mapping, RCON, Discord integration, workshop items and mods disabled. On subsequent starts it checks the generated INI and refuses conflicting values without replacing it. The local-only marker travels with backups. Its presence blocks Steam launches, including after a restore. Uptime and player counts require separate checks. Steam clients, LAN and Internet connections are outside this test.
+
+The JVM receives the initial administrator password as a process argument. Use a unique secret on a trusted computer. Anyone able to inspect process arguments might see it. Keep the instance and backups private.
+
+## Earlier Windows x64 development probe, 29 December 2026
 
 The bundled `ProjectZomboid` and `ProjectZomboid42` entries both resolved to the `zomboid` adapter for dedicated server app `380870`. The harness compared their complete launch plans for the same fresh world before applying any test overrides. This covers one shared implementation.
 

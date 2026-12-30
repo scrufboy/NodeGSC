@@ -70,7 +70,7 @@ function settings(input, previous) {
 }
 function message(err){
   if(err.expose) return err.message;
-  if(/^(Steam branch |SteamCMD did not |Configure a dedicated local SteamCMD |Keep SteamCMD outside |(?:TCP|UDP) port \d+|Match slots to|Set a distinct|Game files missing|Project Zomboid Build|Check the existing process|Choose a display|Requires Windows|Check the server INI|Linked or special file|Instance path must)/.test(err.message)) return err.message;
+  if(/^(Check HLDS steam_appid\.txt\.|Steam branch |SteamCMD did not |Configure a dedicated local SteamCMD |Keep SteamCMD outside |(?:TCP|UDP) port \d+|Match slots to|Set a distinct|Game files missing|Project Zomboid Build|Check the existing process|Choose a display|Requires Windows|Check the server INI|Linked or special file|Instance path must)/.test(err.message)) return err.message;
   if(/timed out|did not exit|still running/i.test(err.message)) return 'Graceful stop was not confirmed. No forced stop or backup was attempted.';
   if(/lock|switch/i.test(err.message)) return 'Unresolved process or file lock. Check the instance before continuing.';
   if(/modified|collision|unmarked|stock|conflict/i.test(err.message)) return 'Update blocked to protect local files. Verify the installation against its stock manifest.';
@@ -228,6 +228,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       await checkPorts(s);
     }
     required(!closing,'Manager is closing. Launch cancelled.');
+    if(profile(s).family==='goldsrc')require('./source-games').prepareGoldSrc(launch.cwd,profile(s));
     await supervisor.start(s.id,{...launch,goldsrc:profile(s).family==='goldsrc',gmod:s.game==='gmod'?{name:s.name,port:s.port,slots:s.slots,map:profile(s).map}:null,crossplay:s.game==='valheim-crossplay' ? s.name : false});
     if(practice(s)) required(status(s).running,'The practice server exited unexpectedly.');
   }
