@@ -185,9 +185,16 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       void track(task.then(()=>record(s,'stop','ok','Monitor',backup?'Operator exit and backup confirmed.':'Operator exit confirmed. Check saved data.'),
         ()=>record(s,'stop','failed','Monitor','Exited, but backup failed. Check storage.'))).catch(()=>logger.error('Could not record operator exit.'));
     }
-    if(s && !event.expected) void record(s,'exit','failed','Monitor',s.game==='eco'&&event.code===1000
-      ? 'Eco exited with code 1000. Strange Cloud sign-in may have been canceled. Check the server console and local log before trying again.'
-      : 'Unexpected exit. Check the console before starting again.').catch(()=>logger.error('Could not record exit.'));
+    if(s && !event.expected) {
+      let note='Unexpected exit. Check the console before starting again.';
+      if(s.game==='eco'&&event.code===1000) {
+        note='Eco exited with code 1000. Strange Cloud sign-in may have been canceled. Check the server console and local log before trying again.';
+      }
+      if(s.game==='bw'&&event.unverifiedBlackwakeExit===true) {
+        note='Blackwake did not confirm a clean exit. Check the private crash reports before restarting.';
+      }
+      void record(s,'exit','failed','Monitor',note).catch(()=>logger.error('Could not record exit.'));
+    }
   }});
   function status(s){
     const running=supervisor.status(s.id,root(s));

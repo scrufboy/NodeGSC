@@ -112,6 +112,22 @@ function fixture(t) {
   return { cwd, supervisor, options, lock, exits, has };
 }
 
+test('a new Unity crash report vetoes a clean exit even on code zero and releases the lock', async t=>{
+  const {supervisor,options,has,lock}=fixture(t);
+  const watcher=require('../engine/window-close');
+  t.mock.method(watcher,'watchBlackwakeReports',()=>()=> 'Blackwake wrote a crash report.');
+  await supervisor.start('alpha',options);
+  await waitUntil(()=>has('ready'));
+  await assert.rejects(supervisor.stop('alpha'),e=>e.expose===true&&/crash report/.test(e.message));
+  const after=supervisor.status('alpha');
+  assert.equal(after.lastExit.code,0);
+  assert.equal(after.lastExit.expected,false);
+  assert.equal(after.lastExit.unverifiedBlackwakeExit,true);
+  assert.equal(after.running,false);
+  assert.equal(fs.existsSync(lock),false);
+  assert.ok(has('Blackwake wrote a crash report.'));
+});
+
 test('TCP reservation blocks launch if unavailable, stays through stop and releases on failure', async t=>{
   const {supervisor,options,lock,cwd}=fixture(t);
   let releases=0;

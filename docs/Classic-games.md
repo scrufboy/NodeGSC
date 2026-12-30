@@ -31,13 +31,13 @@ password=<replace locally>
 useBots=0
 ```
 
-Use `useBots=0` for a private test. The publisher’s [State of bots & Siege announcement](https://steamcommunity.com/app/420290/announcements/) requires a password to disable bots. Existing imports without this setting remain unchanged. The first trial recorded repeated failures in `BotPlayer.OnEnable` and `BotHandler.Update` before a native access violation. The ordering alone does not establish what caused the crash.
+Use `useBots=0` for a private test. The publisher’s [State of bots & Siege announcement](https://steamcommunity.com/app/420290/announcements/) requires a password to disable bots. Existing imports without this setting remain unchanged. The first trial recorded repeated failures in `BotPlayer.OnEnable` and `BotHandler.Update` before a native access violation. A second early shutdown with bots disabled still produced a native access violation. No bot exceptions occurred in that run.
 
 The adapter also accepts the documented numeric friendly-fire, collision, fire spread, ship damage, team balance, ship speed, player update and global voice options. See [configuration examples](https://pingperfect.com/knowledgebase/583/Blackwake--Server-Configuration.html). Remove launcher scripts from the operational workflow. Use regular manager maintenance windows to accommodate long-session timing issues.
 
 The launcher passes `-batchmode -nographics` as specified in the shipped guide. Node GSC creates empty `Admin.txt` and `Mod.txt` files only when missing from the managed copy. It preserves existing access lists and the original import folder. Both files stayed empty in the retest and the earlier sharing violations did not recur.
 
-The test requested a controlled stop as soon as the unexpected high UDP port appeared. During shutdown the game opened its configured ports and reported server and Steam startup. Unity then crashed and its error dialog required manual closure. Keep automated restarts disabled. A successful match, save and clean exit still need verification.
+The test requested a controlled stop as soon as the unexpected high UDP port appeared. During shutdown the game opened its configured ports and reported server and Steam startup. Unity then crashed and its error dialog required manual closure. The manager checks for new or updated Unity reports on exit. A new report blocks the backup and restart for that stop even if the exit code was zero. It checks file metadata only. Keep reports private and automated restarts disabled. A successful match, save and clean exit still need verification.
 
 ## Brink
 

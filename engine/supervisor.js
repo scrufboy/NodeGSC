@@ -201,6 +201,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
     }
     const childEnv = environment(env);
     const secrets = [...new Set(redact.filter(Boolean))];
+    const checkCrash = require('./window-close').watchBlackwakeReports(file);
     const lock = acquire(lockRoot, id);
     let child, guard;
     if (reserveTcp) {
@@ -302,15 +303,18 @@ function createSupervisor({ onExit = () => {} } = {}) {
             log(entry, 'manager', 'TCP port release could not be confirmed.');
           }
         }
+        const report = spawned && checkCrash ? checkCrash() : '';
+        if (report) log(entry, 'manager', report);
         active.delete(id);
         // A failed launcher monitor is not evidence that its descendants stopped.
         const released = launcherJob && spawned && (code!==0||signal) ? false : lock.release();
         if (!released) log(entry, 'manager', 'Ownership lock changed or unavailable.');
         // A timed-out request no longer accounts for a subsequent exit.
-        const exit = { expected: Boolean(entry.stopping)||(operator&&released&&code===0&&!signal), code, signal };
+        const exit = { expected: !report && (Boolean(entry.stopping)||(operator&&released&&code===0&&!signal)), code, signal };
+        if (report) exit.unverifiedBlackwakeExit = true;
         record.lastExit = { ...exit, at: now() };
         log(entry, 'manager', 'Process closed.');
-        finish({ released, clean: unbound && code === 0 && !signal });
+        finish({ released, clean: !report && unbound && code === 0 && !signal, report });
         if (!spawned) {
           reject(new Error('Unable to launch the server executable.'));
           return;
@@ -341,7 +345,8 @@ function createSupervisor({ onExit = () => {} } = {}) {
     }
     if (entry.stopping) return entry.stopping;
     if (entry.exited) {
-      const {released, clean}=await entry.done;
+      const {released, clean, report}=await entry.done;
+      if (report) throw Object.assign(Error(report), {expose:true});
       if (!released || !clean) throw Error('Could not confirm a clean server exit.');
       return status(id);
     }
@@ -378,7 +383,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
     entry.stopping = (async () => {
       let timer;
       try {
-        const { released, clean } = await Promise.race([
+        const { released, clean, report } = await Promise.race([
           entry.requestStop
             ? Promise.all([entry.done,Promise.resolve().then(()=>entry.requestStop(entry.child.pid))]).then(([result])=>result)
             : entry.done,
@@ -387,6 +392,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
           }),
         ]);
         if (!released) throw new Error('Could not release the server process lock.');
+        if (report) throw Object.assign(Error(report), {expose:true});
         if (!clean) throw new Error('Server exited abnormally during graceful stop.');
         return status(id);
       } finally {

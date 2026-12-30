@@ -126,4 +126,39 @@ async function requestWindowClose(pid, file) {
   } catch { throw fail(); }
 }
 
-module.exports = { requestWindowClose };
+// Unity can write a report even if its launcher returns exit code zero.
+// Compare directory entries and file metadata only. Never read a crash dump
+// or copy its path, username, arguments or memory into the manager log.
+function watchBlackwakeReports(file) {
+  if (path.basename(file).toLowerCase() !== 'blackwakeserver.exe') return null;
+  const root = path.dirname(file);
+  function reports() {
+    if (!fs.lstatSync(root).isDirectory() || path.relative(root, fs.realpathSync.native(root))) throw Error();
+    const found = new Map();
+    for (const name of fs.readdirSync(root)) {
+      if (!/^\d{4}-\d{2}-\d{2}_\d{6}(?:_\d+)?$/.test(name)) continue;
+      const dir = path.join(root, name);
+      if (!fs.lstatSync(dir).isDirectory() || path.relative(dir, fs.realpathSync.native(dir))) throw Error();
+      for (const leaf of ['error.log','crash.dmp']) {
+        const st = fs.lstatSync(path.join(dir, leaf), {bigint:true, throwIfNoEntry:false});
+        if (!st) continue;
+        if (!st.isFile() || st.nlink !== 1n) throw Error();
+        found.set(name + '/' + leaf, [st.dev,st.ino,st.ctimeNs,st.size].join(':'));
+      }
+    }
+    return found;
+  }
+  let original;
+  try { original = reports(); }
+  catch { throw Error('Cannot verify the Blackwake crash report folders.'); }
+  return () => {
+    try {
+      for (const [file, stamp] of reports()) {
+        if (original.get(file) !== stamp) return 'Blackwake wrote a crash report. Check the private server folder before restarting.';
+      }
+      return '';
+    } catch { return 'Blackwake crash report checks failed. Verify the server folder before restarting.'; }
+  };
+}
+
+module.exports = { requestWindowClose, watchBlackwakeReports };

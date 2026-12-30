@@ -38,6 +38,30 @@ function fixture(t, result = [null, 'requested', '']) {
   return { calls, game, file, other, cwd };
 }
 
+test('only fresh Blackwake report metadata marks a crash, without reading either file', t => {
+  const {game, file}=fixture(t);
+  const {watchBlackwakeReports}=require('../engine/window-close');
+  const exe=path.join(game, 'BlackwakeServer.exe');
+  const previous=path.join(game, '2025-12-03_142000');
+  fs.mkdirSync(previous);
+  fs.writeFileSync(path.join(previous,'error.log'),'private test');
+  assert.equal(watchBlackwakeReports(file),null);
+  const read=t.mock.method(fs,'readFileSync',()=>{throw Error('No dump contents');});
+  const check=watchBlackwakeReports(exe);
+  assert.equal(check(),'');
+  fs.writeFileSync(path.join(previous,'error.log'),'changed report metadata');
+  assert.match(check(),/wrote a crash report/);
+  const next=watchBlackwakeReports(exe);
+  const current=path.join(game,'2025-12-03_151203');
+  fs.mkdirSync(current);
+  assert.equal(next(),'');
+  fs.writeFileSync(path.join(current,'crash.dmp'),'private');
+  assert.match(next(),/wrote a crash report/);
+  assert.doesNotMatch(next(),/private test|qa-winclose|2025-/);
+  assert.equal(read.mock.callCount(),0);
+  read.mock.restore();
+});
+
 const fakePid = 2147483645;
 function lockFixture(game, changes = {}, pid = fakePid) {
   const root = path.dirname(game);
