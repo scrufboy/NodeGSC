@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('tower',{
   control:()=>invoke('control'),saveControl:body=>invoke('saveControl',body),
   discord:()=>invoke('discord'),saveDiscord:body=>invoke('saveDiscord',body),
   mods:(id,operation,params)=>invoke('mods',id,operation,params),
+  checkPlugin:code=>invoke('checkPlugin',code),
   library:()=>invoke('library'),folder:id=>invoke('folder',id),
   fleet:()=>invoke('fleet'),detail:id=>invoke('detail',id),act:data=>invoke('action',data),tray:()=>invoke('tray')
 });

@@ -105,7 +105,7 @@ async function signed(steam, verifySteam) {
 // both fields against our bundled data. Never use an arbitrary imported ID.
 async function catalogBranches({ code, appId, steam, verifySteam }) {
   const game = require('./builtins.json').find(entry =>
-    entry.code === code && Number.isSafeInteger(entry.appId) && entry.appId > 0 && entry.appId === appId);
+    entry.code === code && Number.isSafeInteger(entry.appId) && entry.appId > 0 && entry.appId === appId) || require('./game-ports').branchEntry(code,appId);
   check(game, 'Steam branch lookup requires a matching catalogue profile.');
   return queryBranches(game, steam, verifySteam);
 }

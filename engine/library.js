@@ -42,7 +42,7 @@ async function collect(folder) {
     .filter(p => !known.has(normal(p.name)) && !known.has(normal(p.code)))
     .map(p => ({ ...p, migration: 'Directory listing' }));
   return {
-    diagnostics,
+    diagnostics, ports: require('./game-ports').catalogue(bundled),
     local: [...rows.values()].sort(byName), bundled, more,
     installedCount: installed.length, builtInCount: builtin.length,
     discoveryCount: more.length, directoryCount: directory.length,

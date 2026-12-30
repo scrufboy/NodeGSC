@@ -31,6 +31,7 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 - [Seven attended profiles](docs/Attended-games.md) need a person at the game console. ASKA, Dragonhold and The Riftbreaker require separate backups of external saves.
 - GoldSrc checks legacy and modern player replies against the selected mod, map and capacity. Incomplete replies leave player counts unknown.
 - [GoldSrc](docs/HLDS.md) prepares the selected game’s ID on first launch. Console player counts are display-only. Restart protection requires a fresh network query matching the configured Source or GoldSrc server.
+- Game plugins includes 191 converted recipes, file checks, Steam builds and links to matching managed profiles. The plugin catalogue is derived from ✪Ohmcodes™✪ and community contributions. See [attribution and license](engine/game-ports.json).
 - Windows profiles include [Source and GoldSrc](docs/Source-games.md), [Minecraft](docs/Minecraft-games.md), [ARK, Conan and Space Engineers](docs/Hosting-games.md) and [eight other dedicated servers](docs/Dedicated-games.md). Check each profile for installer, port and shutdown requirements.
 - [Jedi Academy, FiveM, RedM and Hytale](docs/Sandbox-games.md) use prepared local server folders.
 - [Windows installation checks](docs/Live-test-queue.md#windows-installation-results) cover six dedicated downloads. The folder picker reports missing setup before copying the installation. Rising World remains a partial trial after an unexpected listener.
@@ -79,7 +80,7 @@ The manager keeps its own snapshots and ZIPs inside the instance storage. Test a
 
 See [Windows test results](docs/Compatibility.md) for the tested mode of each profile. Multiplayer joins remain untested. Project Zomboid Build 42 passed in local-only mode. Steam hosting is experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
 
-This source package contains no game depots, SteamCMD, game saves, credentials, third-party plugin source, desktop runtime or installed application binaries. Obtain games and tools separately under their respective terms.
+This source package contains no game depots, SteamCMD, game saves, credentials, third-party executable plugin scripts, desktop runtime or installed application binaries. Obtain games and tools separately under their respective terms.
 
 ## License
 

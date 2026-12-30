@@ -102,6 +102,105 @@ function SteamBuilds({profile, enabled}) {
   </section>;
 }
 
+const pluginStatus = {mapped:'Mapped', preview:'Preview only'};
+function pluginRow(p, games) {
+  // A reviewed link comes from the bundled conversion, never from matching
+  // a title, a Steam ID, a similar installed plugin or a variant code.
+  const linked = p.source === 'port' && p.adapter ? games.get(p.adapter) : null;
+  const game = linked && (!p.appId || linked.appId === p.appId) ? linked : null;
+  const gaps = [];
+  if (p.issues?.length) gaps.push('Needs review');
+  if (p.variants?.length) gaps.push('Bundled editions');
+  if (p.steamLookup) gaps.push('Steam builds');
+  if (p.configs?.length) gaps.push('Configuration files');
+  if (p.preview?.length) gaps.push('Argument preview');
+  return {p, game, stage:game ? 'mapped' : 'preview', gaps};
+}
+
+function PluginFilters({rows, stage, gap, filter}) {
+  const options = new Map();
+  for (const row of rows) {
+    if (stage && stage !== row.stage) continue;
+    for (const label of row.gaps) options.set(label, (options.get(label) || 0) + 1);
+  }
+  return <div className="coverage">
+    <div className="coverage-heading"><b>Game plugins</b><small>Mapped plugins open a reviewed built-in server.</small></div>
+    <div className="coverage-filters" role="group" aria-label="Plugin availability">
+      {Object.entries({'':'All',...pluginStatus}).map(([key,label]) => {
+        const count = key ? rows.filter(row => row.stage === key).length : rows.length;
+        return <button key={key} className={'compact ' + (stage === key ? 'on' : 'bare')}
+          aria-pressed={stage === key} disabled={!count} onClick={() => filter(stage === key ? '' : key, '')}>
+          {label} · {count}</button>;
+      })}
+      <select aria-label="Plugin details" value={gap} onChange={e => filter(stage, e.target.value)}>
+        <option value="">All plugin details</option>
+        {[...options].sort(([a],[b]) => a.localeCompare(b)).map(([name,n]) =>
+          <option key={name} value={name}>{name} · {n}</option>)}
+      </select>
+    </div>
+  </div>;
+}
+
+function PluginDetails({row, data, bundled, open, viewBundled}) {
+  const {p, game, stage} = row;
+  const [check, setCheck] = useState(null);
+  const editions = bundled.filter(other => p.variants?.includes(other.p.code));
+  async function inspect() {
+    setCheck({busy:true});
+    try {
+      const result = await window.tower.checkPlugin(p.code);
+      setCheck(result || null);
+    } catch { setCheck({ready:false, detail:'Could not inspect this folder. Check access and try again.'}); }
+  }
+  const info = (label, value) => <div className="pair"><span>{label}</span><strong>{value ?? 'Unknown'}</strong></div>;
+  return <div className="side plugin-details">
+    <h2>{p.name}</h2>
+    <small>{p.code} · <span data-stage={stage}>{pluginStatus[stage]}</span></small>
+    <small>{[p.version && 'v' + p.version, p.author].filter(Boolean).join(' · ')}</small>
+    {p.migration && <p>{p.migration}</p>}
+    {game ? <>
+      <button className="primary" onClick={() => open({type:'create', preset:game})}><Plus/>Configure server</button>
+      <small>Uses the built-in settings for {game.name}.</small>
+    </> : <p>Review the files and arguments here. This plugin has no direct launch action.</p>}
+    <button disabled={!!check?.busy} onClick={inspect}><ShieldCheck/>{check?.busy ? 'Verifying…' : 'Verify files'}</button>
+    <div role="status" aria-live="polite">
+      {check && !check.busy && <p className={check.ready ? 'plugin-ok' : 'warning'}>
+        <strong>{check.ready ? 'File check passed' : 'File check incomplete'}</strong> {check.detail}</p>}
+    </div>
+    {p.issues?.length > 0 && <section className="checks"><b>Needs review</b>
+      <ul>{p.issues.map((issue,i) => <li key={i}>{issue}</li>)}</ul></section>}
+    {editions.length > 0 && <section className="checks"><b>Bundled editions</b>
+      {editions.map(({p:edition}) => <button key={edition.id} className="compact"
+        onClick={() => viewBundled(edition)}>{edition.name} · {edition.code}</button>)}
+    </section>}
+    {game && <section className="checks plugin-trial">
+      <b>Built-in Windows trial</b>
+      <p>{game.trial?.note || 'No Windows trial recorded for this built-in server.'}</p>
+      <small>The trial covers {game.name} only. The plugin needs its own live check.</small>
+    </section>}
+    <section className="checks">
+      <b>Plugin defaults</b>
+      {info('Install',p.install)}
+      {info('Steam app',p.appId)}
+      {info('Port',p.defaultPort)}
+      {info('Query port',p.queryPort)}
+      {info('Player slots',p.defaultSlots)}
+      {info('Stop',p.stop)}
+    </section>
+    {p.steamLookup && <SteamBuilds key={p.id} profile={p} enabled={data.steam}/>}
+    {p.configs?.length > 0 && <section className="checks"><b>Configuration files</b>
+      <ul>{p.configs.map((file,i) => <li key={i}><code>{file}</code></li>)}</ul>
+    </section>}
+    <section className="checks"><b>Launch preview</b>
+      {p.executableHint && <p className="filepath">{p.executableHint}</p>}
+      {p.preview?.length > 0 ? <>
+        <small>Sample arguments in launch order</small>
+        <ol>{p.preview.map((arg,i) => <li key={i}><code>{arg}</code></li>)}</ol>
+      </> : <p>No arguments to preview.</p>}
+    </section>
+  </div>;
+}
+
 function ProfileDetails({row, data, peers, open, original, viewBundled}) {
   const {p, game, stage, gaps} = row;
   const audit = auditProfile(p, data, peers);
@@ -157,20 +256,23 @@ export function Library({catalog, data, open}) {
     const local = catalog.local.map(p => coverage(p,games));
     const bundled = (catalog.bundled || []).map(p => coverage(p,games));
     return {
-      local, bundled,
+      local, bundled, ports: (catalog.ports || []).map(p => pluginRow(p,games)),
       plugin: local.filter(row => row.p.source === 'plugin'),
       adapters: bundled.filter(row => row.game),
       more: catalog.more.map(p => coverage(p,games))
     };
   }, [catalog, data.games]);
   const rows = groups[view];
+  const isPort = view === 'ports';
   const search = query.trim().toLowerCase();
   const tokens = search.split(/\s+/);
   const matches = rows.filter(row => {
     const {p,game,gaps} = row;
     if (stage && row.stage !== stage || gap && !gaps.includes(gap)) return false;
+    const extra = isPort ? [pluginStatus[row.stage],p.version,p.author,p.install,p.stop,
+      ...(p.configs || []),...(p.variants || []),...(p.issues || [])] : [status[row.stage].label];
     const text = [p.name,p.appId,p.code,p.executableHint,p.migration,p.source,game?.name,
-      status[row.stage].label,...gaps].join(' ').toLowerCase();
+      ...extra,...gaps].join(' ').toLowerCase();
     return tokens.every(t => text.includes(t));
   });
   // Short codes like CE can also occur in common review labels.
@@ -202,21 +304,22 @@ export function Library({catalog, data, open}) {
   return <>
     <div className="card profile-library">
       <div className="strip librarybar">
-        <div className="row">{[['local','Catalogue'],['bundled','Bundled'],['plugin','Installed'],['adapters','Mapped'],['more','Discover']].map(([key,label]) =>
+        <div className="row">{[['local','Catalogue'],['ports','Game plugins'],['bundled','Bundled'],['plugin','Installed'],['adapters','Mapped'],['more','Discover']].map(([key,label]) =>
           <button key={key} className={'compact ' + (view === key ? 'on' : 'bare')} aria-pressed={view === key}
             onClick={() => tab(key)}>{label} · {groups[key].length}</button>)}</div>
         <label className="search"><Search/><input type="search" value={query}
           onChange={e => {setQuery(e.target.value); setLimit(28); show(null);}}
           placeholder="Game, code or Steam ID"/></label>
       </div>
-      <CoverageBar rows={rows} stage={stage} gap={gap} filter={filter}/>
+      {isPort ? <PluginFilters rows={rows} stage={stage} gap={gap} filter={filter}/> :
+        <CoverageBar rows={rows} stage={stage} gap={gap} filter={filter}/>}
       <div className="library">
         <div className="items" key={[view,stage,gap,query].join('|')}>
-          <table><thead><tr><th>Game</th><th>Source</th><th>Steam ID</th><th>Support</th></tr></thead>
+          <table><thead><tr><th>Game</th><th>{isPort ? 'Install' : 'Source'}</th><th>Steam ID</th><th>Support</th></tr></thead>
             <tbody>{visible.map(({p,stage}) => <tr key={p.id} className={current?.p.id === p.id ? 'current' : ''} onClick={() => show(p.id)}>
               <td><button className="name" title={p.name}>{p.name}</button><small>{p.code}</small></td>
-              <td>{source[p.source]}</td><td>{p.appId || '—'}</td>
-              <td data-stage={stage}>{status[stage].label}</td>
+              <td>{isPort ? p.install || '—' : source[p.source]}</td><td>{p.appId || '—'}</td>
+              <td data-stage={stage}>{isPort ? pluginStatus[stage] : status[stage].label}</td>
             </tr>)}</tbody>
           </table>
           {matches.length > limit && <button className="more" onClick={() => setLimit(limit + 40)}>Show more · {matches.length-limit} remaining</button>}
@@ -225,12 +328,14 @@ export function Library({catalog, data, open}) {
             <button className="compact" onClick={() => tab(view)}>Reset filters</button>
           </div>}
         </div>
-        {current && <ProfileDetails key={current.p.id} row={current} data={data} peers={peers} open={open}
-          original={original} viewBundled={viewBundled}/>}
+        {current && (isPort
+          ? <PluginDetails key={current.p.id} row={current} data={data} bundled={groups.bundled} open={open} viewBundled={viewBundled}/>
+          : <ProfileDetails key={current.p.id} row={current} data={data} peers={peers} open={open}
+              original={original} viewBundled={viewBundled}/>)}
       </div>
       <div className="strip">
-        <small aria-live="polite">{matches.length} matching profiles</small>
-        <small>{catalog.builtInCount} built-in and bundled entries · {catalog.installedCount} installed plugins</small>
+        <small aria-live="polite">{matches.length} matching {isPort ? 'plugins' : 'profiles'}</small>
+        <small>{isPort ? groups.ports.length + ' game plugins' : catalog.builtInCount + ' built-in and bundled entries · ' + catalog.installedCount + ' installed plugins'}</small>
       </div>
     </div>
     {catalog.diagnostics?.length > 0 && <details className="card pad"><summary>Import diagnostics · {catalog.diagnostics.length} skipped</summary>

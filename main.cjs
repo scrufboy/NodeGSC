@@ -153,6 +153,13 @@ async function init(){
   expose('readiness',()=>readiness({home,fleet:manager.fleet(),steam:dev.steam,verifySteam:signedSteamTool,encryption:safeStorage.isEncryptionAvailable()}));
   expose('detail',id=>manager.detail(id));
   expose('library',()=>({catalog,legacy}));
+  expose('checkPlugin',code=>queued(async()=>{
+    const item=catalog.ports.find(p=>p.code===code);
+    if(!item||exiting)throw Error('Plugin unavailable.');
+    const result=await dialog.showOpenDialog(win,{title:'Verify '+item.name+' server files',properties:['openDirectory']});
+    if(result.canceled||!result.filePaths.length)return null;
+    return require('./engine/game-ports').inspect(result.filePaths[0],code);
+  }));
   expose('folder',id=>{
     const s=manager.fleet().servers.find(x=>x.id===id);
     if(!s||s.blocked)throw Error('Unknown server');
