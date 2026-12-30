@@ -88,6 +88,70 @@ function fixture(t, code) {
   return { cwd, data, def, file, write, options: { cwd, data, server: server(def), password } };
 }
 
+test('Nuclear Dawn rejects sparse depots, links and incompatible Windows engines', t => {
+  const { cwd, def, file, write } = fixture(t, 'NuclearDawn');
+  assert.equal(def.folderFallback, true);
+  assert.deepEqual(definitions.filter(d => d.folderFallback).map(d => d.id), ['nucleardawn']);
+  assert.equal(complete(cwd, def), true);
+  write('bin/engine.dll', binary(true, true));
+  assert.equal(complete(cwd, def), false);
+  write('bin/engine.dll', binary(false, true));
+  fs.linkSync(file('ndsrv.exe'), file('copy.bin'));
+  assert.equal(complete(cwd, def), false);
+  fs.unlinkSync(file('copy.bin'));
+  for (const key of ['ndsrv.exe', ...def.required, 'nucleardawn/maps/downtown.bsp']) fs.unlinkSync(file(key));
+  write('empty.txt', ' ');
+  write('steamclient.dll', binary(false, true));
+  assert.equal(complete(cwd, def), false);
+  assert.throws(() => launch({ cwd, server: server(def), password }, def));
+});
+
+test('Desktop can import only a verified new stable Nuclear Dawn server without replacing SteamCMD', async t => {
+  const { cwd, def, file, write } = fixture(t, 'NuclearDawn');
+  const { createManager } = require('../engine/manager');
+  const home = path.join(path.dirname(cwd), 'isolated');
+  let picks = 0;
+  const manager = await createManager({
+    home, read: async () => null, write: async () => {}, timers: false, live: true,
+    chooseFolder: async () => { ++picks; return { folder: cwd }; },
+  });
+  t.after(() => manager.close());
+  const make = (game, port, branch = '') => manager.act({ action: 'create', game, name: 'QA ' + port,
+    slots: 2, world: 'QA', port, branch }, 'Desktop');
+  const load = (id, actor = 'Desktop') => manager.act({ action: 'importFolder', id }, actor);
+  const { id } = await make(def.id, 35010);
+  await assert.rejects(load(id, 'Discord'));
+  await assert.rejects(load((await make(def.id, 35020, 'beta')).id));
+  await assert.rejects(load((await make('zps', 35030)).id));
+  assert.equal(picks, 0);
+  const saved = path.join(home, 'instances', id, 'data', 'existing');
+  fs.writeFileSync(saved, 'keep');
+  await assert.rejects(load(id));
+  assert.equal(fs.readFileSync(saved, 'utf8'), 'keep');
+  fs.unlinkSync(saved);
+  for (const key of ['NuclearDawn.exe', 'nd_launcher.exe', 'nucleardawn/bin/client.dll']) {
+    write(key, binary(false, key.endsWith('.dll')));
+    await assert.rejects(load(id), /dedicated Nuclear Dawn/);
+    fs.unlinkSync(file(key));
+  }
+  const input = { profile: manager.fleet().games.find(g => g.id === def.id), folder: cwd,
+    root: path.dirname(path.dirname(saved)), branch: '', validate: () => {
+      fs.writeFileSync(saved, 'new');
+      return true;
+    } };
+  await assert.rejects(require('../engine/folder-import').importFolder(input), /empty data/);
+  assert.equal(fs.readFileSync(saved, 'utf8'), 'new');
+  fs.unlinkSync(saved);
+  await load(id);
+  const profile = manager.fleet().games.find(g => g.id === def.id);
+  assert.equal(profile.appId, 111710);
+  assert.ok(!profile.manual);
+  assert.equal(manager.fleet().servers.find(s => s.id === id).installed, true);
+  assert.ok(complete(path.join(home, 'instances', id, 'game'), def));
+  await assert.rejects(load(id));
+  assert.equal(picks, 5);
+});
+
 test('the catalogue agrees on all 18 fixed profiles, including shared IDs and architecture', () => {
   assert.equal(definitions.length, 18);
   assert.equal(new Set(definitions.map(d => d.id)).size, 18);

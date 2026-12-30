@@ -206,6 +206,8 @@ test('Eco and Enshrouded start only with consistent local configuration and reta
     const config = json(file);
     assert.equal(config.ip || config.IPAddress, '127.0.0.1');
     if (id === 'eco') {
+      assert.equal(config.UPnPEnabled, false);
+      assert.equal(config.PublicServer, false);
       assert.equal(config.WebServerPort, server.port + 1);
       assert.equal(json(path.join(cwd, 'Configs/Storage.eco')).SaveName, 'Crater');
     } else {
@@ -219,6 +221,29 @@ test('Eco and Enshrouded start only with consistent local configuration and reta
     assert.throws(run, /configuration/);
     assert.deepEqual(json(file), config);
   }
+});
+
+test('Eco requires explicit UPnP opt-out and preserves existing network settings', t => {
+  const { run, cwd } = fixture(t, 'eco');
+  const spec = run();
+  const file = path.join(cwd, 'Configs/Network.eco');
+  const config = json(file);
+  const body = (change = {}) => JSON.stringify({ ...config, Extra: 'Synthetic_8', ...change });
+  const initial = body();
+  for (const raw of [
+    ...[undefined, true, null, 0, 'false'].map(UPnPEnabled => body({ UPnPEnabled })),
+    body({ upnpenabled: true }),
+    initial.replace('"UPnPEnabled":', '"UPnPEnabled":true,"UPnPEnabled":'),
+    initial.replace('"UPnPEnabled":', '"\\u0055PnPEnabled":true,"UPnPEnabled":'),
+    'Synthetic_8' + initial,
+  ]) {
+    fs.writeFileSync(file, raw);
+    assert.throws(run, error => /configuration/.test(error.message) && !error.message.includes('Synthetic_8'));
+    assert.equal(fs.readFileSync(file, 'utf8'), raw);
+  }
+  fs.writeFileSync(file, initial);
+  assert.deepEqual(run(), spec);
+  assert.equal(fs.readFileSync(file, 'utf8'), initial);
 });
 
 test('7 Days stable and experimental stay separate and reserve the local control port', t => {

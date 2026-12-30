@@ -7,8 +7,8 @@ Check [game compatibility](Compatibility.md) for the latest results before choos
 Check the current public build, download size and required space for a second installation and snapshots first. These are small test scenarios. The catalogue does not establish download sizes or guarantee anonymous access.
 
 1. **Risk of Rain 2** requires a working server depot. Check the public branch for missing content before reserving a trial. An empty SteamCMD download cannot run a server. For a complete build, verify the three sockets and whether Unity receives `quit`.
-2. **Zombie Panic! Source** uses the same private console path as other Source trials. Check the 32-bit runtime and `zps_cinema` before attempting a single empty round.
-3. **Nuclear Dawn** tests a distinct launcher. Confirm the public Windows depot includes `ndsrv.exe`, compatible 32-bit DLLs and `downtown`. Stop at the installation gate if any are missing.
+2. **Zombie Panic! Source** passed a local launch and quit with active polling off. Keep player counts unknown and use a separate client to test password enforcement.
+3. **Nuclear Dawn** needs a complete dedicated folder. The anonymous download returned only support files during the Windows trial. Confirm `ndsrv.exe`, the 32-bit engine and game libraries and `downtown` before trying a private map.
 
 Prefer an already prepared, licensed standalone Factorio copy with a small synthetic save when one is available. Keep relay, wildcard and public-listing candidates outside the loopback queue.
 
@@ -63,10 +63,10 @@ Use loopback, LAN mode and a separate join password. Verify matching engine and 
 | `INS` Insurgency | SteamCMD `237410` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `insurgency` and `market`. Confirm the original Insurgency server and its game DLL. | quit |
 | `L4D2` Left 4 Dead 2 | SteamCMD `222860` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `left4dead2` and `c1m1_hotel`. Confirm four-player co-op. Capacity is fixed. | quit |
 | `NMRIH` No More Room in Hell | SteamCMD `317670` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `nmrih` and `nmo_chinatown`. Verify the objective map with at most eight slots. | quit |
-| `NuclearDawn` Nuclear Dawn | SteamCMD `111710` | 27015–27016 TCP + UDP | Verify x86 `ndsrv.exe`, `nucleardawn` and `downtown`. Check the dedicated launcher and matching game DLLs. | quit |
+| `NuclearDawn` Nuclear Dawn | SteamCMD `111710` or trusted dedicated folder | 27015–27016 TCP + UDP | The public depot can report success with only redistributables. On a fresh default-branch instance with SteamCMD configured, use Import server folder for a complete dedicated distribution. Verify x86 `ndsrv.exe`, engine and server DLLs, `nucleardawn` and `downtown`. Client folders are rejected. | quit |
 | `TF2` Team Fortress 2 | SteamCMD `232250` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `tf` and `ctf_2fort`. Keep the x86 runtime separate from its x64 sibling. | quit |
 | `TF2_64bit` Team Fortress 2 (64-bit) | SteamCMD `232250` | 27015–27016 TCP + UDP | Verify x64 `srcds_win64.exe`, `tf` and `ctf_2fort`. Check the x64 engine and game DLLs in both bin trees. | quit |
-| `ZPS` Zombie Panic! Source | SteamCMD `17505` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `zps` and `zps_cinema`. Check the original ZPS content and local status. | quit |
+| `ZPS` Zombie Panic! Source | SteamCMD `17505` | 27015–27016 TCP + UDP | Verify x86 `srcds.exe`, `zps` and `zps_cinema`. Check map load and owned listeners without sending status requests. | quit |
 
 ## Minecraft
 

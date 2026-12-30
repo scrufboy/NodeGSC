@@ -368,12 +368,13 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
           required(!info.running,'Stop the server before modifying files.');
           if(action==='importFolder'){
             const def=profile(s);
-            required(actor==='Desktop'&&def.manual&&chooseFolder&&!info.installed,'Only a new local server can import game files.');
+            const fallback=live&&!s.branch&&require('./folder-import').nuclearDawn(def);
+            required(actor==='Desktop'&&(def.manual||fallback)&&chooseFolder&&!info.installed,'Only a new local server can import game files.');
             const selection=await chooseFolder(def,s.name);
             if(!selection)return {id,cancelled:true};
             required(!closing&&!status(s).running&&!status(s).blocked,'Server state changed. Check the instance before importing.');
             const result=await require('./folder-import').importFolder({
-              root:root(s),folder:selection.folder,profile:def,
+              root:root(s),folder:selection.folder,profile:def,branch:s.branch??'',
               progress:text=>{job.text=text;},
               validate:(dest,game)=>!closing&&require('./adapters').complete(dest,game)
             });
@@ -472,7 +473,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
         if(closing)return;
         // This display fallback never authorizes a scheduled stop or restart.
         if(count===null&&s.game==='gmod')count=await supervisor.gmodPlayers(s.id,pid);
-        if(profile(s).family==='goldsrc'||profile(s).nativeSourceConsole){
+        if(profile(s).family==='goldsrc'||(profile(s).nativeSourceConsole&&s.game!=='zps')){
           if(count===null)count=await supervisor.consolePlayers(s.id,pid,profile(s).map,s.slots);
           else supervisor.discardConsoleSample(s.id,pid);
         }

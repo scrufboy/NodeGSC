@@ -96,7 +96,7 @@ async function init(){
     discord,
     enqueue:fn=>queued(fn),
     chooseFolder:portable?async(game,name)=>{
-      if(exiting||!game.manual)throw Error('Unavailable');
+      if(exiting||(!game.manual&&!require('./engine/folder-import').nuclearDawn(game)))throw Error('Unavailable');
       const pick=await dialog.showOpenDialog(win,{title:'Select a prepared '+game.name+' server folder',properties:['openDirectory']});
       if(exiting||pick.canceled||pick.filePaths.length!==1)return null;
       const folder=pick.filePaths[0];

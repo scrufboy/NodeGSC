@@ -42,7 +42,7 @@ test('invalid probes always fail closed without starting a helper',async t=>{
 test('allows only verified SRCDS profiles, lock identity, regular files and current ownership',windows,async t=>{
   const f=fixture(t);
   const calls=t.mock.method(cp,'execFile',()=>{throw Error();});
-  for(const patch of [{map:'2fort'},{map:'downtown'},{map:'gm_construct'},{map:'de_dust2;quit'},{name:'bad\nname'},
+  for(const patch of [{map:'2fort'},{map:'zps_cinema'},{map:'downtown'},{map:'gm_construct'},{map:'de_dust2;quit'},{name:'bad\nname'},
     {slots:17},{slots:0},{port:65535},{port:100},{port:'27015'}])assert.equal(await f.probe(patch),null);
   for(const patch of [{nonce:'invalid'},{nonce:[randomUUID()]},{extra:true},{id:randomUUID()},{owner:1},{created:'bad'},
     {created:new Date(0).toISOString()},{created:new Date(Date.now()+30000).toISOString()}]){
@@ -87,7 +87,7 @@ test('accepts only bounded counts, excludes credentials and serializes each chil
   assert.equal(calls.mock.callCount(),1);
   release(null,'0\r\n');
   assert.equal(await first,0);
-  for(const [map,output,expected] of [['zps_cinema','0',0],['dod_anzio','2',2],['de_dust2','8',8],['dm_lockdown','9',null],
+  for(const [map,output,expected] of [['dod_anzio','2',2],['de_dust2','8',8],['dm_lockdown','9',null],
     ['dm_lockdown','02',null],['dm_lockdown','-1',null],['dm_lockdown','1\n2',null],['dm_lockdown','',null]]){
     const pending=f.probe({map});
     release(null,output);

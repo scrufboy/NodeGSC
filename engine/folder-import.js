@@ -43,13 +43,18 @@ function separate(a, b) {
   return path.isAbsolute(rel) || rel === '..' || rel.startsWith('..' + path.sep);
 }
 
-async function emptyTarget(root) {
+async function emptyTarget(root, requireEmptyData) {
   const names = await fs.readdir(root);
   check(!names.some(name => /^\.lwc-(process\.lock|switch)$/i.test(name)),
     'Check process and storage locks before importing.');
   const game = path.join(root, 'game');
   check((await stat(game)).isDirectory() && !(await fs.readdir(game)).length,
     'Import requires an empty game directory in a new instance.');
+  if (requireEmptyData) {
+    const data = path.join(root, 'data');
+    check((await stat(data)).isDirectory() && !(await fs.readdir(data)).length,
+      'Import requires an empty data directory in a new instance.');
+  }
 }
 
 async function copy(source, destination, before) {
@@ -106,8 +111,15 @@ async function copyTree(source, destination) {
   };
 }
 
-async function stageImport({ root, folder, profile, progress, validate }) {
-  check(profile?.manual === true && profile.storage === 'installation' &&
+function nuclearDawn(profile) {
+  return profile?.folderFallback === true && profile.id === 'nucleardawn' &&
+    profile.code === 'NuclearDawn' && profile.appId === 111710 && profile.family === 'source' &&
+    profile.executable?.win32 === 'ndsrv.exe' && profile.storage === 'installation';
+}
+
+async function stageImport({ root, folder, profile, progress, validate, branch }) {
+  const fallback = nuclearDawn(profile);
+  check((profile?.manual === true || (fallback && branch === '')) && profile.storage === 'installation' &&
     typeof profile.id === 'string' && profile.id && typeof validate === 'function',
     'Select a supported local game profile with a validation rule.');
   const id = profile.id;
@@ -118,7 +130,7 @@ async function stageImport({ root, folder, profile, progress, validate }) {
   const source = await local(folder);
   check(separate(target, source) && separate(source, target),
     'Choose a game folder separate from the managed instance.');
-  await emptyTarget(target);
+  await emptyTarget(target, fallback);
   const parent = path.dirname(target);
   const stage = await fs.mkdtemp(path.join(parent, '.lwc-install-'));
   const identity = await stat(stage);
@@ -130,6 +142,15 @@ async function stageImport({ root, folder, profile, progress, validate }) {
     notify('Verifying the private copy.');
     await markStock(stage, { profile: id, async validate(entries) {
       tree.verify(entries);
+      if (fallback) {
+        // Nuclear Dawn shares content with the retail game. A manually
+        // selected copy must contain only the dedicated root launcher.
+        check(require('./source-games').complete(destination, profile) &&
+          entries.some(e => e.path === 'ndsrv.exe') &&
+          !entries.some(e => (/^[^/]+\.exe$/i.test(e.path) && e.path !== 'ndsrv.exe') ||
+            /^nucleardawn\/bin\/client\.dll$/i.test(e.path)),
+          'Choose a dedicated Nuclear Dawn server with ndsrv.exe as the only root program, the x86 engine, server DLL and downtown map. Client folders are unsupported.');
+      }
       check(await validate(destination, profile) === true, 'The selected folder failed game validation.');
     } });
     // Unrecognized IDs must never fall back to a shareable stock transfer.
@@ -137,7 +158,7 @@ async function stageImport({ root, folder, profile, progress, validate }) {
     check(marker.version === 2 && marker.state === 'staged' && marker.layout === 'installation' &&
       marker.profile === id, 'The selected profile does not support full installation imports.');
     await tree.unchanged();
-    await emptyTarget(target);
+    await emptyTarget(target, fallback);
     notify('Installing the verified copy.');
     return await distribute(stage, target, { profile: id });
   } finally {
@@ -157,4 +178,4 @@ async function importFolder(input) {
   }
 }
 
-module.exports = { importFolder };
+module.exports = { importFolder, nuclearDawn };

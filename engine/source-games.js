@@ -20,6 +20,7 @@ function define(code, expected, gameDir, map, slots, maxSlots, options = {}) {
   if (code === 'GMOD') required.push('garrysmod/gamemodes/sandbox/gamemode/init.lua');
   return Object.freeze({
     id: code.toLowerCase(), code, name, appId, gameDir, map,
+    ...(code === 'NuclearDawn' ? { folderFallback: true } : {}),
     nativeSourceConsole: ['CSS','DODS','HL2DM','NuclearDawn','ZPS'].includes(code),
     serverConfig: code==='ZPS' ? 'node-gsc.cfg' : 'server.cfg',
     family: gold ? 'goldsrc' : 'source', arch: options.bin ? 'x64' : 'ia32',

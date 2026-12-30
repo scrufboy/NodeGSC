@@ -264,6 +264,9 @@ async function queryPlayers(server) {
   let port, decoder, game;
   try {
     game=profile(server);
+    // The Windows ZPS build exited during active polling. Keep the count
+    // unknown, including for maintenance jobs that require a fresh zero.
+    if(game.code==='ZPS')return null;
     if(game.code&&!['source','goldsrc'].includes(game.family)&&game.a2s!==true)return null;
     if (game.family === 'goldsrc') decoder = goldsrcCount;
     if (game.family === 'source') decoder = sourceCount;

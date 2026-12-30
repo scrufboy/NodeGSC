@@ -5,6 +5,12 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const dgram = require('node:dgram');
 const { profiles, queryPlayers } = require('../engine/games');
+
+test('ZPS player count stays unknown without opening a query socket',async t=>{
+  const udp=t.mock.method(require('node:dgram'),'createSocket',()=>{throw Error('Unexpected socket');});
+  assert.equal(await queryPlayers({game:'zps',name:'Private',port:37654,slots:16}),null);
+  assert.equal(udp.mock.callCount(),0);
+});
 const { goldsrcCount, sourceCount } = require('../engine/goldsrc-status');
 
 const clients = { cs: 10, tfc: 20, dod: 30, dmc: 40, hlof: 50, rcc: 60, cscz: 80 };

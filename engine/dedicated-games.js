@@ -133,7 +133,20 @@ function initialConfig(dir, name, fields) {
     return;
   }
   requireSafe(info.size <= 1024 * 1024);
-  const current = JSON.parse(fs.readFileSync(regular(file), 'utf8').replace(/^\uFEFF/, ''));
+  const raw = fs.readFileSync(regular(file), 'utf8').replace(/^\uFEFF/, '');
+  let current;
+  try { current = JSON.parse(raw); }
+  catch { throw Error('Check the server INI or JSON. Invalid private configuration.'); }
+  if (name === 'Network.eco') {
+    // Eco defaults to automatic port mapping. Reject ambiguous spellings
+    // even when JSON.parse would keep only the final, safe-looking value.
+    let count = 0;
+    for (const [, token, colon] of raw.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?/g)) {
+      if (colon && JSON.parse(token).toLowerCase() === 'upnpenabled') ++count;
+    }
+    requireSafe(count === 1 && current?.UPnPEnabled === false,
+      'Set UPnPEnabled to false exactly once in the stopped server’s Configs/Network.eco configuration.');
+  }
   requireSafe(current && Object.entries(fields).every(([key, expected]) => current[key] === expected) &&
     !current.Password && !current.RconPassword && !current.password,
   'Check the server INI or JSON. Match the existing private configuration before starting.');
@@ -261,7 +274,7 @@ function nativeJson({ cwd, server }, id) {
     subdir(cwd, 'Storage');
     initialConfig(configs, 'Storage.eco', { StorageDirectory: 'Storage', SaveName: server.world });
     initialConfig(configs, 'Network.eco', {
-      Name: server.name, PublicServer: false, IPAddress: loopback, GameServerPort: server.port,
+      Name: server.name, PublicServer: false, UPnPEnabled: false, IPAddress: loopback, GameServerPort: server.port,
       WebServerPort: server.port + 1, DefaultSlots: server.slots,
     });
   }

@@ -69,6 +69,14 @@ Zombie Panic! Source ships a separate server.cfg. Its launch requests `+servercf
 
 The dashboard uses private status responses only for display. Empty-only scheduled restarts still require a fresh matching network query. A reply for a different map or game, or a capacity or port mismatch, cannot establish that the server is empty.
 
+## Zombie Panic! Source
+
+Build 26335118 exited during trials with active player checks. Node GSC skips both UDP player queries and the console status command for this profile. Player count stays unknown and cannot authorize an empty-only restart. A private trial with normal dashboard timers loaded `zps_cinema`, executed `node-gsc.cfg`, bound three UDP sockets and a TCP listener to loopback, and exited with code zero after one quit. The original vendor configuration retained its checksum. Password enforcement, recovery, player joins and public hosting remain unverified.
+
+## Nuclear Dawn
+
+The anonymous Windows download of app 111710 reported success while providing only support files. Node GSC rejected the incomplete installation. For a new instance with SteamCMD configured and the default branch selected, **Import server folder** accepts an independently prepared, trusted, dedicated-only Windows installation. It must have `ndsrv.exe` as its only root executable, the x86 engine, game server DLL and `downtown` map. A retail client directory is ineligible. A live launch remains unverified.
+
 ## GoldSrc profiles
 
 All seven use [App 90](https://steamdb.info/app/90/depots/) and [hlds.exe](https://steamdb.info/depot/5/). Select the mod before updating. For example, Valve’s [Condition Zero guidance](https://www.mail-archive.com/hlds%40list.valvesoftware.com/msg51475.html) uses `+app_set_config 90 mod czero`. SteamCMD must use the selected directory token again on updates. The same app ID alone cannot identify the game.

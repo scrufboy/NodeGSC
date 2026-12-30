@@ -3,6 +3,7 @@
 // Only a verified local launch may receive a tested badge. Never read these
 // results from imported plugin data or a server's stored configuration.
 const windows = new Map([
+  ['zps', [17505, 'tested', 'Zombie Panic! Source loaded zps_cinema on loopback and quit cleanly. Player polling is disabled after Windows exits during active checks. Player counts and multiplayer joins are unverified.']],
   ['hl2dm', [232370, 'tested', 'Half-Life 2 Deathmatch loaded dm_lockdown. Local console status confirmed the host, loopback port and 0 of 2 slots. One quit released the lock and listeners. UDP queries and client joins remain unverified.']],
   ['dods', [232290, 'tested', 'Day of Defeat Source loaded dod_anzio. Local console status confirmed the host, loopback port and 0 of 2 slots. One quit released the lock and listeners. UDP queries and client joins remain unverified.']],
   ['css', [232330, 'tested', 'Counter-Strike Source loaded de_dust2. Local console status confirmed the host, loopback port and 0 of 2 slots. One quit released the lock and listeners. UDP queries and client joins remain unverified.']],

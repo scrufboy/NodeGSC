@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **17 profiles passed isolated Windows tests on 16 distinct adapters.** The remaining 82 are experimental. Multiplayer joins have not been verified. There are 52 prepared-folder imports and 47 SteamCMD profiles, counting editions separately.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **18 profiles passed isolated Windows tests on 17 distinct adapters.** The remaining 81 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -18,6 +18,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [Project Zomboid](Zomboid-verification.md) passed two starts on Build 42.23.0 with **Local only · this PC** selected. The 78-file backup restored the test world and both sessions saved and quit cleanly. Both entries use one runtime. Steam hosting and player joins remain experimental.
 - [All seven GoldSrc profiles](HLDS.md) loaded their assigned maps on loopback and stopped cleanly. The six failed first launches were retested on fresh installations. The private Windows console reader also returned the correct empty count on Condition Zero. The network query did not answer.
 - [Vintage Story](Dedicated-games.md) passed local TCP and UDP checks, a 9,846-file backup and recovery, and a second launch from the restored world. Authentication and client joins remain untested.
+- [Zombie Panic! Source](Source-games.md#zombie-panic-source) loaded the map and stopped on loopback. Player polling is disabled. Counts, password enforcement and client joins remain unverified.
 - [Terraria](Dedicated-games.md) generated two worlds, stopped cleanly and recovered a test world. The Windows server opened wildcard sockets despite its IP setting. Relaunch and private networking remain unverified.
 - Synthetic storage tests cover every catalogue row. They recover the selected scope for 91 whole installations, four data folders and one Unturned Servers folder. Three games with external saves explicitly refuse managed recovery.
 - [Seven profiles require an operator](Attended-games.md). Save and exit in the game window. These profiles have no scheduled restart or unattended startup. Three have external saves and require independent backups.
@@ -100,7 +101,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Nightingale | `Nightingale` | SteamCMD | Experimental |
 | No More Room in Hell | `NMRIH` | SteamCMD | Experimental |
 | No One Survived | `NoOneSurvived` | Local import | Experimental |
-| Nuclear Dawn | `NuclearDawn` | SteamCMD | Experimental |
+| Nuclear Dawn | `NuclearDawn` | SteamCMD or dedicated folder | Experimental, anonymous install incomplete |
 | Onset | `ONSET` | Local import | Experimental |
 | Outlaws of the Old West | `OLOW` | SteamCMD | Experimental |
 | Over The Top: WWI | `OverTheTopWW2` | Local import | Experimental |
@@ -138,4 +139,4 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Vintage Story | `VTS` | Local import | Tested locally |
 | Voyagers of Nera | `VoyagersOfNera` | Local import | Experimental |
 | Windrose | `Windrose` | Local import | Experimental |
-| Zombie Panic! Source | `ZPS` | SteamCMD | Experimental |
+| Zombie Panic! Source | `ZPS` | SteamCMD | Tested locally |

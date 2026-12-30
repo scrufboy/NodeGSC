@@ -197,7 +197,7 @@ async function readSrcdsPlayers(pid, exe, lockRoot, id, game) {
   try {
     const { name, port, map, slots } = game;
     const def = require('./source-games').definitions.find(g =>
-      g.nativeSourceConsole && g.map === map);
+      g.nativeSourceConsole && g.code !== 'ZPS' && g.map === map);
     check(def && Number.isInteger(slots) && slots > 0 && slots <= def.maxSlots &&
       Number.isInteger(port) && port >= 1024 && port <= 65534 &&
       typeof name === 'string' && /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$/.test(name) && name.trim() === name);
