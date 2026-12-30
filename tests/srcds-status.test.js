@@ -44,7 +44,7 @@ test('allows only verified SRCDS profiles, lock identity, regular files and curr
   const calls=t.mock.method(cp,'execFile',()=>{throw Error();});
   for(const patch of [{map:'2fort'},{map:'gm_construct'},{map:'de_dust2;quit'},{name:'bad\nname'},
     {slots:17},{slots:0},{port:65535},{port:100},{port:'27015'}])assert.equal(await f.probe(patch),null);
-  for(const patch of [{nonce:'invalid'},{id:randomUUID()},{owner:1},{created:'bad'},
+  for(const patch of [{nonce:'invalid'},{nonce:[randomUUID()]},{extra:true},{id:randomUUID()},{owner:1},{created:'bad'},
     {created:new Date(0).toISOString()},{created:new Date(Date.now()+30000).toISOString()}]){
     f.write(patch);
     assert.equal(await f.probe(),null);

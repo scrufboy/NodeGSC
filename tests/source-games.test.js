@@ -206,6 +206,29 @@ test('HLDS never replaces a different or linked ID, or prepares the wrong game',
   }
 });
 
+test('the three native Source consoles keep LAN hostnames across map load without writing passwords',t=>{
+  const {prepareSource}=require('../engine/source-games');
+  assert.deepEqual(definitions.filter(g=>g.nativeSourceConsole).map(g=>g.code).sort(),['CSS','DODS','HL2DM']);
+  for(const code of ['HL2DM','DODS','CSS']){
+    const {cwd,def,file,write}=fixture(t,code);
+    const key=def.gameDir+'/cfg/server.cfg';
+    for(const bad of ['test;quit','test\nquit','"test"','-test','name ']){
+      assert.throws(()=>prepareSource(cwd,def,bad));
+    }
+    assert.equal(fs.existsSync(file(key)),false);
+    prepareSource(cwd,def,'Private Map');
+    const contents=fs.readFileSync(file(key),'utf8');
+    assert.equal(contents,'// Node GSC local server\r\nhostname "Private Map"\r\nsv_lan 1\r\n');
+    assert.equal(contents.includes(password),false);
+    prepareSource(cwd,def,'Private Map');
+    write(key,'// Custom host\r\nsv_lan 0\r\n');
+    assert.throws(()=>prepareSource(cwd,def,'Private Map'),/Check Source/);
+    assert.equal(fs.readFileSync(file(key),'utf8'),'// Custom host\r\nsv_lan 0\r\n');
+  }
+  const {def,cwd}=fixture(t,'GMOD');
+  assert.throws(()=>prepareSource(cwd,def,'Other'));
+});
+
 test('incomplete, redirected, linked and altered executable paths are refused', t => {
   const { cwd, def, file, write, data, options } = fixture(t, 'GMOD');
   const exe = def.executable.win32;

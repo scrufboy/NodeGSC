@@ -148,6 +148,29 @@ function prepareGoldSrc(cwd, definition) {
   throw Error('Check HLDS steam_appid.txt. Expected a private file containing ' + id + ' for ' + def.name + '.');
 }
 
+// These SRCDS builds can reset +hostname when the first map is loaded.
+// Use the standard map-start file only inside a private server install.
+// Server passwords must stay out of the file and its snapshots.
+function prepareSource(cwd, definition, name) {
+  const def=trusted(definition);
+  if(!def?.nativeSourceConsole || !complete(cwd,def) || typeof name!=='string' ||
+     name!==name.trim() || !/^[a-zA-Z0-9][a-zA-Z0-9 ._-]{0,62}$/.test(name)){
+    throw Error('Game files missing or incompatible. Verify this Source installation and name.');
+  }
+  const dir=path.join(cwd,def.gameDir,'cfg');
+  const file=path.join(dir,'server.cfg');
+  const content=Buffer.from('// Node GSC local server\r\nhostname "'+name+'"\r\nsv_lan 1\r\n','ascii');
+  try {
+    if(!fs.lstatSync(dir,{throwIfNoEntry:false}))fs.mkdirSync(dir,{mode:0o700});
+    if(!directory(dir))throw Error();
+    if(!fs.lstatSync(file,{throwIfNoEntry:false})){
+      fs.writeFileSync(file,content,{flag:'wx',flush:true,mode:0o600});
+    }
+    if(inspect(cwd,def.gameDir+'/cfg/server.cfg',(read,size)=>size===content.length&&read(0,size).equals(content)))return;
+  }catch{}
+  throw Error('Check Source server.cfg. Preserve custom files and match the configured name and LAN mode, or use a fresh instance.');
+}
+
 function launch({ cwd, server, password }, definition) {
   const def = trusted(definition);
   if (!def || server?.game !== def.id || !complete(cwd, def)) {
@@ -190,4 +213,4 @@ function launch({ cwd, server, password }, definition) {
   return { args, env: {}, stopSignal: 'CONPTY_QUIT', stopLine: 'quit', timeoutMs: 60000, redact: [password] };
 }
 
-module.exports = { definitions, complete, launch, prepareGoldSrc };
+module.exports = { definitions, complete, launch, prepareGoldSrc, prepareSource };

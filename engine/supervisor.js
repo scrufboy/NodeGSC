@@ -408,6 +408,11 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   return {
     start, stop, status, send, shutdown, sampleUsage,
+    discardConsoleSample(id,pid) {
+      // A successful A2S query supersedes older console observations.
+      const e=active.get(id);
+      if(e && e.child.pid===pid)e.display=null;
+    },
     async consolePlayers(id,pid,map,slots) {
       const e=active.get(id);
       const valid=()=>e && active.get(id)===e && !e.stopping && !closing && e.child.pid===pid && e.readPlayers;

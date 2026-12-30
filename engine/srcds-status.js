@@ -215,8 +215,10 @@ async function readSrcdsPlayers(pid, exe, lockRoot, id, game) {
     const owner = JSON.parse(lines[0]);
     const child = JSON.parse(lines[1]);
     const created = Date.parse(owner.created);
-    check(owner.id === id && owner.owner === process.pid && uuid.test(owner.nonce) &&
-      child.pid === pid && Number.isFinite(created) && created <= Date.now() + 1000 &&
+    check(owner.id === id && owner.owner === process.pid && typeof owner.nonce === 'string' &&
+      uuid.test(owner.nonce) && Object.keys(owner).length === 4 && JSON.stringify(owner) === lines[0] &&
+      JSON.stringify({pid}) === lines[1] && child.pid === pid && Number.isFinite(created) &&
+      new Date(created).toISOString() === owner.created && created <= Date.now() + 1000 &&
       created >= Date.now() - process.uptime() * 1000 - 2000);
     const root = local(process.env.SystemRoot);
     const ps = path.join(root, 'System32/WindowsPowerShell/v1.0/powershell.exe');

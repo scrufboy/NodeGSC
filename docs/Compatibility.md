@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **14 profiles passed isolated Windows tests on 13 distinct adapters.** The remaining 85 are experimental. Multiplayer joins have not been verified. There are 52 prepared-folder imports and 47 SteamCMD profiles, counting editions separately.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **17 profiles passed isolated Windows tests on 16 distinct adapters.** The remaining 82 are experimental. Multiplayer joins have not been verified. There are 52 prepared-folder imports and 47 SteamCMD profiles, counting editions separately.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -13,6 +13,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 ## What the tests cover
 
 - **Tested locally** means the specific Windows server mode was observed loading and stopping. See the table for each result. An unlisted Valheim world started, saved, shut down cleanly and relaunched after backup and restore. Unturned loaded PEI, answered a query with zero players, accepted Shutdown through a private Windows console and produced a verified backup and restore. The test used a loopback bind for gameplay. Its query port listened on all interfaces. Valheim Crossplay registered a PlayFab lobby and received an active session code on Windows. Open **Join details** in the running manager to see it. Use the code and password from a client with crossplay enabled. No multiplayer client has joined during these tests.
+- [Source console tests](Source-games.md#private-source-consoles) verified HL2DM, DODS, CSS. Each loaded its own map with the requested host name, confirmed zero players via the private console and released its lock and loopback ports after one quit.
 - [Garry’s Mod](Source-games.md) passed two launches, shutdown, a 2,382-file backup and restore, and a separate console player-count test. Its UDP query did not answer.
 - [Project Zomboid](Zomboid-verification.md) passed two starts on Build 42.23.0 with **Local only · this PC** selected. The 78-file backup restored the test world and both sessions saved and quit cleanly. Both entries use one runtime. Steam hosting and player joins remain experimental.
 - [All seven GoldSrc profiles](HLDS.md) loaded their assigned maps on loopback and stopped cleanly. The six failed first launches were retested on fresh installations. The private Windows console reader also returned the correct empty count on Condition Zero. The network query did not answer.
@@ -61,10 +62,10 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Counter-Strike 1.6 | `CS` | SteamCMD | Tested locally |
 | Counter-Strike: Condition Zero | `CSCZ` | SteamCMD | Tested locally |
 | Counter-Strike: Global Offensive | `CSGO` | Local import | Experimental |
-| Counter-Strike: Source | `CSS` | SteamCMD | Experimental |
+| Counter-Strike: Source | `CSS` | SteamCMD | Tested locally |
 | Cubic Odyssey | `CubicOdyssey` | SteamCMD | Experimental |
 | Day of Defeat | `DOD` | SteamCMD | Tested locally |
-| Day of Defeat: Source | `DODS` | SteamCMD | Experimental |
+| Day of Defeat: Source | `DODS` | SteamCMD | Tested locally |
 | DayZ | `DAYZ` | Local import | Experimental |
 | Deathmatch Classic | `DMC` | SteamCMD | Tested locally |
 | Dragonhold | `Dragonhold` | Local import | Experimental, operator, external saves |
@@ -78,7 +79,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Garry's Mod | `GMOD` | SteamCMD | Tested locally |
 | Grand Theft Auto V (FiveM) | `GTA5` | Local import | Experimental |
 | Ground Branch | `GroundBranch` | SteamCMD | Experimental |
-| Half-Life 2: Deathmatch | `HL2DM` | SteamCMD | Experimental |
+| Half-Life 2: Deathmatch | `HL2DM` | SteamCMD | Tested locally |
 | Half-Life: Opposing Force | `HLOF` | SteamCMD | Tested locally |
 | Heat | `HEAT` | Local import | Experimental, operator |
 | HumanitZ | `HumanitZ` | Local import | Experimental |

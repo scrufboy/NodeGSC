@@ -3,6 +3,9 @@
 // Only a verified local launch may receive a tested badge. Never read these
 // results from imported plugin data or a server's stored configuration.
 const windows = new Map([
+  ['hl2dm', [232370, 'tested', 'Half-Life 2 Deathmatch loaded dm_lockdown. Local console status confirmed the host, loopback port and 0 of 2 slots. One quit released the lock and listeners. UDP queries and client joins remain unverified.']],
+  ['dods', [232290, 'tested', 'Day of Defeat Source loaded dod_anzio. Local console status confirmed the host, loopback port and 0 of 2 slots. One quit released the lock and listeners. UDP queries and client joins remain unverified.']],
+  ['css', [232330, 'tested', 'Counter-Strike Source loaded de_dust2. Local console status confirmed the host, loopback port and 0 of 2 slots. One quit released the lock and listeners. UDP queries and client joins remain unverified.']],
   ['vts', [null, 'tested', 'Vintage Story 1.22.8 passed loopback TCP and UDP startup, save, quit, full restore and relaunch. No client joined.']],
   ['valheim', [896660, 'tested', 'The Steam adapter passed start, stop, save, restore and relaunch tests on the development PC. Multiplayer remains untested.']],
   ['valheim-crossplay', [896660, 'tested', 'PlayFab registered an unlisted lobby on Windows. Wait for Join details to get the active code. Client joins remain untested.']],

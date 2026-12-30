@@ -70,7 +70,7 @@ function settings(input, previous) {
 }
 function message(err){
   if(err.expose) return err.message;
-  if(/^(Check HLDS steam_appid\.txt\.|Steam branch |SteamCMD did not |Configure a dedicated local SteamCMD |Keep SteamCMD outside |(?:TCP|UDP) port \d+|Match slots to|Set a distinct|Game files missing|Project Zomboid Build|Check the existing process|Choose a display|Requires Windows|Check the server INI|Linked or special file|Instance path must)/.test(err.message)) return err.message;
+  if(/^(Check HLDS steam_appid\.txt\.|Check Source server\.cfg\.|Steam branch |SteamCMD did not |Configure a dedicated local SteamCMD |Keep SteamCMD outside |(?:TCP|UDP) port \d+|Match slots to|Set a distinct|Game files missing|Project Zomboid Build|Check the existing process|Choose a display|Requires Windows|Check the server INI|Linked or special file|Instance path must)/.test(err.message)) return err.message;
   if(/timed out|did not exit|still running/i.test(err.message)) return 'Graceful stop was not confirmed. No forced stop or backup was attempted.';
   if(/lock|switch/i.test(err.message)) return 'Unresolved process or file lock. Check the instance before continuing.';
   if(/modified|collision|unmarked|stock|conflict/i.test(err.message)) return 'Update blocked to protect local files. Verify the installation against its stock manifest.';
@@ -230,6 +230,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     required(!closing,'Manager is closing. Launch cancelled.');
     if(profile(s).family==='goldsrc')require('./source-games').prepareGoldSrc(launch.cwd,profile(s));
     const def=profile(s);
+    if(def.nativeSourceConsole)require('./source-games').prepareSource(launch.cwd,def,s.name);
     const consoleGame={name:s.name,port:s.port,slots:s.slots,map:def.map};
     await supervisor.start(s.id,{...launch,zomboid:s.game==='zomboid',goldsrc:def.family==='goldsrc',
       gmod:s.game==='gmod'?consoleGame:null,srcds:def.nativeSourceConsole?consoleGame:null,
@@ -465,16 +466,18 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       const running=state.servers.filter(s=>status(s).running);
       usage=running.length?await supervisor.sampleUsage():{};
       await Promise.all(running.filter(s=>!practice(s)).map(async s=>{
-        const pid=status(s).pid;
-        if(!pid)return;
+        const {pid,stopping}=status(s);
+        if(!pid||stopping||closing)return;
         let count=s.game==='valheim-crossplay'?null:await queryPlayers(s);
+        if(closing)return;
         // This display fallback never authorizes a scheduled stop or restart.
         if(count===null&&s.game==='gmod')count=await supervisor.gmodPlayers(s.id,pid);
-        if(count===null&&(profile(s).family==='goldsrc'||profile(s).nativeSourceConsole)){
-          count=await supervisor.consolePlayers(s.id,pid,profile(s).map,s.slots);
+        if(profile(s).family==='goldsrc'||profile(s).nativeSourceConsole){
+          if(count===null)count=await supervisor.consolePlayers(s.id,pid,profile(s).map,s.slots);
+          else supervisor.discardConsoleSample(s.id,pid);
         }
         const current=supervisor.status(s.id);
-        if(!current.running||current.pid!==pid)return;
+        if(closing||current.stopping||!current.running||current.pid!==pid)return;
         players.set(s.id,count);
         if((current.confirmed||(s.game!=='zomboid'&&Number.isInteger(count)))&&announced.get(s.id)!==pid){
           announced.set(s.id,pid);
@@ -572,6 +575,6 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     return track(record(s,'start','skipped','Startup',allowed.includes(reason)?reason:'Startup skipped.'));
   }
   // Steam catalogue queries do not own a server row, but still hold a job.
-  return {fleet,detail,act,tick,close,connectSteam,joinCode,modAction,modAlert,startupSkipped,busy:()=>jobs.size>0};
+  return {fleet,detail,act,tick,sample,close,connectSteam,joinCode,modAction,modAlert,startupSkipped,busy:()=>jobs.size>0};
 }
 module.exports={createManager,nextTime,settings};

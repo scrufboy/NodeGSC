@@ -53,7 +53,17 @@ Source SDK Base 2013 uses a [separate manually prepared mod_hl2mp profile](Strat
 
 ## Private Source consoles
 
+Fresh Windows trials passed with a private password. Each run confirmed the requested host name, map and port, zero of two slots in use, three loopback UDP endpoints and two loopback TCP listeners. One quit exited with code zero and released the lock and ports. No client joined. The private status reader supplied the count when the UDP query did not answer.
+
+| Profile | SteamCMD app | Windows build | Loaded map |
+| --- | ---: | ---: | --- |
+| HL2DM | 232370 | 27426654 | dm_lockdown |
+| DODS | 232290 | 27426658 | dod_anzio |
+| CSS | 232330 | 27426644 | de_dust2 |
+
 Half-Life 2 Deathmatch, Day of Defeat Source and Counter-Strike Source can move their console after launch. A command sent to the initial terminal may never reach the server. Node GSC verifies the attached process, instance lock and Windows console before asking that console to quit. If verification fails, the server stays under supervision. A process ID or a successful SteamCMD install alone does not establish readiness.
+
+On first launch Node GSC creates a missing `cfg/server.cfg` under the selected game folder for these three servers. It contains the host name and `sv_lan 1`. The game can reset a command-line host name to the stock name during map load. Existing settings that differ from the generated file are preserved and block startup. If you rename the instance, match the host name in this file before starting again.
 
 The dashboard uses private status responses only for display. Empty-only scheduled restarts still require a fresh matching network query. A reply for a different map or game, or a capacity or port mismatch, cannot establish that the server is empty.
 
