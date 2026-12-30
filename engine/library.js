@@ -7,42 +7,43 @@ const { auditProfile } = require('./profile-audit');
 const catalog = require('./catalog');
 
 const normal = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const byName = (a,b) => a.name.localeCompare(b.name);
+
+// Resolve each record in isolation. Only the audit can link a profile to a
+// runtime. A matching display name, normalized code or Steam ID cannot.
+function describe(p, alsoBundled = false) {
+  const adapter = auditProfile(p,{games:defaults}).adapter;
+  const spec = defaults.find(g => g.id === adapter);
+  return {
+    ...p, steamLookup: builtin.some(b => b.code === p.code && Number.isSafeInteger(b.appId) && b.appId > 0 && b.appId === p.appId),
+    alsoBundled, adapter,
+    defaultPort: p.defaultPort ?? spec?.defaultPort,
+    defaultSlots: p.defaultSlots ?? spec?.defaultSlots,
+    queryPort: p.queryPort ?? (spec ? spec.defaultPort + spec.queryOffset : undefined),
+    migration: adapter ? 'Node adapter' : p.migration === 'Node adapter' ? 'Review required' : p.migration || 'Reference only',
+  };
+}
 
 async function collect(folder) {
   const { rows: installed, diagnostics } = folder
     ? await catalog.readCatalogReport(folder)
     : { rows: [], diagnostics: [] };
-  const rows = new Map();
-  const known = new Set();
-
-  // builtin- and bundled- IDs preserve the original inventory. reference-
-  // IDs are additional public entries bundled as data, without a plugin.
-  // Keep both public and imported aliases out of Discover after an override.
-  // Distinct variants can share an app ID, including different GoldSrc games.
-  for (const p of [...builtin, ...installed]) {
+  // Catalogue keeps its existing installed-first view. Preserve the reviewed
+  // originals separately for Bundled and Mapped, even for exact collisions.
+  const bundled = builtin.map(p => describe(p)).sort(byName);
+  const rows = new Map(bundled.map(p => [normal(p.code), { ...p }]));
+  const originalCodes = new Set(rows.keys());
+  const known = new Set([...builtin, ...installed].flatMap(p => [normal(p.code), normal(p.name)]));
+  for (const p of installed) {
     const code = normal(p.code);
-    known.add(code);
-    known.add(normal(p.name));
-    const old = rows.get(code);
-    // Always audit the replacement itself. Never inherit an adapter or an
-    // install ID from a similarly named public entry when importing metadata.
-    const adapter = auditProfile(p,{games:defaults}).adapter;
-    const spec = defaults.find(g => g.id === adapter);
-    rows.set(code, {
-      ...p, steamLookup: builtin.some(b => b.code === p.code && Number.isSafeInteger(b.appId) && b.appId > 0 && b.appId === p.appId),
-      alsoBundled: Boolean(old && (old.source !== 'plugin' || old.alsoBundled)), adapter,
-      defaultPort: p.defaultPort ?? spec?.defaultPort,
-      defaultSlots: p.defaultSlots ?? spec?.defaultSlots,
-      queryPort: p.queryPort ?? (spec ? spec.defaultPort + spec.queryOffset : undefined),
-      migration: adapter ? 'Node adapter' : p.migration === 'Node adapter' ? 'Review required' : p.migration || 'Reference only',
-    });
+    rows.set(code, describe({ ...p, source: 'plugin' }, originalCodes.has(code)));
   }
   const more = directory
     .filter(p => !known.has(normal(p.name)) && !known.has(normal(p.code)))
     .map(p => ({ ...p, migration: 'Directory listing' }));
   return {
     diagnostics,
-    local: [...rows.values()].sort((a,b) => a.name.localeCompare(b.name)), more,
+    local: [...rows.values()].sort(byName), bundled, more,
     installedCount: installed.length, builtInCount: builtin.length,
     discoveryCount: more.length, directoryCount: directory.length,
   };

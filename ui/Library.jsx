@@ -105,7 +105,7 @@ function SteamBuilds({profile, enabled}) {
   </section>;
 }
 
-function ProfileDetails({row, data, peers, open}) {
+function ProfileDetails({row, data, peers, open, original, viewBundled}) {
   const {p, game, stage, gaps} = row;
   const audit = auditProfile(p, data, peers);
   const info = (a,b) => <div className="pair"><span>{a}</span><strong>{b ?? 'Unknown'}</strong></div>;
@@ -127,6 +127,10 @@ function ProfileDetails({row, data, peers, open}) {
       <p>This adapter still needs a live server test. Use an isolated world.</p>}
     {stage === 'metadata' &&
       <p>This profile has no matching server adapter. {audit.nextStep}</p>}
+    {original && <section className="checks">
+      <p>The bundled profile for {original.name} has its own settings and compatibility checks.</p>
+      <button className="compact" onClick={() => viewBundled(original)}>View bundled profile</button>
+    </section>}
     {gaps.length > 0 && <div className="coverage-review">
       <b>Needs review</b>
       {gaps.map(label => <span key={label}>{label}</span>)}
@@ -162,15 +166,17 @@ export function Library({catalog, data, open}) {
   const groups = useMemo(() => {
     const games = new Map(data.games.filter(g => g.id !== 'practice').map(g => [g.id,g]));
     const local = catalog.local.map(p => coverage(p,games));
+    const bundled = (catalog.bundled || []).map(p => coverage(p,games));
     return {
-      local,
+      local, bundled,
       plugin: local.filter(row => row.p.source === 'plugin'),
-      adapters: local.filter(row => row.game),
+      adapters: bundled.filter(row => row.game),
       more: catalog.more.map(p => coverage(p,games))
     };
   }, [catalog, data.games]);
   const rows = groups[view];
-  const tokens = query.trim().toLowerCase().split(/\s+/);
+  const search = query.trim().toLowerCase();
+  const tokens = search.split(/\s+/);
   const matches = rows.filter(row => {
     const {p,game,gaps} = row;
     if (stage && row.stage !== stage || gap && !gaps.includes(gap)) return false;
@@ -178,6 +184,8 @@ export function Library({catalog, data, open}) {
       status[row.stage].label,...gaps].join(' ').toLowerCase();
     return tokens.every(t => text.includes(t));
   });
+  // Short codes like CE can also occur in common review labels.
+  if (search) matches.sort((a,b) => Number(b.p.code.toLowerCase() === search) - Number(a.p.code.toLowerCase() === search));
   function filter(nextStage, nextGap) {
     setStage(nextStage);
     setGap(nextGap);
@@ -191,10 +199,21 @@ export function Library({catalog, data, open}) {
   }
   const visible = matches.slice(0,limit);
   const current = visible.find(row => row.p.id === shown) || visible[0];
+  // A code overlap offers navigation only. Never copy a bundled adapter,
+  // executable or default into the installed profile's Configure action.
+  const codeKey = p => p.code.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const original = current?.p.source === 'plugin' && current.p.alsoBundled
+    ? groups.bundled.find(row => codeKey(row.p) === codeKey(current.p))?.p : null;
+  function viewBundled(p) {
+    tab('bundled');
+    setQuery(p.code);
+    show(p.id);
+  }
+  const peers = view === 'bundled' || view === 'adapters' ? catalog.bundled : catalog.local;
   return <>
     <div className="card profile-library">
       <div className="strip librarybar">
-        <div className="row">{[['local','Catalogue'],['plugin','Installed'],['adapters','Mapped'],['more','Discover']].map(([key,label]) =>
+        <div className="row">{[['local','Catalogue'],['bundled','Bundled'],['plugin','Installed'],['adapters','Mapped'],['more','Discover']].map(([key,label]) =>
           <button key={key} className={'compact ' + (view === key ? 'on' : 'bare')} aria-pressed={view === key}
             onClick={() => tab(key)}>{label} · {groups[key].length}</button>)}</div>
         <label className="search"><Search/><input type="search" value={query}
@@ -207,17 +226,18 @@ export function Library({catalog, data, open}) {
           <table><thead><tr><th>Game</th><th>Source</th><th>Steam ID</th><th>Support</th></tr></thead>
             <tbody>{visible.map(({p,stage}) => <tr key={p.id} className={current?.p.id === p.id ? 'current' : ''} onClick={() => show(p.id)}>
               <td><button className="name" title={p.name}>{p.name}</button><small>{p.code}</small></td>
-              <td>{source[p.source]}{p.alsoBundled ? ' + bundled' : ''}</td><td>{p.appId || '—'}</td>
+              <td>{source[p.source]}</td><td>{p.appId || '—'}</td>
               <td data-stage={stage}>{status[stage].label}</td>
             </tr>)}</tbody>
           </table>
           {matches.length > limit && <button className="more" onClick={() => setLimit(limit + 40)}>Show more · {matches.length-limit} remaining</button>}
           {!matches.length && <div className="pad">
             <p>No profiles match these filters.</p>
-            <button className="compact" onClick={() => tab('local')}>Reset filters</button>
+            <button className="compact" onClick={() => tab(view)}>Reset filters</button>
           </div>}
         </div>
-        {current && <ProfileDetails key={current.p.id} row={current} data={data} peers={catalog.local} open={open}/>}
+        {current && <ProfileDetails key={current.p.id} row={current} data={data} peers={peers} open={open}
+          original={original} viewBundled={viewBundled}/>}
       </div>
       <div className="strip">
         <small aria-live="polite">{matches.length} matching profiles</small>

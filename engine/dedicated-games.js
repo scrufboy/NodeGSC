@@ -41,8 +41,8 @@ function sevenDays(code, defaultBranch) {
 
 const definitions = Object.freeze([
   profile('Terraria', 'TerrariaServer.exe', [], 7777, 8,
-    'Localhost only. Import the Windows dedicated server. Creates a small world if missing. Automatic port forwarding is disabled.',
-    { manual: true, storage: 'installation', transport: 'tcp', requiresPassword: true, passwordLabel: 'Join password' }),
+    'Import the Windows dedicated server with XNA 4.0. It can open sockets on all interfaces despite the loopback setting. Check your firewall. Creates a small world if missing. UPnP is disabled.',
+    { manual: true, storage: 'installation', transport: 'both', requiresPassword: true, passwordLabel: 'Join password' }),
   profile('Factorio', 'bin/x64/factorio.exe', ['data/base/info.json', 'data/server-settings.example.json'],
     34197, 8, 'Localhost only. Import the standalone Windows build with saves/<World>.zip. Uses the named existing save.',
     { manual: true, storage: 'installation' }),

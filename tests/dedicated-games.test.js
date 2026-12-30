@@ -93,7 +93,9 @@ test('rejects unsafe arguments, unsupported slots, and directories redirected to
 });
 
 test('Terraria places the world and bans in the installation and never writes a password file', t => {
-  const { cwd, run, options } = fixture(t, 'terraria');
+  const { cwd, run, options, d } = fixture(t, 'terraria');
+  assert.equal(d.transport, 'both');
+  assert.match(d.description, /all interfaces/);
   const spec = run();
   assert.equal(spec.stopSignal, 'CONPTY_EXIT');
   assert.equal(spec.stopLine, 'exit');

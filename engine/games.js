@@ -6,6 +6,7 @@ const dgram = require('node:dgram');
 const { networkInterfaces } = require('node:os');
 const conpty = require('./terminal');
 const additional = require('./adapters');
+const { goldsrcCount } = require('./goldsrc-status');
 const net = require('node:net');
 
 const isPort = n => Number.isInteger(n) && n >= 1024 && n <= 65534;
@@ -296,10 +297,11 @@ function playerCount(packet) {
 }
 
 async function queryPlayers(server) {
-  let port;
+  let port, goldsrc;
   try {
     const game=profile(server);
     if(game.code&&!['source','goldsrc'].includes(game.family)&&game.a2s!==true)return null;
+    if (game.family === 'goldsrc') goldsrc = { game, slots: server.slots };
     port = server.port + game.queryOffset;
   } catch { return null; }
   return new Promise(resolve => {
@@ -320,7 +322,7 @@ async function queryPlayers(server) {
       if (packet[4] === 0x41 && packet.length === 9 && !challenged) {
         challenged = true;
         socket.send(Buffer.concat([INFO, packet.subarray(5)]));
-      } else finish(playerCount(packet));
+      } else finish(goldsrc ? goldsrcCount(packet, goldsrc.game, goldsrc.slots, port) : playerCount(packet));
     });
     // Connected UDP ignores responses from unrelated addresses and ports.
     socket.connect(port, '127.0.0.1', () => { if (!done) socket.send(INFO); });

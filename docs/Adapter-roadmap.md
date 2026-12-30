@@ -6,7 +6,7 @@ Start with Garry's Mod to prove the Source console and query workflow. Follow wi
 
 ## Scope
 
-[Game compatibility](Compatibility.md) lists all 99 profiles and the results of server tests. Five profiles currently have adapters, including Valheim Crossplay, Steam Valheim, Unturned LAN and both Project Zomboid variants.
+[Game compatibility](Compatibility.md) lists all 99 profiles and the results of server tests. At the start of Beta 2, five profiles had adapters, including Valheim Crossplay, Steam Valheim, Unturned LAN and both Project Zomboid variants.
 
 The queue covers **94 profiles** from the [bundled catalogue](../engine/builtins.json). Of those, **79** have **69 distinct Steam IDs** and **15** have no bundled Steam ID. Optional imports and Discover listings fall outside these counts. The codes below match the catalogue, including historical spellings.
 

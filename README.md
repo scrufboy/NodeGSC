@@ -1,6 +1,6 @@
 # Node GSC
 
-Node Game Server Control · Public beta · 0.1.0-beta.3 · Windows x64
+Node Game Server Control · Public beta · 0.1.0-beta.4 · Windows x64
 
 Node GSC is a local desktop manager for dedicated game servers. Electron runs the Node.js supervisor and a React interface. Each instance keeps its game files, saves and backups separate.
 
@@ -13,7 +13,7 @@ Try the [portable Windows download](../../releases) or build from source. See th
 - Inspect public branch names and build IDs for 84 profiles with a bundled Steam ID. Results depend on what Steam exposes to anonymous clients.
 - Choose a public Steam branch for each new instance. Stage installs and share verified stock files across compatible instances without distributing personal saves.
 - Schedule offline backups and restarts. Require a recent empty-server reading before maintenance, or install an update between backup and relaunch.
-- Inspect the contents of a WindowsGSM plugin directory as metadata. The application never runs imported C#.
+- Read WindowsGSM plugin metadata without running imported C#. Open **Bundled** or **Mapped** for all 99 bundled launch profiles, even when an installed plugin uses the same code.
 - Check readiness and follow each operation in the activity log. [Discord settings](docs/Discord.md) control event alerts and routing. Use [bot commands](docs/Control.md) for strictly scoped remote actions.
 - Review Valheim packages from [Gale and r2modman](docs/Mods.md) and select updates for a stopped instance. Optional monitoring compares the installed, staged and published versions.
 - See the [complete compatibility table](docs/Compatibility.md) for installation requirements, local server imports, and profiles with incomplete live testing.
@@ -28,6 +28,7 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 
 - 99 profiles use 98 launch adapters. Five passed isolated Windows server checks. 94 are experimental. The two Project Zomboid entries share one runtime.
 - [Seven attended profiles](docs/Attended-games.md) need a person at the game console. ASKA, Dragonhold and The Riftbreaker require separate backups of external saves.
+- GoldSrc checks legacy and modern player replies against the selected mod, map and capacity. Incomplete replies leave player counts unknown.
 - [GoldSrc shutdown](docs/HLDS.md) now verifies the native console before sending quit. Garry’s Mod has a private player-count fallback. The fallback cannot authorize scheduled restarts.
 - New experimental Windows profiles include [Source and GoldSrc](docs/Source-games.md), [Minecraft](docs/Minecraft-games.md), [ARK, Conan and Space Engineers](docs/Hosting-games.md) and [eight other dedicated servers](docs/Dedicated-games.md). Check each profile for installer, port and shutdown requirements.
 - [Jedi Academy, FiveM, RedM and Hytale](docs/Sandbox-games.md) use prepared local server folders.

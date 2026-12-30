@@ -66,3 +66,51 @@ test('import overrides are re-audited and renamed aliases stay out of Discover',
   assert.equal(replacement.defaultPort, undefined);
   assert.equal((await collect()).local.find(p => p.code === 'ProjectZomboid42').adapter, 'zomboid');
 });
+
+test('all original profiles and their launchers remain accessible after 99 import collisions', async t => {
+  const prior = await collect();
+  assert.deepEqual(prior.bundled, prior.local);
+  const rows = reference.map((entry, i) => ({
+    ...entry, source: 'plugin', id: 'local-fixture-' + i, name: 'Imported ' + i,
+    defaultPort: 62000, defaultSlots: 1, adapter: 'valheim', migration: 'Node adapter',
+    executableHint: 'unreviewed.exe', nativeAdapter: false,
+  }));
+  t.mock.method(catalog, 'readCatalogReport', async () => ({rows, diagnostics: []}));
+  const result = await collect('fixture');
+  assert.equal(result.installedCount, 99);
+  assert.equal(result.local.length, 99);
+  assert.ok(result.local.every(p => p.source === 'plugin' && p.alsoBundled &&
+    p.adapter === null && p.migration === 'Review required' && p.defaultPort === 62000));
+  assert.deepEqual(result.bundled, prior.local);
+  const games = new Map(require('../engine/games').profiles.map(g => [g.id, g]));
+  for (const profile of result.bundled) {
+    const original = reference.find(item => item.id === profile.id);
+    const preset = games.get(profile.adapter);
+    assert.ok(original && preset, profile.code);
+    assert.equal(profile.code, original.code);
+    assert.equal(preset.appId, original.appId);
+    assert.equal(preset.id, prior.local.find(item => item.id === original.id).adapter);
+    assert.equal(profile.defaultPort, preset.defaultPort);
+    assert.equal(profile.defaultSlots, preset.defaultSlots);
+  }
+  assert.equal(result.bundled.find(p => p.code === 'ValheimCrossplay').adapter, 'valheim-crossplay');
+  assert.equal(result.bundled.find(p => p.code === 'CS').adapter, 'cs');
+  assert.equal(result.bundled.find(p => p.code === 'DMC').adapter, 'dmc');
+});
+
+test('a normalized alias does not inherit the bundled identity or alter a sibling variant', async t => {
+  const rows = [{ id:'local-fixture', code:'valheim_cross-play', name:'Valheim', source:'plugin',
+    appId:896660, nativeAdapter:true, executableHint:'valheim_server.exe' }];
+  t.mock.method(catalog, 'readCatalogReport', async () => ({ rows, diagnostics:[] }));
+  const { local, bundled } = await collect('fixture');
+  const replacement = local.find(p => p.source === 'plugin');
+  assert.ok(replacement.alsoBundled);
+  assert.equal(replacement.adapter, null);
+  assert.equal(replacement.defaultPort, undefined);
+  assert.equal(replacement.steamLookup, false);
+  assert.equal(bundled.find(p => p.code === 'ValheimCrossplay').adapter, 'valheim-crossplay');
+  const localSteam = local.find(p => p.code === 'Valheim');
+  const bundledSteam = bundled.find(p => p.code === 'Valheim');
+  assert.notEqual(localSteam, bundledSteam);
+  assert.equal(bundledSteam.adapter, 'valheim');
+});

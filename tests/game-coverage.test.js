@@ -7,6 +7,7 @@ const net=require('node:net');
 const {once}=require('node:events');
 const {profiles,checkPorts,buildLaunch}=require('../engine/games');
 const {createManager,settings}=require('../engine/manager');
+const {backup,restore,markStock,distribute}=require('../engine/storage');
 const {collect}=require('../engine/library');
 const {auditProfile}=require('../engine/profile-audit');
 
@@ -26,7 +27,7 @@ test('bundled identities select one reviewed adapter, imported lookalikes cannot
   const data=await collect();
   const mapped=data.local.filter(p=>p.adapter);
   assert.equal(data.local.length,99);
-  assert.ok(mapped.length>=42);
+  assert.equal(mapped.length,99);
   assert.equal(new Set(mapped.map(p=>p.adapter)).size,profiles.length);
   for(const game of profiles.filter(p=>p.code)){
     const p=mapped.find(row=>row.code===game.code);
@@ -41,6 +42,81 @@ test('bundled identities select one reviewed adapter, imported lookalikes cannot
     }
     assert.equal(settings({...form(game.id,game.defaultPort),slots:game.defaultSlots}).game,game.id);
   }
+});
+test('all 99 bundled rows recover their managed scope or explicitly refuse external saves',async t=>{
+  const home=makeFolder(t);
+  const {local}=await collect();
+  assert.equal(local.length,99);
+  const totals={installation:0,data:0,unturned:0,external:0};
+  const read=file=>fs.readFileSync(file,'utf8');
+  for(const [index,row] of local.entries()){
+    const game=profiles.find(p=>p.id===row.adapter);
+    assert.ok(game,row.code);
+    const profile=game.id;
+    const root=path.join(home,'row-'+index);
+    if(['aska','riftbreaker','dragonhold'].includes(profile)){
+      assert.equal(game.externalSaves,true,row.code);
+      const input={...form(profile),slots:game.defaultSlots,backupOnStop:true};
+      assert.equal(settings(input).backupOnStop,false,row.code);
+      if(process.platform==='win32'){
+        const m=await createManager({home:root,read:()=>null,write:()=>{},timers:false});
+        try{
+          const {id}=await m.act({action:'create',...input});
+          for(const action of ['backup','restore']){
+            await assert.rejects(m.act({action,id}),/saves outside this installation/,row.code);
+          }
+          assert.deepEqual(fs.readdirSync(path.join(root,'instances',id,'backups')),[],row.code);
+        }finally{await m.close();}
+      }else assert.equal(game.shutdown,'unsupported',row.code);
+      totals.external++;
+      continue;
+    }
+    assert.ok(!game.externalSaves,row.code);
+    // Keep the expected scope independent of storage's own layout selector.
+    const layout=profile==='unturned'?'unturned':
+      ['valheim','valheim-crossplay','zomboid'].includes(profile)?'data':'installation';
+    const full=layout==='installation';
+    const gameDir=path.join(root,'game'), dataDir=path.join(root,'data');
+    fs.mkdirSync(gameDir,{recursive:true});
+    fs.mkdirSync(dataDir);
+    // Inert seed bytes only. Use real stock APIs to obtain a profile-bound
+    // installed marker, never an invented manifest or a downloaded binary.
+    const stage=fs.mkdtempSync(path.join(home,'.lwc-install-'));
+    fs.mkdirSync(path.join(stage,'game'));
+    const seed=profile==='unturned'?game.executable[process.platform]:'fixture.bin';
+    fs.writeFileSync(path.join(stage,'game',seed),row.code);
+    await markStock(stage,{profile});
+    await distribute(stage,root,{profile});
+    const marker=path.join(gameDir,'.lwc-stock.json');
+    const original=read(marker);
+    const scope=full?gameDir:layout==='data'?dataDir:path.join(gameDir,'Servers');
+    const other=path.join(scope===dataDir?gameDir:dataDir,'unrelated.dat');
+    const world=path.join(scope,'Pilot','world.db');
+    fs.mkdirSync(path.dirname(world),{recursive:true});
+    fs.writeFileSync(world,'saved '+row.code);
+    fs.writeFileSync(other,'outside');
+    const snap=await backup(root,profile);
+    const snapshot=path.join(root,'backups',snap.name);
+    const manifest=JSON.parse(read(path.join(snapshot,'manifest.json')));
+    assert.equal(manifest.layout,layout,row.code);
+    assert.equal(snap.profile,full?profile:undefined,row.code);
+    const files=manifest.entries.filter(e=>!e.dir).map(e=>e.path).sort();
+    assert.deepEqual(files,full?['.lwc-stock.json','Pilot/world.db',seed].sort():['Pilot/world.db'],row.code);
+    if(full)assert.equal(read(path.join(snapshot,'data','.lwc-stock.json')),original,row.code);
+    fs.writeFileSync(world,'current '+row.code);
+    fs.writeFileSync(other,'keep');
+    fs.writeFileSync(path.join(gameDir,seed),'updated');
+    const {safety}=await restore(root,snap.name,profile);
+    assert.equal(read(world),'saved '+row.code,row.code);
+    assert.equal(read(path.join(root,'backups',safety.name,'data','Pilot','world.db')),'current '+row.code,row.code);
+    assert.equal(read(marker),original,row.code);
+    assert.equal(read(path.join(gameDir,seed)),full?row.code:'updated',row.code);
+    assert.equal(read(other),'keep',row.code);
+    assert.equal(fs.existsSync(path.join(root,'.lwc-switch')),false,row.code);
+    totals[layout]++;
+  }
+  // Project Zomboid and Project Zomboid 42 share one adapter, tested separately.
+  assert.deepEqual(totals,{installation:91,data:4,unturned:1,external:3});
 });
 test('reserve every declared port and bind experimental installs to their edition',async t=>{
   const home=makeFolder(t);

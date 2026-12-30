@@ -8,7 +8,7 @@ Use a separate, trusted copy for each instance. Windows private consoles require
 
 | Profile | Windows installation | Port and access | World and backup scope | Stop request |
 | --- | --- | --- | --- | --- |
-| Terraria | Import the directory containing `TerrariaServer.exe` | TCP 7777, loopback and join password | Small world created as `NodeGSCData/<World>.wld` if missing. Full installation backup. | `exit` |
+| Terraria | Import the directory containing `TerrariaServer.exe` | TCP and UDP 7777, join password. Check the firewall. | Small world created as `NodeGSCData/<World>.wld` if missing. Full installation backup. | `exit` |
 | Factorio | Import a licensed standalone Windows build with `bin/x64/factorio.exe` | UDP 34197, loopback | Supply `saves/<World>.zip` before importing. Full installation backup. | `/quit` |
 | Vintage Story | Import a Windows server build with its matching .NET runtime | 42420, loopback | `NodeGSCData/Saves/<World>.vcdbs`. Full installation backup. | `/stop` |
 | Rust | Steam 258550 | UDP 28015 and 28016, loopback | The world field selects `server/<World>/`. Full installation backup. | `quit` |
@@ -19,11 +19,19 @@ Use a separate, trusted copy for each instance. Windows private consoles require
 
 The ports shown are defaults. The manager reserves consecutive ports, so choose nonoverlapping ranges. A loopback bind targets clients on this computer. It does not guarantee the game makes no outgoing connections to platform services. Verify the actual listeners and Windows firewall before relying on a private setup. Full installation backups can require substantial free disk space and can include private configuration. Keep them private.
 
+## Terraria on Windows
+
+We imported the Windows files from the [official dedicated server](https://terraria.org/) package 1462. The first launch stopped with a missing assembly. With [Microsoft XNA 4.0 Refresh](https://www.microsoft.com/en-us/download/details.aspx?id=27598) available in the private test installation, two fresh instances generated small worlds and shut down through the manager. Neither dependency is included in Node GSC.
+
+The server opened one TCP listener and two UDP sockets on the requested port. At least one socket used a wildcard address despite the loopback argument. Review inbound access before launching. The manager now checks both transports for port conflicts.
+
+A 22-file snapshot and a 13,619,917-byte ZIP were created after shutdown. Restoring the snapshot recovered a missing 2,991,308-byte world with its original SHA-256 digest and retained the intervening change in a safety snapshot. The trial stopped before relaunching the restored world. Client joins and network isolation remain unverified.
+
 ## Setup notes and references
 
 ### Windows imports
 
-- **Terraria** uses the [dedicated server parameters](https://terraria.wiki.gg/wiki/Guide%3ASetting_up_a_Terraria_server) to select a world file, capacity, password, ban list and disabled automatic port forwarding. The [IP argument](https://terraria.wiki.gg/wiki/Command-line_parameters) selects loopback. Use a distinct game password because local process inspection can reveal the argument. The [server console reference](https://terraria.wiki.gg/wiki/Server) describes the save behavior of exit.
+- **Terraria** uses the [dedicated server parameters](https://terraria.wiki.gg/wiki/Guide%3ASetting_up_a_Terraria_server) to select a world file, capacity, password, ban list and disabled automatic port forwarding. The [IP argument](https://terraria.wiki.gg/wiki/Command-line_parameters) requests loopback. **Do not assume local-only access.** The Windows trial observed wildcard sockets. Use a distinct game password because local process inspection can reveal the argument. The [server console reference](https://terraria.wiki.gg/wiki/Server) describes the save behavior of exit.
 - **Factorio** uses [headless multiplayer](https://wiki.factorio.com/Multiplayer) from the Windows game distribution. The catalogue’s game ID 427520 does not grant access. The adapter selects an existing archive, supplies [explicit config, bind and settings arguments](https://wiki.factorio.com/Command_line_parameters), sets the [write directory](https://forums.factorio.com/viewtopic.php?t=49550) to the isolated copy and requests [clean server termination](https://wiki.factorio.com/Console). Use a clean portable tree without player login data. Generated launch settings in the separate data folder are rebuilt on each start.
 - **Vintage Story** uses [startup overrides](https://wiki.vintagestory.at/Server_startup_parameters) for the data folder, listener and [world configuration](https://wiki.vintagestory.at/Server_Config). Verify runtime requirements and operating instructions in the [dedicated server guide](https://wiki.vintagestory.at/Guide%3ADedicated_Server).
 
