@@ -53,6 +53,37 @@ function fixture(t, id) {
   return { cwd, data, d, server, run: () => launch(options, d), options };
 }
 
+test('only an unexpected Eco exit 1000 suggests a possible canceled sign-in', async t => {
+  const home=path.dirname(fixture(t,'eco').cwd);
+  const supervisor=require('../engine/supervisor');
+  let exit;
+  t.mock.method(supervisor,'createSupervisor',({onExit})=>{
+    exit=onExit;
+    return {status:()=>({running:false}),shutdown:async()=>{}};
+  });
+  const file=require.resolve('../engine/manager'),prior=require.cache[file];
+  delete require.cache[file];
+  let createManager;
+  try { ({createManager}=require(file)); }
+  finally { if(prior)require.cache[file]=prior; else delete require.cache[file]; }
+  const records=[];
+  const m=await createManager({home,timers:false,read:()=>null,write:data=>records.push(data.events[0])});
+  const add=(game,port)=>m.act({action:'create',game,name:'Test '+game,world:'Fixture',port,slots:4});
+  try {
+    const eco=await add('eco',31100), other=await add('factorio',31110);
+    exit(eco.id,{expected:true,code:1000});
+    exit(other.id,{expected:false,code:1000});
+    exit(eco.id,{expected:false,code:1});
+    exit(eco.id,{expected:false,code:1000,message:'private console value'});
+  } finally { await m.close(); }
+  const exits=records.filter(row=>row.action==='exit');
+  assert.equal(exits.length,3);
+  for(const row of exits.slice(0,2))assert.equal(row.note,'Unexpected exit. Check the console before starting again.');
+  assert.equal(exits[2].result,'failed');
+  assert.match(exits[2].note,/Eco exited with code 1000.*sign-in may have been canceled/);
+  assert.doesNotMatch(JSON.stringify(exits),/private console value/);
+});
+
 test('exact catalogue identity and Windows-only commands, no executable chosen by a profile edit', t => {
   const catalogue = require('../engine/builtins.json');
   assert.deepEqual(definitions.map(d => d.id).sort(), Object.keys(assets).sort());
