@@ -8,7 +8,7 @@ const { constants, createWriteStream } = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
-const { markStock, distribute } = require('./storage');
+const { markStock, adoptImportStage } = require('./storage');
 
 class ImportError extends Error {
   constructor(message) { super(message); this.expose = true; }
@@ -119,6 +119,8 @@ const setup = new Map([
   ['BT', [1026340, ['config_player.xml', 'serversettings.xml', 'nodegsc-saves/Multiplayer/'],
     'Prepare config_player.xml, private serversettings.xml and the nodegsc-saves/Multiplayer folder.']],
   ['CoreKeeper', [1963720, ['keeper/'], 'Create a private keeper folder in the selected Core Keeper server directory.']],
+  ['SDK2013', [244310, ['mod_hl2mp/gameinfo.txt', 'mod_hl2mp/bin/server.dll', 'mod_hl2mp/maps/'],
+    'Add the 32-bit mod_hl2mp gameinfo.txt, server DLL and BSP maps. The base SDK download alone cannot start this profile.']],
   ['SCPSL', [996560, ['hoster_policy.txt', 'AppData/'], 'Complete the LocalAdmin setup. Check hoster_policy.txt and the local AppData folder for the selected port.']],
   ['Windrose', [4129620, ['R5/ServerDescription.json'], 'Prepare R5/ServerDescription.json with a private password and both proxy addresses on loopback.']],
   ['Riftbreaker', [4114030, ['bin/config.cfg'], 'Prepare bin/config.cfg in the dedicated server folder before importing.']],
@@ -198,7 +200,8 @@ async function stageImport({ root, folder, profile, progress, validate, branch }
     await tree.unchanged();
     await emptyTarget(target, fallback);
     notify('Installing the verified copy.');
-    return await distribute(stage, target, { profile: id });
+    check(sameFile(identity, await stat(stage)), 'The import staging directory changed.');
+    return await adoptImportStage(stage, target, id, identity);
   } finally {
     check(path.dirname(stage) === parent && path.basename(stage).startsWith('.lwc-install-') &&
       await local(stage) === stage && sameFile(identity, await stat(stage)),

@@ -144,6 +144,8 @@ test('Blackwake uses dedicated Unity batch mode, private TDM options and adjacen
 
 test('Blackwake accepts only the literal IPv4 loopback setting when useIp is supplied', t => {
   const f = fixture(t, 'bw');
+  assert.match(f.def.description, /game and Steam query UDP on all interfaces/);
+  assert.match(f.def.description, /stop ended in a crash/);
   const normal = f.spec();
   const local = blackwake + '\nuseIp=127.0.0.1';
   f.write('Server.cfg', local);

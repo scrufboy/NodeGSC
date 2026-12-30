@@ -62,7 +62,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Avorion | `AVORION` | SteamCMD | Tested locally, unlisted galaxy |
 | Barotrauma | `BT` | Local import | Tested locally, private lobby only |
 | Beasts of Bermuda | `BoB` | SteamCMD | Experimental |
-| Blackwake | `BW` | Local import | Experimental, launch failed, access file initialization failed |
+| Blackwake | `BW` | Local import | Experimental, partial test, game and query bound on all interfaces and Unity crashed during shutdown |
 | Brink | `Brink` | Local import | Experimental |
 | Call of Duty: Black Ops III | `CodBo3` | Local import | Experimental |
 | Conan Exiles | `CE` | SteamCMD | Experimental |

@@ -466,13 +466,27 @@ function isInstallStage(root) {
   return /^\.lwc-install-[a-z0-9_-]+$/i.test(path.basename(root));
 }
 
-// Only the installer owns a disposable Steam stage. A fresh whole-game
-// install can move that tree instead of copying its payload. Imports and
-// ordinary distribution must keep their source and still use distribute().
+// Consume only a fresh private copy. Ordinary distribution preserves its source.
 async function adoptSteamStage(stage, root, profile, { progress } = {}) {
   const def = [...require('./games').profiles,...require('./plugin-games').definitions].find(p => p.id === profile);
   check(def?.storage === 'installation' && !def.manual && def.appId,
     'A whole-installation Steam profile is required.');
+  return publishStage(stage, root, profile, progress);
+}
+
+// Importers own a private sibling directory created with mkdtemp. Never move
+// the selected folder. Pin that temporary directory through the transition.
+async function adoptImportStage(stage, root, profile, identity) {
+  const def = [...require('./games').profiles,...require('./plugin-games').definitions].find(p => p.id === profile);
+  check(def?.storage === 'installation' && (def.manual === true ||
+    (profile === 'nucleardawn' && def.appId === 111710 && def.folderFallback === true)),
+    'A folder import profile is required.');
+  check(identity?.isDirectory?.() && typeof identity.ino === 'bigint' && typeof identity.dev === 'bigint',
+    'Missing import stage identity.');
+  return publishStage(stage, root, profile, undefined, identity);
+}
+
+async function publishStage(stage, root, profile, progress, identity) {
   const from = await offline(stage);
   const to = await offline(root);
   check(isInstallStage(from) && !isInstallStage(to) && path.dirname(from) === path.dirname(to),
@@ -482,6 +496,10 @@ async function adoptSteamStage(stage, root, profile, { progress } = {}) {
   const sourceId = await inspect(source);
   const targetId = await inspect(path.join(to, 'game'));
   const sameDirectory = (a, b) => a.isDirectory() && b.isDirectory() && a.dev === b.dev && a.ino === b.ino;
+  const checkStage = async () => {
+    if (identity) check(sameDirectory(identity, await inspect(from)), 'Import stage changed.');
+  };
+  await checkStage();
   async function vacant(target) {
     await rootPath(to);
     check(sameDirectory(targetId, await inspect(target)) && !(await fs.readdir(target)).length,
@@ -493,6 +511,7 @@ async function adoptSteamStage(stage, root, profile, { progress } = {}) {
   return replaceTree(to, 'game', async (target, next) => {
     await vacant(target);
     await offline(from);
+    await checkStage();
     check(sameDirectory(sourceId, await inspect(source)), 'Installation stage changed.');
     await fs.rmdir(next); // Only the empty directory just created by replaceTree.
     await renameTree(to, source, next);
@@ -580,4 +599,4 @@ async function distribute(sourceRoot, targetRoot, { profile } = {}) {
   });
 }
 
-module.exports = { backup, listBackups, restore, markStock, distribute, adoptSteamStage };
+module.exports = { backup, listBackups, restore, markStock, distribute, adoptSteamStage, adoptImportStage };

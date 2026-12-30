@@ -4,7 +4,7 @@ Check [game compatibility](Compatibility.md) for the latest results before choos
 
 ## Windows checks on 2026-12-30
 
-Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **62 profiles still need a first live server trial.** Of those, 44 require a prepared folder and 18 use SteamCMD. The two groups include 50 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 33 local passes, 2 failed and 2 partial trials.
+Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **62 profiles still need a first live server trial.** Of those, 44 require a prepared folder and 18 use SteamCMD. The two groups include 50 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 33 local passes, 1 failed and 3 partial trials.
 
 The Steam build column records anonymous branch lookups for all 84 entries with a Steam ID. It uses `public` except for the `latest_experimental` edition of 7 Days to Die. A folder import can have a Steam ID without supporting automated installation. A build number does not confirm access to the files or a successful launch.
 
@@ -42,7 +42,7 @@ These are folder imports. Verify each publisher’s instructions and permission 
 ### Additional Windows downloads
 
 - SteamCMD supplied the expected launcher and the manager built a launch plan for Avorion, Eco, Enshrouded, Rust, Beasts of Bermuda, Arma Reforger, Ground Branch, Astro Colony, Cubic Odyssey, Outlaws of the Old West, Insurgency Sandstorm, Mordhau and Squad 44. See the compatibility table for actual launch results. Eco failed during online authentication.
-- Direct Steam downloads supplied the Windows executables for Blackwake, Echoes of Elysium, Plains of Pain, Longvinter and The Forest. They still need game-specific settings. The Forest also needs an account token and a prepared save for this profile. Never copy a token into a report.
+- Direct Steam downloads supplied the Windows executables for Blackwake, Echoes of Elysium, Plains of Pain, Longvinter and The Forest. Blackwake started after access file initialization, then crashed during shutdown. The other games still need game-specific settings. The Forest also needs an account token and a prepared save for this profile. Never copy a token into a report.
 - Nuclear Dawn required separate Windows, content and runtime downloads. The Windows server folder passed import and a local map trial. Risk of Rain 2 still has an empty public depot.
 
 ### Folder checks and unavailable downloads
@@ -206,7 +206,7 @@ Check the requested interface on every game, query, beacon and discovery socket.
 | Profile | Acquire | Steam build | Ports | Specific checks | Stop |
 | --- | --- | --- | --- | --- | --- |
 | `CSGO` Counter-Strike: Global Offensive | Folder `srcds.exe` | 12426148 | 27015–27016 TCP + UDP | Import the original CS:GO SRCDS with compatible legacy assets. Confirm `de_dust2`, LAN mode, loopback and a private join password. | quit |
-| `SDK2013` Source SDK Base 2013 | Folder `srcds.exe` | 27428179 | 27015–27016 TCP + UDP | Prepare 32-bit `mod_hl2mp`. Use the installed BSP basename as World. Confirm that exact map, LAN mode and loopback. | quit |
+| `SDK2013` Source SDK Base 2013 | Folder `srcds.exe` | 27428179 | 27015–27016 TCP + UDP | The base tool download lacked the required mod. Prepare 32-bit `mod_hl2mp` with its DLL and maps. Use the installed BSP basename as World. Confirm that exact map, LAN mode and loopback. | quit |
 | `INSS` Insurgency: Sandstorm | SteamCMD `581330` | 27218373 | 27102–27103 UDP | Retest private console shutdown on Farmhouse Checkpoint. Restrict the wildcard query and auxiliary UDP sockets. | Ctrl+C |
 | `MORDHAU` Mordhau | SteamCMD `629800` | 16147292 | 7777–7779 UDP | Load `FFA_ThePit` on loopback. Verify query +1, beacon +2 and native `Game.ini` capacity. The slot field is a label. | Ctrl+C |
 | `PS` Post Scriptum (Squad 44) | SteamCMD `746200` | 21989442 | 10027–10029 TCP + UDP | Check the Squad 44 rotation and loopback game plus both query sockets. Verify configured capacity against the native result. | Ctrl+C |
@@ -242,7 +242,7 @@ Use the native application window and confirm it is associated with the exact la
 
 | Profile | Acquire | Steam build | Ports | Specific checks | Stop |
 | --- | --- | --- | --- | --- | --- |
-| `BW` Blackwake | Folder `BlackwakeServer.exe` | 5059939 | 25001–25002 TCP + UDP | Use batch mode and hidden team deathmatch in `Server.cfg`. Choose 16 or 32 slots and verify the Steam port at +1. | PID-only close |
+| `BW` Blackwake | Folder `BlackwakeServer.exe` | 5059939 | 25001–25002 TCP + UDP | Isolate the host. Use passworded hidden team deathmatch and 16 or 32 slots. Both gameplay and Steam query bound on all interfaces. Retest a clean stop after startup. | PID-only close |
 | `Brink` Brink | Folder `brink.exe` | 66398 | 27015–27017 TCP + UDP | Import the 32-bit dedicated server and `base/nodegsc-private.cfg`. Load Aquarium Objective. Check for public listing and isolate before launch. | Window |
 | `CodBo3` Call of Duty: Black Ops III | Folder `BlackOps3_UnrankedDedicatedServer.exe` | 4500243 | 27017–27018 TCP + UDP | Import only the prepared UnrankedServer tree. Confirm private team deathmatch on playlist 1 and check listing exposure. | Window |
 | `TF` The Forest | Folder `TheForestDedicatedServer.exe` | 3488796 | 27015–27017 TCP + UDP | Require the local configuration and continue slot 1. Save in game and wait for writes to finish before requesting close. Verify the slot after recovery. | Window |

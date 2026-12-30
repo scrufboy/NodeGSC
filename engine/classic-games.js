@@ -23,7 +23,7 @@ function define(code, appId, file, defaultPort, defaultSlots, maxSlots, queryOff
 
 const definitions = Object.freeze([
   define('BW', 423410, 'BlackwakeServer.exe', 25001, 16, 32, 1, 2,
-    'Import Blackwake with hidden TDM and a password in Server.cfg. Use useIp=127.0.0.1 to request loopback. Steam port is +1. Match 16 or 32 slots.'),
+    'Blackwake bound game and Steam query UDP on all interfaces despite useIp=127.0.0.1. Isolate the host before launch. Use hidden TDM and a password in Server.cfg, 16 or 32 slots and adjacent ports. The last stop ended in a crash.'),
   define('Brink', 72780, 'brink.exe', 27015, 16, 16, 1, 3,
     'Import 32-bit Brink Dedicated Server with base/nodegsc-private.cfg. Objective on Aquarium. May list publicly.'),
   define('CodBo3', 545990, 'BlackOps3_UnrankedDedicatedServer.exe', 27017, 12, 18, 0, 2,

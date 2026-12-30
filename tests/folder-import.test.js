@@ -56,11 +56,11 @@ async function refused(input, pattern = /./) {
   });
 }
 
-test('six unprepared Windows server folders report specific missing setup before staging',async t=>{
+test('seven unprepared Windows server folders report specific missing setup before staging',async t=>{
   const { input, clean, reports }=await fixture(t);
   for(const [code, key] of [
     ['Automobilista2','server.cfg'], ['BT','config_player.xml'], ['CoreKeeper','keeper'],
-    ['SCPSL','hoster_policy.txt'], ['Windrose','R5/ServerDescription.json'], ['Riftbreaker','bin/config.cfg']
+    ['SDK2013','mod_hl2mp'], ['SCPSL','hoster_policy.txt'], ['Windrose','R5/ServerDescription.json'], ['Riftbreaker','bin/config.cfg']
   ]) {
     const game=games.profiles.find(g=>g.code===code);
     assert.ok(game?.manual,code);
@@ -82,11 +82,12 @@ test('a staged import never follows a linked setup directory',async t=>{
 
 test('the asynchronous validator sees only the verified stage and import preserves the entire relative tree', async t => {
   const { root, game, folder, home, input, reports } = await fixture(t);
-  let seen = false;
+  let seen = false, stagedFile;
   const payload = Buffer.alloc(300000, 0x35);
   await fs.writeFile(path.join(folder, 'world.bin'), payload);
   const result = await importFolder({ ...input, validate: async (destination, row) => {
     seen = true;
+    stagedFile = await fs.stat(path.join(destination, 'world.bin'), { bigint: true });
     assert.equal(row, profile);
     assert.equal(path.dirname(path.dirname(destination)), home);
     assert.match(path.basename(path.dirname(destination)), /^\.lwc-install-/);
@@ -96,6 +97,11 @@ test('the asynchronous validator sees only the verified stage and import preserv
     return true;
   } });
   assert.equal(seen, true);
+  // The private copy is promoted in place. The selected original stays independent.
+  const installed = await fs.stat(path.join(game, 'world.bin'), { bigint: true });
+  assert.equal(installed.ino, stagedFile.ino);
+  assert.equal(installed.dev, stagedFile.dev);
+  assert.notEqual(installed.ino, (await fs.stat(path.join(folder, 'world.bin'), { bigint: true })).ino);
   assert.equal(result.files, 4);
   assert.equal(result.size, payload.length + Buffer.byteLength('custominert test fixture'));
   assert.deepEqual(await fs.readFile(path.join(game, 'world.bin')), payload);
@@ -159,6 +165,22 @@ test('refuses overlaps, active locks, manager metadata, shared files and junctio
   await refused(input, /links/);
   await refused({ ...input, folder: alias }, /links/);
   await fs.unlink(alias);
+  await clean();
+});
+
+test('import promotion refuses an unrelated stage identity and Steam-only games', async t => {
+  const {home, root, clean} = await fixture(t);
+  const stage = await fs.mkdtemp(path.join(home, '.lwc-install-'));
+  const game = path.join(stage, 'game');
+  await fs.mkdir(game);
+  await fs.writeFile(path.join(game, 'server.exe'), 'fixture');
+  await storage.markStock(stage, {profile:profile.id});
+  const wrong = await fs.stat(root, {bigint:true});
+  await assert.rejects(storage.adoptImportStage(stage, root, profile.id, wrong), /stage changed/);
+  await assert.rejects(storage.adoptImportStage(stage, root, profile.id), /identity/);
+  await assert.rejects(storage.adoptImportStage(stage, root, 'eco', wrong), /profile/);
+  assert.equal(await text(path.join(game,'server.exe')), 'fixture');
+  await fs.rm(stage, { recursive:true });
   await clean();
 });
 
