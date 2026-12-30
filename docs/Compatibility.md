@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **13 profiles passed isolated Windows tests on 12 distinct adapters.** The remaining 86 are experimental. Multiplayer joins have not been verified. There are 52 prepared-folder imports and 47 SteamCMD profiles, counting editions separately.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **14 profiles passed isolated Windows tests on 13 distinct adapters.** The remaining 85 are experimental. Multiplayer joins have not been verified. There are 52 prepared-folder imports and 47 SteamCMD profiles, counting editions separately.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -16,6 +16,7 @@ The **Capability to review** filter distinguishes launch failures, partial tests
 - [Garry’s Mod](Source-games.md) passed two launches, shutdown, a 2,382-file backup and restore, and a separate console player-count test. Its UDP query did not answer.
 - [Project Zomboid](Zomboid-verification.md) passed two starts on Build 42.23.0 with **Local only · this PC** selected. The 78-file backup restored the test world and both sessions saved and quit cleanly. Both entries use one runtime. Steam hosting and player joins remain experimental.
 - [All seven GoldSrc profiles](HLDS.md) loaded their assigned maps on loopback and stopped cleanly. The six failed first launches were retested on fresh installations. The private Windows console reader also returned the correct empty count on Condition Zero. The network query did not answer.
+- [Vintage Story](Dedicated-games.md) passed local TCP and UDP checks, a 9,846-file backup and recovery, and a second launch from the restored world. Authentication and client joins remain untested.
 - [Terraria](Dedicated-games.md) generated two worlds, stopped cleanly and recovered a test world. The Windows server opened wildcard sockets despite its IP setting. Relaunch and private networking remain unverified.
 - Synthetic storage tests cover every catalogue row. They recover the selected scope for 91 whole installations, four data folders and one Unturned Servers folder. Three games with external saves explicitly refuse managed recovery.
 - [Seven profiles require an operator](Attended-games.md). Save and exit in the game window. These profiles have no scheduled restart or unattended startup. Three have external saves and require independent backups.
@@ -133,7 +134,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Unturned | `UNT` | Unturned LAN | Tested locally |
 | Valheim | `Valheim` | Valheim Steam | Tested locally |
 | Valheim (Crossplay) | `ValheimCrossplay` | Valheim PlayFab | Tested locally |
-| Vintage Story | `VTS` | Local import | Experimental |
+| Vintage Story | `VTS` | Local import | Tested locally |
 | Voyagers of Nera | `VoyagersOfNera` | Local import | Experimental |
 | Windrose | `Windrose` | Local import | Experimental |
 | Zombie Panic! Source | `ZPS` | SteamCMD | Experimental |

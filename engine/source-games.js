@@ -20,6 +20,7 @@ function define(code, expected, gameDir, map, slots, maxSlots, options = {}) {
   if (code === 'GMOD') required.push('garrysmod/gamemodes/sandbox/gamemode/init.lua');
   return Object.freeze({
     id: code.toLowerCase(), code, name, appId, gameDir, map,
+    nativeSourceConsole: ['CSS','DODS','HL2DM'].includes(code),
     family: gold ? 'goldsrc' : 'source', arch: options.bin ? 'x64' : 'ia32',
     defaultPort: 27015, defaultSlots: slots, maxSlots, queryOffset: 0,
     passwordLabel: 'Join password', slotMode: code === 'L4D2' ? 'display' : 'launch',

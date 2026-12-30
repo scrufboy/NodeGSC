@@ -51,6 +51,12 @@ The two Team Fortress 2 options use different binaries and library directories. 
 
 Source SDK Base 2013 uses a [separate manually prepared mod_hl2mp profile](Strategy-games.md). Its [base server depot](https://steamdb.info/depot/244311/) alone lacks a verified playable stock map. That profile is separate from the 18 fixed Windows definitions above.
 
+## Private Source consoles
+
+Half-Life 2 Deathmatch, Day of Defeat Source and Counter-Strike Source can move their console after launch. A command sent to the initial terminal may never reach the server. Node GSC verifies the attached process, instance lock and Windows console before asking that console to quit. If verification fails, the server stays under supervision. A process ID or a successful SteamCMD install alone does not establish readiness.
+
+The dashboard uses private status responses only for display. Empty-only scheduled restarts still require a fresh matching network query. A reply for a different map or game, or a capacity or port mismatch, cannot establish that the server is empty.
+
 ## GoldSrc profiles
 
 All seven use [App 90](https://steamdb.info/app/90/depots/) and [hlds.exe](https://steamdb.info/depot/5/). Select the mod before updating. For example, Valve’s [Condition Zero guidance](https://www.mail-archive.com/hlds%40list.valvesoftware.com/msg51475.html) uses `+app_set_config 90 mod czero`. SteamCMD must use the selected directory token again on updates. The same app ID alone cannot identify the game.

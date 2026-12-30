@@ -159,7 +159,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   async function start(id, {
     file, args = [], cwd, lockRoot = cwd, env = {}, stopLine, stopSignal,
-    timeoutMs = 30000, redact = [], crossplay = false, zomboid = false, requestStop, gmod, goldsrc, launcherJob,
+    timeoutMs = 30000, redact = [], crossplay = false, zomboid = false, requestStop, gmod, goldsrc, srcds, launcherJob,
   }) {
     if (closing) throw new Error('The supervisor is shutting down.');
     if (active.has(id)) throw new Error('Server already running.');
@@ -208,20 +208,23 @@ function createSupervisor({ onExit = () => {} } = {}) {
       lock.release();
       throw new Error('Unable to launch the server executable.');
     }
-    // HLDS detaches its console after initialization. Never route its stop
+    // These servers detach their consoles after startup. Never route a stop
     // through generic keyboard input, a title match or the desktop.
     let readPlayers;
-    if(privateQuit && goldsrc===true){
-      readPlayers=(map,slots)=>lock.owns()
-        ? require('./hlds-close').readHldsPlayers(child.pid,file,lockRoot,id,map,slots)
-        : null;
+    if(privateQuit && (goldsrc===true || srcds)){
+      readPlayers=(map,slots)=>{
+        if(!lock.owns())return null;
+        if(srcds)return require('./srcds-status').readSrcdsPlayers(child.pid,file,lockRoot,id,srcds);
+        return require('./hlds-close').readHldsPlayers(child.pid,file,lockRoot,id,map,slots);
+      };
       requestStop=async pid=>{
         // A read and a quit must never attach at the same time. No new read
         // may begin once the stop promise has been assigned.
         if(entry.probe)await entry.probe;
         const current=active.get(id);
         if(current?.child!==child||pid!==child.pid||!lock.owns())throw Error('Server process changed.');
-        return require('./hlds-close').requestHldsClose(pid,file,lockRoot,id);
+        const helper=require('./hlds-close');
+        return (srcds?helper.requestSrcdsClose:helper.requestHldsClose)(pid,file,lockRoot,id);
       };
     }
     const previous = history.get(id);
@@ -405,7 +408,7 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   return {
     start, stop, status, send, shutdown, sampleUsage,
-    async hldsPlayers(id,pid,map,slots) {
+    async consolePlayers(id,pid,map,slots) {
       const e=active.get(id);
       const valid=()=>e && active.get(id)===e && !e.stopping && !closing && e.child.pid===pid && e.readPlayers;
       if(!valid())return null;

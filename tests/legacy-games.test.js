@@ -144,6 +144,34 @@ for (const d of definitions) {
   });
 }
 
+test('Risk of Rain 2 refuses a folder import even when a client layout carries server labels', async t => {
+  const { importFolder } = require('../engine/folder-import');
+  const profile = require('../engine/games').profiles.find(p => p.id === 'ror2');
+  assert.equal(profile.appId, 1180760);
+  assert.ok(!profile.manual);
+  const opts = fixture(t, find('ROR2'));
+  // These are inert files. Preparing the launch plan only seeds a matching
+  // server.cfg. Neither the filenames nor editable metadata establish origin.
+  launch(opts, profile);
+  const { cwd: folder } = opts;
+  put(path.join(folder, 'Risk of Rain 2_Data/Config/server_startup.cfg'));
+  put(path.join(folder, 'Risk of Rain 2_Data/boot.config'), 'headless=\r\n');
+  put(path.join(folder, 'steam_appid.txt'), '1180760');
+  put(path.join(folder, 'steamapps/appmanifest_1180760.acf'),
+    '"AppState" { "appid" "1180760" "StateFlags" "4" "buildid" "20759278" }');
+  const root = path.join(path.dirname(folder), 'empty-instance');
+  fs.mkdirSync(path.join(root, 'game'), {recursive:true});
+  fs.mkdirSync(path.join(root, 'data'));
+  let checked = false;
+  await assert.rejects(importFolder({
+    root, folder, profile,
+    validate() { checked = true; return true; },
+  }), /supported local game profile/);
+  assert.equal(checked, false);
+  assert.deepEqual(fs.readdirSync(path.join(root, 'game')), []);
+  assert.deepEqual(fs.readdirSync(path.join(root, 'data')), []);
+});
+
 test('Risk of Rain 2 seeds a fixed private configuration and preserves all different content', t => {
   const d = find('ROR2');
   const opts = fixture(t, d);

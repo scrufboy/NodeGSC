@@ -1,6 +1,6 @@
 # Windows dedicated servers
 
-These experimental profiles run the Windows server executable directly. Fixture tests cover file checks, launch arguments, configuration and stop requests. They do not verify a live game, client join, transfer of an existing world or restore. Check a disposable world through a full save, stop and restore before depending on a profile.
+These profiles run the Windows server executable directly. See [live test results](Compatibility.md) for the specific modes tested. Fixture tests cover file checks, launch arguments, configuration and stop requests. They do not verify a live game, client join, transfer of an existing world or restore. Check a disposable world through a full save, stop and restore before depending on a profile.
 
 Use a separate, trusted copy for each instance. Windows private consoles require the manager’s ConPTY support. A request to quit is only the first step. The supervisor waits for a successful process exit and checks ownership before creating an offline backup. If a server fails to stop, inspect its console and keep the instance in place.
 
@@ -41,7 +41,11 @@ A 22-file snapshot and a 13,619,917-byte ZIP were created after shutdown. Restor
 3. Select a new world and a free port. The [server arguments](https://wiki.vintagestory.at/Server_startup_parameters) point at `NodeGSCData`, bind to `127.0.0.1`, and enable the whitelist and player authentication. Advertising and automatic port forwarding are disabled. Keep [startup commands](https://wiki.vintagestory.at/Server_Config) empty and mod searches confined to the bundled `Mods` and `NodeGSCData/Mods` folders. Review imported files before launch. Mods can execute code.
 4. Stop through the manager and wait for exit before copying or restoring. Keep the `.vcdbs` database together with any `-wal` and `-shm` files. Treat backups as private because they contain the full installation, including configuration, player records, logs and any local runtime.
 
-The Windows trial used server 1.22.8 and a private .NET runtime 10.0.16. The manager imported 9,825 files, observed TCP and UDP listeners on loopback at the selected port, and confirmed a clean `/stop`. An outbound TCP connection to port 443 was also observed. No client joined or signed in.
+**Windows recovery trial.** The test used server 1.22.8 and a private .NET runtime 10.0.16. The manager imported 9,825 files. An initial check treated an outbound TCP connection to port 443 as a listener and stopped the test cleanly. A second check separated established connections from listening sockets. Both TCP and UDP listeners used `127.0.0.1` on the selected port. No client joined or signed in.
+
+After `/stop`, the manager backed up 9,846 files totaling 399,041,863 bytes and verified a 101,857,189-byte ZIP. The test moved the entire synthetic save folder aside inside the instance, restored the snapshot and compared SHA-256 hashes of the database and both SQLite companion files. Each matched in the restored folder and in the safety snapshot. The restored server reopened both loopback listeners and exited with code 0 after `/stop`.
+
+**Follow-up launch.** The initial adapter supplied `ModPaths` on every start, which appended duplicate local entries. The revised adapter checks existing paths and lets the game supply its defaults. A further launch of the same restored instance left the existing path list unchanged. It loaded the save, reported that the dedicated server was running, and listened on loopback over TCP and UDP. `/stop` saved an 11,194,368-byte database, returned exit code 0 and released the instance lock. A read-only SQLite `PRAGMA quick_check` returned `ok`. This follow-up tested the revised launch and save behavior. The backup and restore measurements above came from the earlier run.
 
 ### Steam installations
 

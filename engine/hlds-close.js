@@ -1,6 +1,6 @@
 'use strict';
 
-// HLDS opens its own Windows console after launch. Never send input to the
+// HLDS and selected SRCDS builds open a new Windows console. Never send input to the
 // foreground window or infer ownership from a process name alone.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -114,7 +114,7 @@ $child=Get-Process -Id ([int]$request.pid)
 $owner=Get-Process -Id ([int]$request.owner)
 $null=$child.Handle
 $started=([DateTimeOffset]$child.StartTime).ToUnixTimeMilliseconds()
-if ($child.ProcessName -ine 'hlds' -or $child.Path -ine $request.exe -or
+if ($request.image -cnotin @('hlds','srcds') -or $child.ProcessName -ine $request.image -or $child.Path -ine $request.exe -or
     $child.SessionId -ne $owner.SessionId -or $child.StartTime -lt $owner.StartTime -or
     $started -lt ($request.created - 1000) -or $started -gt ($request.created + 30000)) {exit 1}
 if ($request.action -ceq 'read') {
@@ -150,7 +150,8 @@ async function consoleAction(pid, exe, lockRoot, id, operation) {
       pid < 0x7fffffff && pid !== process.pid && typeof id === 'string' && uuid.test(id));
     check(path.basename(local(lockRoot)) === id && path.basename(path.dirname(lockRoot)) === 'instances');
     const game = local(path.join(lockRoot, 'game'));
-    check(exe === path.join(game, 'hlds.exe'));
+    const image = operation.srcds === true ? 'srcds' : 'hlds';
+    check(exe === path.join(game, image + '.exe'));
     regular(exe);
     const file = path.join(lockRoot, '.lwc-process.lock');
     check(regular(file).size <= 2048);
@@ -166,7 +167,7 @@ async function consoleAction(pid, exe, lockRoot, id, operation) {
     const root = local(process.env.SystemRoot);
     const ps = path.join(root, 'System32/WindowsPowerShell/v1.0/powershell.exe');
     check(fs.lstatSync(ps).isFile() && !path.relative(ps, fs.realpathSync.native(ps)));
-    const input = { pid, owner: process.pid, created, exe, file, raw, ...operation };
+    const input = { pid, owner: process.pid, created, exe, file, raw, image, ...operation };
     const args = ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',
       Buffer.from(script, 'utf16le').toString('base64')];
     const options = {
@@ -185,7 +186,7 @@ async function consoleAction(pid, exe, lockRoot, id, operation) {
     }
     check(output.trim() === 'delivered');
   } catch {
-    throw Error('Unable to verify the dedicated HLDS console. No forced termination.');
+    throw Error('Unable to verify the dedicated ' + (operation.srcds?'SRCDS':'HLDS') + ' console. No forced termination.');
   }
 }
 
@@ -200,4 +201,8 @@ async function readHldsPlayers(pid, exe, lockRoot, id, map, slots) {
   catch { return null; }
 }
 
-module.exports = { requestHldsClose, readHldsPlayers };
+function requestSrcdsClose(pid, exe, lockRoot, id) {
+  return consoleAction(pid, exe, lockRoot, id, { action:'quit', srcds:true });
+}
+
+module.exports = { requestHldsClose, readHldsPlayers, requestSrcdsClose };

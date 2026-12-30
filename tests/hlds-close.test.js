@@ -97,6 +97,23 @@ test('delivery is a single bounded command with literal credentials-free input a
   assert.doesNotMatch(script, /SendKeys|TerminateProcess|Stop-Process|\.Kill\(|taskkill|Invoke-Expression|O'Brien/i);
 });
 
+test('SRCDS stop requires an exact dedicated image, attached lock and explicit quit action',windows,async t=>{
+  const f=fixture(t);
+  const {requestSrcdsClose}=require('../engine/hlds-close');
+  const exe=path.join(f.dir,'game','srcds.exe');
+  fs.writeFileSync(exe,'synthetic');
+  const calls=t.mock.method(cp,'execFile',(file,args,options,cb)=>cb(null,'delivered'));
+  await assert.rejects(requestSrcdsClose(f.pid,f.exe,f.dir,f.id),/SRCDS/);
+  await assert.rejects(requestHldsClose(f.pid,exe,f.dir,f.id),/HLDS/);
+  assert.equal(calls.mock.callCount(),0);
+  await requestSrcdsClose(f.pid,exe,f.dir,f.id);
+  assert.equal(calls.mock.callCount(),1);
+  const req=JSON.parse(Buffer.from(calls.mock.calls[0].arguments[2].env.GSC_HLDS,'base64'));
+  assert.equal(req.image,'srcds');
+  assert.equal(req.action,'quit');
+  assert.equal(req.exe,exe);
+});
+
 test('read-only HLDS status keeps missing, malformed or stale counts unknown', windows,async t=>{
   const f=fixture(t);
   const responses=['0\r\n','2','3','00','-1','0\n1','ignored',null];

@@ -3,6 +3,7 @@
 // Only a verified local launch may receive a tested badge. Never read these
 // results from imported plugin data or a server's stored configuration.
 const windows = new Map([
+  ['vts', [null, 'tested', 'Vintage Story 1.22.8 passed loopback TCP and UDP startup, save, quit, full restore and relaunch. No client joined.']],
   ['valheim', [896660, 'tested', 'The Steam adapter passed start, stop, save, restore and relaunch tests on the development PC. Multiplayer remains untested.']],
   ['valheim-crossplay', [896660, 'tested', 'PlayFab registered an unlisted lobby on Windows. Wait for Join details to get the active code. Client joins remain untested.']],
   ['unturned', [1110390, 'tested', 'PEI loaded on Windows. The local player query, clean Shutdown, backup and restore passed. LAN multiplayer joins remain untested.']],
