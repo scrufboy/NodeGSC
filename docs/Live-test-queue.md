@@ -4,7 +4,7 @@ Check [game compatibility](Compatibility.md) for the latest results before choos
 
 ## Windows checks on 2026-12-30
 
-Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **69 profiles still need a first live server trial.** Of those, 47 require a prepared folder and 22 use SteamCMD. The two groups include 57 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 29 local passes, 1 failed and 0 partial trials.
+Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **67 profiles still need a first live server trial.** Of those, 47 require a prepared folder and 20 use SteamCMD. The two groups include 55 entries with verified Steam build IDs and 12 without an app ID. The compatibility table separately records 31 local passes, 1 failed and 0 partial trials.
 
 The Steam build column records anonymous branch lookups for all 84 entries with a Steam ID. It uses `public` except for the `latest_experimental` edition of 7 Days to Die. A folder import can have a Steam ID without supporting automated installation. A build number does not confirm access to the files or a successful launch.
 
@@ -14,7 +14,7 @@ Check the current public build, download size and required space for a second in
 
 1. **Risk of Rain 2** requires a working server depot. Check the public branch for missing content before reserving a trial. An empty SteamCMD download cannot run a server. For a complete build, verify the three sockets and whether Unity receives `quit`.
 2. **Zombie Panic! Source** passed a local launch and quit with active polling off. Keep player counts unknown and use a separate client to test password enforcement.
-3. **Nuclear Dawn** needs a complete dedicated folder. The anonymous download returned only support files during the Windows trial. Confirm `ndsrv.exe`, the 32-bit engine and game libraries and `downtown` before trying a private map.
+3. **Nuclear Dawn** passed a [dedicated folder trial](Source-games.md#nuclear-dawn). SteamCMD returned support files alone. Direct requests to Steam provided the engine and content. Test a password-protected client session on `downtown` next.
 
 Prefer an already prepared, licensed standalone Factorio copy with a small synthetic save when one is available. Keep relay, wildcard and public-listing candidates outside the loopback queue.
 

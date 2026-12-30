@@ -13,7 +13,7 @@ const MAX_LINE = 2048;
 const terminalStops=new Map([['CONPTY_EXIT','exit'],['CONPTY_SLASH_QUIT','/quit'],['CONPTY_SLASH_STOP','/stop'],['CONPTY_STOP','stop']]);
 const MAX_LINES = 200;
 const now = () => new Date().toISOString();
-const sensitive = /pass(?:word|phrase|wd)|credential|token|secret|api.?key|private.?key|authorization|bearer\s|webhooks?\/|cookie:|:\/\/[^/\s]+:[^/\s]+@/i;
+const sensitive = /pass(?:word|phrase|wd)|credential|token|secret|(?:join|lobby|invite)[\s_-]*(?:code|key)|api.?key|private.?key|authorization|bearer\s|webhooks?\/|cookie:|:\/\/[^/\s]+:[^/\s]+@/i;
 
 // Pass only basic host settings to a game. In particular don't inherit host
 // keys, database credentials, injected Node options or cloud/registry tokens.

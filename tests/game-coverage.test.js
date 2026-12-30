@@ -234,7 +234,10 @@ test('every Windows catalogue path handles a missing installation and an occupie
     const m=await createManager({home:path.join(root,String(index)),live:true,
       read:()=>null,write:()=>{},credentials:()=>null,timers:false});
     try{
-      const {id}=await m.act({action:'create',...form(game.id,game.defaultPort),slots:game.defaultSlots},'Desktop');
+      // Use a permitted test instance to reach the missing-install check.
+      // With permission off the network guard must reject even earlier.
+      const consent=game.id==='risingworld'?{allowRisingWorldNetwork:true}:{};
+      const {id}=await m.act({action:'create',...form(game.id,game.defaultPort),slots:game.defaultSlots,...consent},'Desktop');
       const matches=game.manual?/Import a trusted Windows dedicated server folder/:/Install the game files first/;
       await assert.rejects(m.act({action:'start',id},'Desktop'),matches,tag);
       const [server]=m.fleet().servers;

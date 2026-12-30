@@ -93,6 +93,8 @@ The anonymous Windows download of app 111710 reported success while providing on
 
 On 2026-12-30 a direct anonymous Steam request for the dedicated app recovered the shared Windows engine (17712), content (17711) and Steam runtime (1004). The engine supplied `ndsrv.exe`, `bin/engine.dll` and `nucleardawn/bin/server.dll`. The content supplied `nucleardawn/maps/downtown.bsp`. All eight Steam runtime files carried valid Valve signatures. Keep the client executables and `nucleardawn/bin/client.dll` out of the dedicated folder. These files stay on the host. Node GSC does not redistribute them.
 
+The desktop importer verified a 2,338-file dedicated subset. Starting it on a fresh instance loaded `downtown`. A private console query returned the expected hostname and loopback address with 0 of 16 players. The manager displayed that count even though the A2S network query was unavailable. The initial run opened two TCP and two UDP listeners, including UDP 27020, on loopback. One `quit` returned code zero in 9.6 seconds and released the process, lock and sockets. Other maps and client connections were not tested.
+
 ## GoldSrc profiles
 
 All seven use [App 90](https://steamdb.info/app/90/depots/) and [hlds.exe](https://steamdb.info/depot/5/). Select the mod before updating. For example, Valve’s [Condition Zero guidance](https://www.mail-archive.com/hlds%40list.valvesoftware.com/msg51475.html) uses `+app_set_config 90 mod czero`. SteamCMD must use the selected directory token again on updates. The same app ID alone cannot identify the game.

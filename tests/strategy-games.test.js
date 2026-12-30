@@ -158,7 +158,7 @@ test('Avorion keeps the selected galaxy below the installation and pins all four
 test('Reforger pins the first local configuration and refuses to replace edits', t => {
   const f = fixture(t, 'armareforger');
   const plan = f.spec();
-  assert.deepEqual(plan.args, ['-config', 'nodegsc-reforger.json', '-profile', f.file('nodegsc-profile'),
+  assert.deepEqual(plan.args, ['-config', f.file('nodegsc-reforger.json'), '-profile', f.file('nodegsc-profile'),
     '-backendLocalStorage', '-loadSessionSave', '-maxFPS', '60']);
   assert.equal(plan.stopSignal, 'CTRL_C_EVENT');
   assert.equal(plan.stopLine, undefined);

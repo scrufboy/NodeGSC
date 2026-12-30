@@ -10,13 +10,15 @@ The 94 mapped entries use existing server profiles. See the [live Windows result
 
 ## Windows server trials
 
-24 of 191 plugin entries have passed a local start and normal shutdown through their mapped server. These overlap the 99 bundled profiles. Both Project Zomboid entries select the same runtime. The client join path is untested. In the desktop app, select **Plugin details → Plugin tested locally** to find these entries.
+26 of 191 plugin entries have passed a local start and normal shutdown through their mapped server. These overlap the 99 bundled profiles. Both Project Zomboid entries select the same runtime. The client join path is untested. In the desktop app, select **Plugin details → Plugin tested locally** to find these entries.
 
 | Plugin | Observed locally |
 | --- | --- |
+| Arma Reforger | Build 26634883 accepted the absolute configuration path, created the game and registered the server. Game and query sockets used loopback UDP. Ctrl+C released the lock and sockets with exit code zero. The engine logged resource warnings. Session recovery and client joins remain unverified. |
 | Avorion | Build 27407071 connected to Steam and completed startup with listing disabled and four slots. UDP ports +2 and +3 used all interfaces. A repeat launch with the same galaxy ended with /stop, exit code zero and no held sockets. No client joined. |
 | Barotrauma | Build 27568457 started with a password, authentication required, listing off and UPnP off. UDP used all interfaces and TCP used loopback on the game port. One quit released the process and sockets. Campaign saves, client joins and the query port remain unverified. |
 | Bedrock Dedicated Server | Bedrock 1.26.66.1 initialized a world, signed in to NetherNet, accepted a loopback TCP connection and saved on stop with exit code zero. UDP 7551 bound on all interfaces. Gameplay UDP, client joins and recovery remain unverified. |
+| Nuclear Dawn | A dedicated folder with Steam content 17711, Windows engine 17712 and signed runtime 1004 loaded downtown. The manager reported 0 of 16 from console status. All listeners were on loopback, including UDP 27020. One quit released the lock and ports. Automatic download and client joins remain unverified. |
 | Rising World | Build 27483588 reached dedicated readiness and created a named world. UDP gameplay used loopback at base + 1. Steam initialization opened UDP sockets on all interfaces. One quit released the lock and listeners. All 15 world databases matched after restore. No client joined. |
 | Automobilista2 | Sports Play build 27532689 used only the loopback UDP game port. The restored settings matched the backup byte for byte. Both starts ended with Ctrl+C and exit code 0. |
 | Counter-Strike: 1.6 | de_dust2 loaded on loopback. The console reported 0 of 2 players. One quit released the game process, lock and ports. |

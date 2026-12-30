@@ -27,7 +27,7 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 ## Included in this beta
 
 - Follow the [live-test queue for all 99 profiles](docs/Live-test-queue.md). See [GoldSrc startup](docs/HLDS.md) for the first-launch fix and [Terraria networking notes](docs/Dedicated-games.md) before hosting.
-- 99 profiles use 98 launch adapters. 29 profiles on 28 distinct adapters passed local Windows checks. 70 are experimental. The two Project Zomboid entries share one runtime.
+- 99 profiles use 98 launch adapters. 31 profiles on 30 distinct adapters passed local Windows checks. 68 are experimental. The two Project Zomboid entries share one runtime.
 - [Seven attended profiles](docs/Attended-games.md) need a person at the game console. ASKA, Dragonhold and The Riftbreaker require separate backups of external saves.
 - GoldSrc checks legacy and modern player replies against the selected mod, map and capacity. Incomplete replies leave player counts unknown.
 - [GoldSrc](docs/HLDS.md) prepares the selected game’s ID on first launch. Console player counts are display-only. Restart protection requires a fresh network query matching the configured Source or GoldSrc server.

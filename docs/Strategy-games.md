@@ -26,6 +26,8 @@ See the [Windows depot](https://steamdb.info/depot/565062/), [shared content](ht
 
 ## Arma Reforger
 
+**Windows trial on build 26634883.** The game failed to open a relative configuration path. Node GSC now passes the absolute path to the checked file. The game validated the JSON, created the session and registered with its backend. Both UDP ports listened on loopback. Ctrl+C returned code zero and released the instance. Engine logs also reported resource loading errors. The test covered neither a client connection nor a resumed game.
+
 The first start creates `nodegsc-reforger.json` for Conflict on Everon, loopback gameplay and A2S, an unlisted server, no mods and 1–128 slots. The profile is rooted at `nodegsc-profile/`. The launcher requests local backend storage and session loading. Check the actual save point after shutdown. If settings differ on another start, the manager leaves the existing configuration intact and refuses the mismatch. Match the original name, ports and slots or prepare a new instance.
 
 See Bohemia’s [server settings](https://community.bohemia.net/wiki/Arma_Reforger%3AServer_Config) and [startup switches](https://community.bohemia.net/wiki/Arma_Reforger%3AStartup_Parameters?useskin=vector), [Windows binaries](https://steamdb.info/depot/1874903/), [world data](https://steamdb.info/depot/1874901/) and [shutdown and persistence checks](https://langame.cn/en/articles/langame-arma-reforger-server-guide/).

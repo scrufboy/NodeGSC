@@ -31,6 +31,23 @@ const childSource = String.raw`
   }, 15);
 `;
 
+test('private session codes stay out of stdout and stderr history even across chunks', async t => {
+  const { supervisor, options, has } = fixture(t);
+  const script = childSource.replace("console.log('ready');", `
+    process.stdout.write('BACKEND : Direct Join ');
+    console.error('LobbyKey=private-test-value');
+    setTimeout(() => {
+      console.log('Code: synthetic-session');
+      console.log('invite_code=example-only');
+      console.log('ordinary message');
+    }, 20);`);
+  await supervisor.start('alpha', { ...options, args:['-e',script] });
+  await waitUntil(() => has('ordinary message'));
+  await supervisor.stop('alpha');
+  for (const value of ['private-test-value','synthetic-session','example-only']) assert.equal(has(value),false);
+  assert.ok(supervisor.logs('alpha').filter(line=>line.includes('[redacted]')).length >= 5);
+});
+
 test('Project Zomboid waits for the Build 42 world marker from its own stdout',async t=>{
   const {supervisor,options,has}=fixture(t);
   const marker='LOG  : Network      f:18 st:123,456,789> *** SERVER STARTED ****';

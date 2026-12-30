@@ -1,6 +1,6 @@
 # Game compatibility
 
-The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **29 profiles passed isolated Windows tests on 28 distinct adapters.** The remaining 70 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
+The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **31 profiles passed isolated Windows tests on 30 distinct adapters.** The remaining 68 are experimental. Multiplayer joins have not been verified. There are 52 folder-only profiles and 47 SteamCMD profiles, counting editions separately. Nuclear Dawn also supports a dedicated folder when the anonymous download is incomplete.
 
 The [live-test queue](Live-test-queue.md) lists required files, ports, launch checks and shutdown steps for each of the 99 profiles.
 
@@ -55,7 +55,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | ARK: Survival Ascended (Server API) | `ArkSAwithServerAPI` | Local import | Experimental |
 | ARK: Survival Evolved | `ARKSE` | SteamCMD | Experimental |
 | Arma 3 | `ARMA3` | Local import | Experimental |
-| Arma Reforger | `ArmaReforger` | SteamCMD | Experimental |
+| Arma Reforger | `ArmaReforger` | SteamCMD | Tested locally, loopback registration |
 | ASKA | `ASKA` | Local import | Experimental, operator, external saves |
 | Astro Colony | `AstroColony` | SteamCMD | Experimental |
 | Automobilista 2 | `Automobilista2` | Local import | Tested locally, Sports Play |
@@ -109,7 +109,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Nightingale | `Nightingale` | SteamCMD | Experimental |
 | No More Room in Hell | `NMRIH` | SteamCMD | Tested locally, Broadway with matched Steam libraries |
 | No One Survived | `NoOneSurvived` | Local import | Experimental |
-| Nuclear Dawn | `NuclearDawn` | SteamCMD or dedicated folder | Experimental, anonymous install incomplete |
+| Nuclear Dawn | `NuclearDawn` | SteamCMD or dedicated folder | Tested locally, dedicated folder, downtown |
 | Onset | `ONSET` | Local import | Experimental |
 | Outlaws of the Old West | `OLOW` | SteamCMD | Experimental |
 | Over The Top: WWI | `OverTheTopWW2` | Local import | Experimental |

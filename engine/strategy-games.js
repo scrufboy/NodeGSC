@@ -357,7 +357,7 @@ function launch({ cwd, server }, definition) {
         files.pinned(key, JSON.stringify(config, null, 2) + '\n', true);
         const profile = files.dir('nodegsc-profile', true);
         return { ...base, stopSignal: 'CTRL_C_EVENT', args: [
-          '-config', key, '-profile', profile, '-backendLocalStorage', '-loadSessionSave', '-maxFPS', '60',
+          '-config', path.join(cwd, key), '-profile', profile, '-backendLocalStorage', '-loadSessionSave', '-maxFPS', '60',
         ] };
       }
       case 'ONSET':
