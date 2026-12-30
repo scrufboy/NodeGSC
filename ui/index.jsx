@@ -138,6 +138,34 @@ function ServiceStatus({label,source,id}){
  },[id,source]);
  return <Row k={label} v={value}/>;
 }
+function ExternalValheim({source,disconnected}){
+ if(disconnected||source.available!==true||source.managedBy!=='WindowsGSM'){
+   return <section className="card strip"><b><ShieldCheck/>Source unavailable</b></section>;
+ }
+ const running=source.running===true,unknown=source.running==null;
+ return <section className="card" aria-label="Existing WindowsGSM server">
+  <div className="strip actions">
+   <div><b><Server/>{source.name}<small>Read-only</small></b>
+    <small>WindowsGSM · Slot {source.slot} · World {source.world} · Port {source.port} · {source.crossplay?'Crossplay':'Steam'}</small>
+   </div>
+   <span className={'status '+(running?'ok':unknown?'wait':'')}>{unknown?'Status unknown':running?'Running':'Stopped'}</span>
+  </div>
+  <div className="strip">
+   <small>{source.worldFiles} world files · {source.plugins} plugin DLLs · {source.patchers} patchers</small>
+   <small>WindowsGSM auto-start {source.autoStart?'on':'off'}</small>
+  </div>
+  <div className="strip actions">
+   <small>Node GSC installs are separate. Adding a server here leaves this world in WindowsGSM.</small>
+   <details><summary>How to switch</summary>
+    <ol>
+     <li>Disable automatic start in WindowsGSM. Stop the server there and confirm it has saved and exited.</li>
+     <li>Back up the complete world and BepInEx folders. Keep the original server intact.</li>
+     <li>Verify the world, mods and patchers in a separate Node GSC installation before starting it. Run only one copy.</li>
+    </ol>
+   </details>
+  </div>
+ </section>;
+}
 function ServiceProfiles({data,open}){
  return <section className="card pad prefs">
   <b>Service profiles</b>
@@ -387,8 +415,9 @@ function App(){
   {error&&!modal&&<div className="error">{error}<button className="bare" aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
  {page==='Servers'?<>
  {!expanded&&<>{summary}
+  {service&&!archived&&data.externalValheim&&<ExternalValheim source={data.externalValheim} disconnected={disconnected}/>}
  <section className="card listing">
- <div className="strip"><b>{archived?'Archived servers':'Server list'} <small>{matching.length}</small></b>
+  <div className="strip"><b>{archived?'Archived servers':service&&data.externalValheim?'Node GSC servers':'Server list'} <small>{matching.length}</small></b>
  {!!selected.length&&<div className="row">{['start','stop','restart','backup'].map(a=><button key={a} className="compact" disabled={busy} onClick={()=>open({type:'bulk',targets:selected,action:a})}>{title(a)}</button>)}</div>}
  <SearchBox value={query} set={search}/></div>
  <div className="tablewrap"><table><thead><tr><th><input type="checkbox" aria-label="Select visible servers" checked={!!selected.length&&selected.length===matching.filter(editable).length} disabled={archived||!matching.some(editable)} onChange={e=>check(e.target.checked?matching.filter(editable).map(x=>x.id):[])}/></th>

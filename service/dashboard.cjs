@@ -73,7 +73,7 @@ function actionBody(body, rows, creatable, steam) {
   return payload;
 }
 
-function bridge(call,quit) {
+function bridge(call,quit,external=async()=>null) {
   let rows=new Map(),creatable=new Set(),steam=false;
   return async function invoke(method,...args){
     if(method==='tray'){
@@ -101,7 +101,7 @@ function bridge(call,quit) {
         const entries=result.servers.map(s=>[s.id,{game:s.game,revision:s.revision,running:s.running,blocked:s.blocked,
           managed:eligible(games.get(s.game))&&s.serviceManaged===true&&(!s.branch||s.branch==='public')}]);
         rows=new Map(entries);
-        return {value:{...result,service:true,portable:false,steam,
+        return {value:{...result,service:true,portable:false,steam,externalValheim:await external(),
           games:result.games.map(g=>({...g,serviceCreate:creatable.has(g.id)})),
           servers:result.servers.map(s=>({...s,serviceManaged:rows.get(s.id).managed}))}};
       }
@@ -153,7 +153,8 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu},call,files=fs)
   for(const event of ['will-navigate','will-frame-navigate','will-redirect','will-attach-webview'])
     wc.on(event,e=>e.preventDefault());
   win.on('page-title-updated',event=>event.preventDefault());
-  const invoke=bridge(call,()=>app.quit());
+  const source=require('./external-valheim.cjs').reader(path.join(profile,'..','external-valheim.json'));
+  const invoke=bridge(call,()=>app.quit(),source);
   for(const name of channels)ipcMain.handle('lwc:'+name,(event,...args)=>{
     if(win.isDestroyed()||event.sender!==wc||event.senderFrame!==wc.mainFrame||event.senderFrame?.url!==ui)
       return {error:'Unauthorized frame.'};
