@@ -39,6 +39,10 @@ See the [Pavlov dedicated server instructions](https://pavlovwiki.com/index.php?
 
 ## Converted launch fixes
 
+- Ten attended Half-Life and Source plugins use fixed local network settings and validate the game DLL. Each requests loopback, LAN mode and no master registration. Verify actual listeners before use. Other game settings can override these requests.
+- [Dystopia](https://steamdb.info/app/17585/config/) uses the [Win32 server depot](https://steamdb.info/depot/806640/) in `bin/win32`. Install its content depot alongside the server files.
+- Half-Life Deathmatch needs its own `valve` game installation with Crossfire. HLDS is Steam app 90. The game ID is 70. The manager checks the existing ID and creates a missing `steam_appid.txt` in the private instance only at startup. It refuses conflicting IDs.
+
 - The two Project Zomboid B42 entries share the managed launcher. Valheim keeps its separate Steam and crossplay settings. The credential is added at launch and excluded from previews.
 - Terraria now receives a save directory and an explicit world path. An existing world is never passed the new-world generator. A missing primary file beside recovery files stops startup for review.
 - Insurgency keeps the map and game mode separate. Rising World reserves the preceding port and disables its HTTP server, RCON and plugin exposure. Both still need a private-network trial.
@@ -47,5 +51,7 @@ See the [Pavlov dedicated server instructions](https://pavlovwiki.com/index.php?
 ## Conversion and test coverage
 
 The catalogue snapshot comes from ✪Ohmcodes™✪ and the plugin authors. Its revision is `4271ba7486391f4c5eea80f61a2f67f51eeb0b8f`. The [converted data](../engine/game-ports.json) includes the original MIT notice, authors, versions and individual manifest digests. Each downloaded archive was checked against the published digest before conversion. Icons and external installation scripts are excluded.
+
+Packaged application tests visited all 191 plugin entries. They opened 94 linked and 96 attended configuration forms, checked the Linux runner preview and confirmed that cancelling left the fleet unchanged. These checks did not start any of the games.
 
 Of the original records, 114 were marked for review. Tests render all 191 entries, validate identity and reserved ports, and exercise the additional Windows launch plans with inert file fixtures. Installation tests simulate the Steam download step and use isolated temporary folders. Only [recorded game trials](Compatibility.md) count as live starts.
