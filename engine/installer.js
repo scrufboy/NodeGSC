@@ -10,7 +10,7 @@ const path = require('node:path');
 const childProcess = require('node:child_process');
 const { profiles } = require('./games');
 const additional = require('./adapters');
-const { markStock, distribute } = require('./storage');
+const { markStock, distribute, adoptSteamStage } = require('./storage');
 const { normalizeBranch, parseBranches, verifyManifest, validBuild } = require('./branches');
 
 // Stored as part of the verified stock set, so it travels in the same atomic
@@ -270,6 +270,7 @@ async function install({ root, profile, steam, progress, branch: input, verifySt
   }
   const parent = path.dirname(root);
   const stage = await fsp.mkdtemp(path.join(parent, '.lwc-install-'));
+  const owner = await fsp.lstat(stage, { bigint: true });
   try {
     const destination = path.join(stage, 'game');
     await fsp.mkdir(destination, { mode: 0o700 });
@@ -303,10 +304,13 @@ async function install({ root, profile, steam, progress, branch: input, verifySt
         'SteamCMD did not supply Project Zomboid server media scripts.');
     } });
     notify('Applying verified files while preserving instance data.');
+    if (!existing && game.storage === 'installation') return await adoptSteamStage(stage, root, game.id);
     return await distribute(stage, root,{profile:game.id});
   } finally {
+    const current = await fsp.lstat(stage, { bigint: true });
     check(path.dirname(stage) === parent && path.basename(stage).startsWith('.lwc-install-') &&
-      directory(stage), 'Could not verify the staging directory for cleanup.');
+      directory(stage) && current.ino === owner.ino && current.dev === owner.dev,
+      'Could not verify the staging directory for cleanup.');
     await fsp.rm(stage, { recursive: true, force: true, maxRetries: 3 });
   }
 }

@@ -293,7 +293,7 @@ async function renameTree(base,src,dst){
 // Each rename is atomic. Roll back on a failed second rename. Leave the
 // switch marker and trees intact if recovery itself fails or power is lost.
 // Never start a server with this marker present until manually reconciled.
-async function replaceTree(base, kind, prepare) {
+async function replaceTree(base, kind, prepare, beforePublish) {
   const target = await folder(path.join(base, kind));
   const work = path.join(base, SWITCH);
   const next = path.join(work, 'next');
@@ -305,7 +305,10 @@ async function replaceTree(base, kind, prepare) {
     const result = await prepare(target, next);
     await renameTree(base, target, previous);
     safeToClean = false;
-    try { await renameTree(base, next, target); }
+    try {
+      if (beforePublish) await beforePublish(previous, next);
+      await renameTree(base, next, target);
+    }
     catch (error) {
       await renameTree(base, previous, target);
       safeToClean = true;
@@ -435,6 +438,58 @@ function isInstallStage(root) {
   return /^\.lwc-install-[a-z0-9_-]+$/i.test(path.basename(root));
 }
 
+// Only the installer owns a disposable Steam stage. A fresh whole-game
+// install can move that tree instead of copying its payload. Imports and
+// ordinary distribution must keep their source and still use distribute().
+async function adoptSteamStage(stage, root, profile) {
+  const def = require('./games').profiles.find(p => p.id === profile);
+  check(def?.storage === 'installation' && !def.manual && def.appId,
+    'A whole-installation Steam profile is required.');
+  const from = await offline(stage);
+  const to = await offline(root);
+  check(isInstallStage(from) && !isInstallStage(to) && path.dirname(from) === path.dirname(to),
+    'Installation requires a sibling staging directory.');
+  const source = await folder(path.join(from, 'game'));
+  const initial = await installationIdentity(source, profile, 'staged');
+  const sourceId = await inspect(source);
+  const targetId = await inspect(path.join(to, 'game'));
+  const sameDirectory = (a, b) => a.isDirectory() && b.isDirectory() && a.dev === b.dev && a.ino === b.ino;
+  async function vacant(target) {
+    await rootPath(to);
+    check(sameDirectory(targetId, await inspect(target)) && !(await fs.readdir(target)).length,
+      'Installation requires an empty, unchanged game directory.');
+    try { await fs.lstat(path.join(to, '.lwc-process.lock')); }
+    catch (error) { if (error.code === 'ENOENT') return; throw error; }
+    throw Error('Storage locked. Check process ownership before installing.');
+  }
+  return replaceTree(to, 'game', async (target, next) => {
+    await vacant(target);
+    await offline(from);
+    check(sameDirectory(sourceId, await inspect(source)), 'Installation stage changed.');
+    await fs.rmdir(next); // Only the empty directory just created by replaceTree.
+    await renameTree(to, source, next);
+    check(sameDirectory(sourceId, await inspect(next)), 'Moved installation changed.');
+    // Rehash in its new location, including defaults, receipts and empty
+    // directories. A changed marker cannot replace the pinned inventory.
+    const entries = await scan(next, { skipMarker: true });
+    check(digest(JSON.stringify(entries)) === initial &&
+      await installationIdentity(next, profile, 'staged') === initial,
+      'Installation files differ from their verified inventory.');
+    const marker = path.join(next, STOCK);
+    await fs.unlink(marker);
+    await writeManifest(marker, installationMarker(profile, 'installed', initial));
+    await vacant(target);
+    return totals(entries);
+  }, async (previous, next) => {
+    // Recheck after moving the empty target. A late writer or process lock
+    // requires rollback before the verified files become visible.
+    await vacant(previous);
+    check(sameDirectory(sourceId, await inspect(next)) &&
+      await installationIdentity(next, profile, 'installed') === initial,
+      'Installed game identity changed.');
+  });
+}
+
 async function firstInstallation(from, to, source, profile) {
   check(isInstallStage(from) && !isInstallStage(to) && path.dirname(from) === path.dirname(to),
     'Installation requires a sibling staging directory.');
@@ -497,4 +552,4 @@ async function distribute(sourceRoot, targetRoot, { profile } = {}) {
   });
 }
 
-module.exports = { backup, listBackups, restore, markStock, distribute };
+module.exports = { backup, listBackups, restore, markStock, distribute, adoptSteamStage };

@@ -242,6 +242,41 @@ test('legacy stable is immutable and needs no lookup, then tracks the first avai
   clean();
 });
 
+test('a fresh Windows Steam Source install adopts its private stage without copying', {
+  skip: process.platform !== 'win32',
+}, async t => {
+  const { options, root, response, dir, runs, clean } = setup(t);
+  options.profile = profiles.find(p => p.id === 'nmrih');
+  response.app = options.profile.appId;
+  // Inert x86 headers, without code, loaded only by the static Source validator.
+  function image(dll) {
+    const b = Buffer.alloc(512);
+    b.write('MZ');
+    b.writeUInt32LE(64, 60);
+    b.write('PE', 64);
+    b.writeUInt16LE(0x14c, 68);
+    b.writeUInt16LE(dll ? 0x2000 : 0, 86);
+    b.writeUInt16LE(0x10b, 88);
+    return b;
+  }
+  response.binary = image(false);
+  response.media = {
+    'bin/engine.dll': image(true), 'bin/dedicated.dll': image(true), 'nmrih/bin/server.dll': image(true),
+    'nmrih/gameinfo.txt': 'fixture', 'nmrih/maps/nmo_chinatown.bsp': 'VBSP' + '0'.repeat(1200),
+    'steamapps/appmanifest_317670.acf': '"AppState" { "appid" "317670" "StateFlags" "4" "buildid" "123" }',
+  };
+  t.mock.method(fs.promises, 'copyFile', async () => assert.fail('Unexpected payload copy'));
+  const result = await install(options);
+  assert.equal(result.files, 8);
+  assert.equal(ready(root), true);
+  assert.equal(JSON.parse(read(path.join(dir, receiptName))).buildId, '123');
+  assert.equal(JSON.parse(read(path.join(dir, '.lwc-stock.json'))).state, 'installed');
+  assert.equal(read(path.join(dir, 'nmrih/gameinfo.txt')), 'fixture');
+  await assert.rejects(install(options), /fresh instance/);
+  assert.equal(runs.length, 1);
+  clean();
+});
+
 test('anonymous install and update validate fresh staged files and preserve saved data', async t => {
   const { options, root, steam, dir, events, runs, response, clean } = setup(t);
   assert.equal(ready(root), false);

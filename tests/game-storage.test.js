@@ -6,7 +6,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const yauzl = require('yauzl');
 const games = require('../engine/games');
-const { backup, restore, listBackups, distribute, markStock } = require('../engine/storage');
+const { backup, restore, listBackups, distribute, markStock, adoptSteamStage } = require('../engine/storage');
 const { writeZip } = require('../engine/zip');
 
 const profile = 'fixture-install';
@@ -52,6 +52,82 @@ async function fixture(t) {
   for (const [key, content] of Object.entries(data)) await put(game(stage, key), content);
   await fs.mkdir(game(stage, 'server/empty'));
   return { root, stage, instance };
+}
+
+test('a disposable Steam tree moves intact, with two independent hash passes and no file copy', async t => {
+  const { root, stage } = await fixture(t);
+  const identity = await fs.stat(game(stage), { bigint: true });
+  await put(game(stage, receipt), 'build 1');
+  const readPaths = [];
+  const open = fs.open;
+  t.mock.method(fs, 'open', async (file, ...args) => {
+    if (path.basename(file) === 'server.exe') readPaths.push(file);
+    return open(file, ...args);
+  });
+  t.mock.method(fs, 'copyFile', async () => assert.fail('No payload copy expected'));
+  const counts = await markStock(stage, { profile });
+  assert.deepEqual(await adoptSteamStage(stage, root, profile), counts);
+  assert.deepEqual(readPaths, [game(stage, 'server.exe'), path.join(root, '.lwc-switch/next/server.exe')]);
+  assert.equal((await fs.stat(game(root), { bigint: true })).ino, identity.ino);
+  assert.equal(JSON.parse(await text(game(root, marker))).state, 'installed');
+  assert.deepEqual(await fs.readdir(game(root, 'server/empty')), []);
+  assert.equal(await text(game(root, receipt)), 'build 1');
+  for (const [key, value] of Object.entries(data)) assert.equal(await text(game(root, key)), value);
+  assert.equal(await text(path.join(root, 'data/unrelated')), 'separate');
+  assert.deepEqual(await fs.readdir(stage), []);
+  await assert.rejects(fs.stat(path.join(root, '.lwc-switch')), { code: 'ENOENT' });
+});
+
+test('Steam adoption requires a sibling, an empty target and a matching Steam installation marker', async t => {
+  const { stage, root, instance } = await fixture(t);
+  await markStock(stage, { profile });
+  await assert.rejects(adoptSteamStage(stage, root, other), /manifest/);
+  await assert.rejects(adoptSteamStage(stage, root, 'valheim'), /profile/);
+  await assert.rejects(adoptSteamStage(stage, root, 'factorio'), /profile/);
+  await assert.rejects(adoptSteamStage(stage, await instance('other/nested'), profile), /sibling/);
+  await put(game(root, 'existing'), 'preserve');
+  await assert.rejects(adoptSteamStage(stage, root, profile), /empty/);
+  assert.equal(await text(game(root, 'existing')), 'preserve');
+  assert.equal(await text(game(stage, 'server.exe')), 'factory');
+});
+
+for (const cause of ['bytes', 'marker', 'hardlink', 'new file', 'lost directory', 'process lock', 'late write', 'publish failure']) {
+  test('fresh Steam installation refuses ' + cause + ' and keeps original target', async t => {
+    const { stage, root } = await fixture(t);
+    await markStock(stage, { profile });
+    const original = await fs.stat(game(root), { bigint: true });
+    const next = path.join(root, '.lwc-switch', 'next');
+    const rename = fs.rename;
+    let injected = false;
+    t.mock.method(fs, 'rename', async (src, dest) => {
+      if (cause === 'publish failure' && src === next) {
+        injected = true;
+        throw Error('simulated publish failure');
+      }
+      await rename(src, dest);
+      if (src === game(stage) && !['process lock', 'late write', 'publish failure'].includes(cause)) {
+        injected = true;
+        if (cause === 'bytes') await put(path.join(next, 'server.exe'), 'changed');
+        if (cause === 'marker') await put(path.join(next, marker), '{}');
+        if (cause === 'hardlink') await fs.link(path.join(next, config), path.join(next, 'linked'));
+        if (cause === 'new file') await put(path.join(next, 'unexpected'), 'changed');
+        if (cause === 'lost directory') await fs.rmdir(path.join(next, 'server/empty'));
+      }
+      if (src === game(root) && ['process lock', 'late write'].includes(cause)) {
+        injected = true;
+        if (cause === 'process lock') await put(path.join(root, '.lwc-process.lock'), 'stay');
+        else await put(path.join(dest, 'new'), 'stay');
+      }
+    });
+    await assert.rejects(adoptSteamStage(stage, root, profile));
+    assert.equal(injected, true);
+    assert.equal((await fs.stat(game(root), { bigint: true })).ino, original.ino);
+    assert.deepEqual(await fs.readdir(game(root)), cause === 'late write' ? ['new'] : []);
+    if (cause === 'late write') assert.equal(await text(game(root, 'new')), 'stay');
+    if (cause === 'process lock') assert.equal(await text(path.join(root, '.lwc-process.lock')), 'stay');
+    assert.equal(await text(path.join(root, 'data/unrelated')), 'separate');
+    await assert.rejects(fs.stat(path.join(root, '.lwc-switch')), { code: 'ENOENT' });
+  });
 }
 
 test('first install includes defaults, empty folders and operator files without a Steam receipt', async t => {
