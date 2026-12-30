@@ -16,7 +16,8 @@ function coverage(profile, games) {
   const p = profile;
   const runtime = games.get(p.adapter);
   const game = runtime && runtime.appId === p.appId ? runtime : null;
-  const tested = (game?.id === 'valheim-crossplay' && p.code.toLowerCase() === 'valheimcrossplay' && p.appId === 896660) ||
+  const tested = (game?.id==='gmod' && p.code==='GMOD' && p.appId===4020) ||
+    (game?.id === 'valheim-crossplay' && p.code.toLowerCase() === 'valheimcrossplay' && p.appId === 896660) ||
     (game?.id === 'valheim' && p.code.toLowerCase() === 'valheim' &&
     p.appId === 896660 && p.steamAnonymous !== false) ||
     (game?.id === 'unturned' && p.code === 'UNT' && p.source === 'builtin' && p.appId === 1110390);
@@ -108,13 +109,16 @@ function ProfileDetails({row, data, peers, open}) {
   return <div className="side">
     <h2>{p.name}</h2>
     <small>{p.code} · <span data-stage={stage}>{status[stage].label}</span></small>
+    {stage === 'tested' && game.id === 'gmod' &&
+      <p>Garry's Mod passed Windows startup, private console status, clean shutdown, full restore and relaunch. UDP queries and multiplayer joins remain unverified.</p>}
     {stage === 'tested' && game.id === 'unturned' &&
       <p>PEI loaded on Windows. The local player query, clean Shutdown, backup and restore passed. LAN multiplayer joins remain untested.</p>}
     {stage === 'tested' && game.id === 'valheim-crossplay' &&
       <p>PlayFab registered an unlisted lobby on Windows. Wait for Join details to get the active code. Client joins remain untested.</p>}
     {stage === 'tested' && game.id === 'valheim' &&
       <p>The Steam adapter passed start, stop, save, restore and relaunch tests on the development PC. Multiplayer remains untested.</p>}
-    {stage === 'experimental' &&
+    {game?.family==='goldsrc' && <p>GoldSrc startup paused. The Windows console did not confirm a clean shutdown.</p>}
+    {stage === 'experimental' && game.family!=='goldsrc' &&
       <p>This adapter still needs a live server test. Use an isolated world.</p>}
     {stage === 'metadata' &&
       <p>This profile has no matching server adapter. {audit.nextStep}</p>}

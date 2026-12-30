@@ -38,6 +38,12 @@ const definitions = Object.freeze([
     required: ['ShooterGame/Content/Paks/pakchunk0-WindowsServer.utoc', 'ShooterGame/Content/Paks/pakchunk0-WindowsServer.ucas'],
     description: 'Experimental Windows server on The Island (Ascended). ' + arkNotice,
   }),
+  define('ArkSAwithServerAPI', 2430930, 'ShooterGame/Binaries/Win64/ArkAscendedServer.exe', {
+    ...ark, manual:true,
+    required:['ShooterGame/Content/Paks/pakchunk0-WindowsServer.utoc','ShooterGame/Content/Paks/pakchunk0-WindowsServer.ucas',
+      'ShooterGame/Binaries/Win64/Version.dll','ShooterGame/Binaries/Win64/ArkApi/AsaApi.dll'],
+    description:'Import a trusted preconfigured single-process Ascended server with Server API. Verify plugin compatibility and loading in game logs. '+arkNotice,
+  }),
   define('CE', 443030, 'ConanSandbox/Binaries/Win64/ConanSandboxServer-Win64-Shipping.exe', {
     defaultPort: 7777, maxSlots: 40, portSpan: 3,
     required: ['ConanSandbox/Content/Paks/pakchunk0-WindowsServer.utoc', 'ConanSandbox/Content/Paks/pakchunk0-WindowsServer.ucas'],
@@ -200,9 +206,10 @@ function launch({ cwd, data, server, password }, definition) {
         env: {}, stopSignal: 'CTRL_C_EVENT',
       };
     case 'ARKSE':
+    case 'ArkSAwithServerAPI':
     case 'ArkSurvivalAscended':
       subdir(path.join(cwd, 'ShooterGame'), 'Saved');
-      return arkServer(server, password, def.code === 'ArkSurvivalAscended');
+      return arkServer(server, password, def.code !== 'ARKSE');
     default: throw Error('Unsupported server.');
   }
 }

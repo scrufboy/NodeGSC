@@ -155,6 +155,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     if (blocked) reason='Check the process lock or incomplete file operation.';
     else if (!practice(s)) {
       if(!live&&!(profile(s).manual&&chooseFolder)) reason='Native games are disabled in practice mode.';
+      else if(profile(s).family==='goldsrc') reason='GoldSrc startup paused until Windows shutdown is verified.';
       else if(!installed&&profile(s).manual) reason='Import a trusted Windows dedicated server folder before starting.';
       else if(!installed) reason='Install the game files first.';
       else if(['manual','unsupported'].includes(profile(s).shutdown)) reason='No verified graceful stop on this platform.';
@@ -196,7 +197,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       await checkPorts(s);
     }
     required(!closing,'Manager is closing. Launch cancelled.');
-    await supervisor.start(s.id,{...launch,crossplay:s.game==='valheim-crossplay' ? s.name : false});
+    await supervisor.start(s.id,{...launch,goldsrc:profile(s).family==='goldsrc',gmod:s.game==='gmod'?{name:s.name,port:s.port,slots:s.slots,map:profile(s).map}:null,crossplay:s.game==='valheim-crossplay' ? s.name : false});
     if(practice(s)) required(status(s).running,'The practice server exited unexpectedly.');
   }
   async function snapshot(s){
@@ -425,7 +426,9 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       await Promise.all(running.filter(s=>!practice(s)).map(async s=>{
         const pid=status(s).pid;
         if(!pid)return;
-        const count=s.game==='valheim-crossplay'?null:await queryPlayers(s);
+        let count=s.game==='valheim-crossplay'?null:await queryPlayers(s);
+        // This display fallback never authorizes a scheduled stop or restart.
+        if(count===null&&s.game==='gmod')count=await supervisor.gmodPlayers(s.id,pid);
         const current=supervisor.status(s.id);
         if(!current.running||current.pid!==pid)return;
         players.set(s.id,count);

@@ -1,11 +1,12 @@
 # Windows dedicated hosting profiles
 
-These four experimental profiles have synthetic launch tests only. No live server, successful login, clean save or recovery has been verified. Use a separate, authorized stock Windows installation per instance. Check publisher requirements and applicable terms before starting. The manager neither accepts terms nor supplies client entitlements.
+These five experimental profiles have synthetic launch tests only. No live server, successful login, clean save or recovery has been verified. Use a separate, authorized stock Windows installation per instance. Check publisher requirements and applicable terms before starting. The manager neither accepts terms nor supplies client entitlements.
 
 | Profile and Steam tool | Launch and ports | Persistent state |
 | --- | --- | --- |
 | ARK: Survival Evolved (`ARKSE`, 376030) | The Island. The game port, peer port and Steam query port occupy three consecutive UDP ports. The travel URL sets `Port`, `QueryPort` and `MaxPlayers`. | Full installation including `ShooterGame/Saved`. World selects `AltSaveDirectoryName`. |
 | ARK: Survival Ascended (`ArkSurvivalAscended`, 2430930) | The Island WP. Separate `-Port` and `-WinLiveMaxPlayers` switches. Two UDP ports reserved. No Steam query promised. | Full installation including `ShooterGame/Saved`. The game adds a map directory beneath the chosen save ID. |
+| ARK Ascended Server API (APPID 2430930) | Import an already configured [single-process server](https://github.com/gabomarin/yark/blob/main/docs/asa-api.md) with the expected Version.dll and ArkApi/AsaApi.dll files. Uses the same settings as Ascended. | Includes plugins. Only import trusted builds. Confirm successful plugin load in the server logs. The separate launcher is unsupported. |
 | Conan Exiles (`CE`, 443030) | Current Windows shipping server directly, with `-MULTIHOME=127.0.0.1`. Three consecutive UDP ports for game, pinger and query. | Full installation including `ConanSandbox/Saved` and configuration. One default database per instance. Changing a label does not switch databases. |
 | Space Engineers (`SE`, 298740) | Foreground `-console`, loopback IP, game port and player limit. | Full installation including stock defaults. `-path` places each world's configuration and `Saves` under `game/NodeGSCData/<world>/`. The separate instance `data/` directory is still validated and receives no saves. |
 

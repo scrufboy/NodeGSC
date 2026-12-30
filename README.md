@@ -16,7 +16,7 @@ Try the [portable Windows download](../../releases) or build from source. See th
 - Inspect the contents of a WindowsGSM plugin directory as metadata. The application never runs imported C#.
 - Check readiness and follow each operation in the activity log. [Discord settings](docs/Discord.md) control event alerts and routing. Use [bot commands](docs/Control.md) for strictly scoped remote actions.
 - Review Valheim packages from [Gale and r2modman](docs/Mods.md) and select updates for a stopped instance. Optional monitoring compares the installed, staged and published versions.
-- Follow the [adapter roadmap](docs/Adapter-roadmap.md) for unimplemented games.
+- See the [complete compatibility table](docs/Compatibility.md) for installation requirements, local server imports, and profiles with incomplete live testing.
 
 ## Switching from Serves-U-Right
 
@@ -41,7 +41,7 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 - The [headless Node experiment](docs/Windows-startup.md#headless-experiment) uses disposable practice worlds only. It is separate from the portable app.
 
 - [Project Zomboid 42.23.0](docs/Zomboid-verification.md) passed a local save and recovery test with Steam disabled.
-- [Garry’s Mod verification](docs/Source-verification.md) records the Windows pilot, clean shutdown and remaining network and backup issues. The isolated prototype lives in `next`. Run `node --test next/source.test.js next/source-state.test.js` for fixture checks. The new Windows adapter is separate from that prototype.
+- [Garry’s Mod verification](docs/Source-verification.md) records the original Windows pilot. The new [game profile](docs/Source-games.md) passed a full installation restore, relaunch and local status checks. The isolated prototype lives in `next`. Run `node --test next/source.test.js next/source-state.test.js` for fixture checks. The new Windows adapter is separate from that prototype.
 - The [Discord and Ravens integration matrix](docs/Integration-gaps.md) records which Windows features still require a game-side bridge.
 
 ## Run from source
@@ -71,7 +71,7 @@ The manager keeps its own snapshots and ZIPs inside the instance storage. Test a
 
 ## Scope
 
-Valheim Steam, Valheim Crossplay and Unturned LAN passed isolated Windows server tests. Multiplayer joins remain untested. Project Zomboid Build 42 is experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
+Valheim Steam, Valheim Crossplay, Garry’s Mod and Unturned LAN passed isolated Windows server tests. Multiplayer joins remain untested. Project Zomboid Build 42 is experimental. The catalogue includes 99 profiles, including variants. Use the compatibility filters to identify which games can run. A listing alone does not provide an installer or a working game adapter. Optional WindowsGSM plugin inspection reads declarations without running plugin code.
 
 This source package contains no game depots, SteamCMD, game saves, credentials, third-party plugin source, desktop runtime or installed application binaries. Obtain games and tools separately under their respective terms.
 

@@ -16,7 +16,7 @@ function enabled() {
 
 // A child_process-shaped view of a private Windows pseudoconsole. No shell,
 // forwarding of interactive input, broadcast console event or forced stop.
-function spawnTerminal(file, args, { cwd, env }) {
+function spawnTerminal(file, args, { cwd, env, gmod, goldsrc }) {
   if (!enabled()) throw new Error('Windows console support is disabled or unavailable.');
   if (!path.isAbsolute(file) || !path.isAbsolute(cwd) || !Array.isArray(args) || !env || env === process.env) {
     throw new Error('Explicit game executable, directory, arguments and filtered environment required.');
@@ -31,7 +31,7 @@ function spawnTerminal(file, args, { cwd, env }) {
   child.stdin = Object.assign(new EventEmitter(), { writable: false });
 
   const terminal = pty.spawn(file, args, {
-    env: { ...env }, cwd, useConpty: true, useConptyDll: false, cols: 4096, rows: 30,
+    env: { ...env }, cwd, useConpty: true, useConptyDll: false, cols: goldsrc ? 80 : 4096, rows: goldsrc ? 25 : 30,
   });
   child.pid = terminal.pid;
   let disconnected = false;
@@ -59,7 +59,9 @@ function spawnTerminal(file, args, { cwd, env }) {
     return true;
   };
 
-  // The Source adapter opts in to precisely one private console command.
+  const probe=gmod?require('./gmod-status').monitor(terminal,gmod):null;
+  if(probe)child.gmodPlayers=()=>disconnected||streamError?null:probe.read();
+  // The fixed quit command requests a clean save and shutdown.
   // Receiving it is not evidence of an exit. The supervisor waits for the PID.
   child.quitSource = () => {
     if (disconnected || streamError) throw new Error('Private console unavailable.');
@@ -74,10 +76,11 @@ function spawnTerminal(file, args, { cwd, env }) {
     terminal.write(line+'\r');
     return true;
   };
-  terminal.onData(data => { if (!disconnected) child.stdout.write(data); });
+  terminal.onData(data => { if (!disconnected && !probe?.swallow(data)) child.stdout.write(data); });
   terminal.onExit(({ exitCode }) => {
     if (disconnected) return;
     disconnected = true;
+    probe?.cancel();
     child.stdout.end();
     child.stderr.end();
     // A lost transport alone isn't proof the game has stopped. Never release

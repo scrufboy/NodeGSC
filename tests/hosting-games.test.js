@@ -23,6 +23,7 @@ function header() {
 const programs = {
   ARKSE: 'ShooterGame/Binaries/Win64/ShooterGameServer.exe',
   ArkSurvivalAscended: 'ShooterGame/Binaries/Win64/ArkAscendedServer.exe',
+  ArkSAwithServerAPI: 'ShooterGame/Binaries/Win64/ArkAscendedServer.exe',
   CE: 'ConanSandbox/Binaries/Win64/ConanSandboxServer-Win64-Shipping.exe',
   SE: 'DedicatedServer64/SpaceEngineersDedicated.exe',
 };
@@ -68,8 +69,8 @@ test('each reviewed Windows profile retains the exact catalogue identity and sto
     assert.equal(def.shutdown.win32, 'conpty');
     assert.equal(def.storage, 'installation');
     assert.equal(def.portSpan, ['ARKSE', 'CE'].includes(def.code) ? 3 : 2);
-    assert.equal(def.requiresPassword, ['ARKSE', 'ArkSurvivalAscended'].includes(def.code));
-    assert.equal(Boolean(def.manual), def.appId === null);
+    assert.equal(def.requiresPassword, ['ARKSE', 'ArkSurvivalAscended', 'ArkSAwithServerAPI'].includes(def.code));
+    assert.equal(Boolean(def.manual), def.appId === null || def.code==='ArkSAwithServerAPI');
     assert.ok(def.defaultSlots > 0 && def.defaultSlots <= def.maxSlots);
     assert.ok(Object.isFrozen(def) && Object.isFrozen(def.executable) && Object.isFrozen(def.required));
   }
@@ -145,7 +146,7 @@ for (const def of definitions) {
 }
 
 test('The Island has separate ASE and ASA port and player switches with fixed argv', t => {
-  for (const code of ['ARKSE', 'ArkSurvivalAscended']) {
+  for (const code of ['ARKSE', 'ArkSurvivalAscended', 'ArkSAwithServerAPI']) {
     const def = byCode(code);
     const options = fixture(t, def);
     options.server.extraArgs = ['-something'];

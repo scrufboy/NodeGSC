@@ -156,10 +156,20 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   async function start(id, {
     file, args = [], cwd, lockRoot = cwd, env = {}, stopLine, stopSignal,
-    timeoutMs = 30000, redact = [], crossplay = false, requestStop,
+    timeoutMs = 30000, redact = [], crossplay = false, requestStop, gmod, goldsrc,
   }) {
     if (closing) throw new Error('The supervisor is shutting down.');
     if (active.has(id)) throw new Error('Server already running.');
+    const windowClose = process.platform==='win32' && stopSignal==='WINDOW_CLOSE';
+    if(windowClose){
+      if(requestStop!=null||stopLine)throw Error('Invalid launch settings.');
+      stopSignal=undefined;
+      requestStop=pid=>{
+        const current=active.get(id);
+        if(current?.child!==child || child.exitCode!==null || pid!==child.pid)throw Error('Server process changed.');
+        return require('./window-close').requestWindowClose(pid,file);
+      };
+    }
     const privateShutdown = process.platform === 'win32' && stopSignal === 'CONPTY_SHUTDOWN';
     const privateQuit = process.platform === 'win32' && stopSignal === 'CONPTY_QUIT';
     const fixed=process.platform==='win32' && terminalStops.get(stopSignal);
@@ -180,9 +190,9 @@ function createSupervisor({ onExit = () => {} } = {}) {
     let child;
     try {
       child = useTerminal
-        ? require('./terminal').spawnTerminal(file, args, { cwd, env: childEnv })
+        ? require('./terminal').spawnTerminal(file, args, { cwd, env: childEnv, gmod:privateQuit?gmod:null, goldsrc:privateQuit&&goldsrc===true })
         : spawn(file, args, {
-          cwd, env: childEnv, stdio: 'pipe', shell: false, detached: false, windowsHide: true,
+          cwd, env: childEnv, stdio: 'pipe', shell: false, detached: false, windowsHide: !windowClose,
         });
     } catch {
       lock.release();
@@ -363,6 +373,12 @@ function createSupervisor({ onExit = () => {} } = {}) {
 
   return {
     start, stop, status, send, shutdown, sampleUsage,
+    async gmodPlayers(id,pid) {
+      const e=active.get(id);
+      if(!e||e.stopping||closing||e.child.pid!==pid||!e.child.gmodPlayers)return null;
+      const count=await e.child.gmodPlayers();
+      return e===active.get(id)&&!e.stopping&&!closing?count:null;
+    },
     joinCode(id,pid) {
       const e=active.get(id);
       return e && e.child.pid===pid && !e.stopping ? e.crossplay?.code ?? null : null;

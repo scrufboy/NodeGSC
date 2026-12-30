@@ -88,11 +88,12 @@ async function readiness({ home, fleet, steam, verifySteam, encryption } = {}) {
 
   const games = new Map((Array.isArray(fleet.games) ? fleet.games : []).filter(Boolean).map(g => [g.id, g]));
   const methods = new Set(['stdin', process.platform === 'win32' ? 'conpty' : 'sigint']);
+  if(process.platform==='win32')methods.add('window');
   const unsupported = dedicated.filter(s => !methods.has(games.get(s.game)?.shutdown));
   const incomplete = dedicated.filter(s => !s.installed || s.reason);
   if (unsupported.length) {
     add(requiresNative ? 'fail' : 'warn', 'Game adapters', unsupported.length + ' dedicated profiles lack a supported shutdown method. Review the game profiles.');
-  } else if (dedicated.length && !fleet.live) {
+  } else if (dedicated.some(s=>!games.get(s.game)?.manual) && !fleet.live) {
     add('warn', 'Game adapters', 'Practice mode is active. Connect a verified installation before running dedicated servers.');
   } else if (incomplete.length) {
     add('warn', 'Game adapters', incomplete.length + ' dedicated instances need setup. Check game files, passwords and locks.');

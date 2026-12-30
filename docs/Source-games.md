@@ -1,8 +1,31 @@
 # Windows Source and GoldSrc servers
 
+**Launch hold for GoldSrc**. A Deathmatch Classic validation exposed a Windows HLDS console ownership problem. These seven profiles support configuration and installation. Starting them is disabled until a reliable shutdown is verified.
+
 Node GSC has experimental launch definitions for 18 games and variants. Each selects a Windows executable, game directory and stock map. The manager requests loopback hosting. Use a separate instance per game and architecture, and a distinct port and password for each instance.
 
-**Verification status** · All 18 definitions passed offline tests with inert files. The earlier [Garry’s Mod pilot](Source-verification.md) demonstrated a real Windows console start and clean exit. Both isolated copies from that pilot passed the new file checks. The remaining profiles need individual Windows runs. A valid file layout cannot establish playable content, successful networking or reliable shutdown.
+**Verification status** · All 18 definitions passed offline tests with inert files. The Garry’s Mod profile also passed a local Windows launch, stop, backup, restore and relaunch. The other 17 profiles need individual Windows runs. A valid file layout cannot establish playable content, successful networking or reliable shutdown.
+
+## Garry’s Mod recovery test
+
+The Windows x64 test used Steam dedicated server build 27128718 from the [earlier pilot](Source-verification.md). It verified the recorded digest for all 2,366 original files, then staged a separate installation with a fresh inventory. Only the test instance was started. It used a generated password, a hidden LAN listing, the Sandbox game mode and gm_construct.
+
+| Check | Before restore | After restore |
+| --- | ---: | ---: |
+| Time to verify status and ownership | 9.76 s | 10.75 s |
+| Loopback UDP endpoints | 3 | 3 |
+| Loopback TCP listeners | 2 | 2 |
+| Clean exit after one quit | 3.48 s | 4.68 s |
+
+The test sent a fixed status request through the private console. The replies matched the name, map, address and requested port, with zero players and two slots. A separate UDP server query produced no usable count. Earlier observations of external TCP traffic involved established connections. The measured listeners were local. These results cover a single machine and no clients joined.
+
+The stopped installation snapshot contained 2,382 files totaling 6,964,598,340 bytes. The 20,480-byte server database matched its original digest after restore. A disposable data file returned to its saved contents, and the automatic safety snapshot preserved the intervening change. The file survived relaunch. Both shutdowns released the process, lock and ports. The full snapshot took about 149 seconds and recovery including the safety copy took 284 seconds. The live test used the native snapshot format. ZIP compression was tested separately with fixtures.
+
+### Manager player count
+
+A follow-up run used only the manager’s normal polling and private console transport. The manager reported a responding server with zero players after 31.5 seconds while an independent UDP query still returned no count. All three UDP endpoints and both TCP listeners were on loopback. One quit closed the server in 2.62 seconds. The manager cleared the player count and process status on exit.
+
+This verifies the empty-server display for Garry’s Mod. A nonzero count, multiplayer joins and modded servers still need testing. The console fallback applies to the status display. Scheduled maintenance that requires an empty server still defers when its separate query cannot confirm a count.
 
 ## Source profiles
 
@@ -24,7 +47,9 @@ The game directory follows `-game`. The stock map loads after the LAN settings. 
 
 The installer checks the launcher, architecture, engine and dedicated libraries, game-specific server library, `gameinfo.txt` and the named map’s Source BSP header. Garry’s Mod additionally requires the Sandbox initialization script. Its launch disables Workshop and local addons. See [Facepunch’s hosting guide](https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server), [launch options](https://wiki.facepunch.com/gmod/Command_Line_Parameters) and [Windows console change](https://commits.facepunch.com/598794).
 
-The two Team Fortress 2 options use different binaries and library directories. Left 4 Dead 2 requests [direct local connections](https://dedicatedgaming.co.uk/news/left-4-dead-2-dedicated-server-setup/) and the stock co-op mode. Its slots field is informational. The Source SDK Base 2013 [server depot](https://steamdb.info/depot/244311/) lacks a verified playable stock map. It needs a specific compatible mod before a launcher can be defined.
+The two Team Fortress 2 options use different binaries and library directories. Left 4 Dead 2 requests [direct local connections](https://dedicatedgaming.co.uk/news/left-4-dead-2-dedicated-server-setup/) and the stock co-op mode. Its slots field is informational.
+
+Source SDK Base 2013 uses a [separate manually prepared mod_hl2mp profile](Strategy-games.md). Its [base server depot](https://steamdb.info/depot/244311/) alone lacks a verified playable stock map. That profile is separate from the 18 fixed Windows definitions above.
 
 ## GoldSrc profiles
 
