@@ -123,6 +123,24 @@ test('SRCDS stop requires an exact dedicated image, attached lock and explicit q
   assert.equal(second.action,'quit');
 });
 
+test('TF2 quit uses the locked x86 or x64 server and its exact map',windows,async t=>{
+  const f=fixture(t);
+  const {requestSrcdsClose}=require('../engine/hlds-close');
+  const calls=t.mock.method(cp,'execFile',(file,args,options,cb)=>cb(null,'delivered'));
+  for (const image of ['srcds','srcds_win64']){
+    const exe=path.join(f.dir,'game',image+'.exe');
+    fs.writeFileSync(exe,'synthetic');
+    const stop=map=>requestSrcdsClose(f.pid,exe,f.dir,f.id,map);
+    await assert.rejects(stop('2fort'),/SRCDS/);
+    if(image==='srcds_win64')await assert.rejects(stop('de_dust2'),/SRCDS/);
+    await stop('ctf_2fort');
+    const request=JSON.parse(Buffer.from(calls.mock.calls.at(-1).arguments[2].env.GSC_HLDS,'base64'));
+    assert.equal(request.image,image);
+    assert.equal(request.action,'quit');
+  }
+  assert.equal(calls.mock.callCount(),2);
+});
+
 test('read-only HLDS status keeps missing, malformed or stale counts unknown', windows,async t=>{
   const f=fixture(t);
   const responses=['0\r\n','2','3','00','-1','0\n1','ignored',null];

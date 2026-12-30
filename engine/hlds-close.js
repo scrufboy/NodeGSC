@@ -114,7 +114,7 @@ $child=Get-Process -Id ([int]$request.pid)
 $owner=Get-Process -Id ([int]$request.owner)
 $null=$child.Handle
 $started=([DateTimeOffset]$child.StartTime).ToUnixTimeMilliseconds()
-if ($request.image -cnotin @('hlds','srcds','ndsrv') -or $child.ProcessName -ine $request.image -or $child.Path -ine $request.exe -or
+if ($request.image -cnotin @('hlds','srcds','ndsrv','srcds_win64') -or $child.ProcessName -ine $request.image -or $child.Path -ine $request.exe -or
     $child.SessionId -ne $owner.SessionId -or $child.StartTime -lt $owner.StartTime -or
     $started -lt ($request.created - 1000) -or $started -gt ($request.created + 30000)) {exit 1}
 if ($request.action -ceq 'read') {
@@ -150,7 +150,16 @@ async function consoleAction(pid, exe, lockRoot, id, operation) {
       pid < 0x7fffffff && pid !== process.pid && typeof id === 'string' && uuid.test(id));
     check(path.basename(local(lockRoot)) === id && path.basename(path.dirname(lockRoot)) === 'instances');
     const game = local(path.join(lockRoot, 'game'));
-    const image = operation.srcds === true ? (operation.nuclear === true ? 'ndsrv' : 'srcds') : 'hlds';
+    let image = 'hlds';
+    if (operation.srcds) {
+      image = 'srcds';
+      if (operation.map !== undefined) {
+        const def = require('./source-games').definitions.find(g => g.nativeSourceConsole &&
+          g.map === operation.map && path.join(game,g.executable.win32) === exe);
+        check(def);
+        image = path.basename(def.executable.win32, '.exe');
+      }
+    }
     check(exe === path.join(game, image + '.exe'));
     regular(exe);
     const file = path.join(lockRoot, '.lwc-process.lock');
@@ -202,7 +211,7 @@ async function readHldsPlayers(pid, exe, lockRoot, id, map, slots) {
 }
 
 function requestSrcdsClose(pid, exe, lockRoot, id, map) {
-  return consoleAction(pid, exe, lockRoot, id, { action:'quit', srcds:true, nuclear:map==='downtown' });
+  return consoleAction(pid, exe, lockRoot, id, { action:'quit', srcds:true, map });
 }
 
 module.exports = { requestHldsClose, readHldsPlayers, requestSrcdsClose };

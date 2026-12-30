@@ -14,6 +14,7 @@ function define(code, expected, gameDir, map, slots, maxSlots, options = {}) {
   const gold = appId === 90;
   const file = options.file || (gold ? 'hlds.exe' : 'srcds.exe');
   const bin = options.bin || 'bin';
+  const customConfig = ['ZPS','TF2','TF2_64bit','NMRIH','L4D2','INS'].includes(code);
   const required = gold
     ? ['swds.dll', 'valve/dlls/hl.dll', gameDir + '/liblist.gam', gameDir + '/dlls/' + options.library]
     : [bin + '/engine.dll', bin + '/dedicated.dll', gameDir + '/' + bin + '/server.dll', gameDir + '/gameinfo.txt'];
@@ -21,8 +22,8 @@ function define(code, expected, gameDir, map, slots, maxSlots, options = {}) {
   return Object.freeze({
     id: code.toLowerCase(), code, name, appId, gameDir, map,
     ...(code === 'NuclearDawn' ? { folderFallback: true } : {}),
-    nativeSourceConsole: ['CSS','DODS','HL2DM','NuclearDawn','ZPS'].includes(code),
-    serverConfig: code==='ZPS' ? 'node-gsc.cfg' : 'server.cfg',
+    nativeSourceConsole: customConfig || ['CSS','DODS','HL2DM','NuclearDawn'].includes(code),
+    serverConfig: customConfig ? 'node-gsc.cfg' : 'server.cfg',
     family: gold ? 'goldsrc' : 'source', arch: options.bin ? 'x64' : 'ia32',
     defaultPort: 27015, defaultSlots: slots, maxSlots, queryOffset: 0,
     passwordLabel: 'Join password', slotMode: code === 'L4D2' ? 'display' : 'launch',
@@ -199,9 +200,9 @@ function launch({ cwd, server, password }, definition) {
     args.push('-ip', '127.0.0.1', '-port', String(port), '-strictportbind', '-nomaster');
   }
   if (def.code === 'GMOD') args.push('-noaddons', '-noworkshop', '-noconclr');
-  // ZPS ships a server.cfg with its own policy. Keep it intact and opt into
-  // an instance-specific filename before the first map loads.
-  if (def.code === 'ZPS') args.push('+servercfgfile', def.serverConfig);
+  // Keep vendor server.cfg files intact. Select a separate configuration
+  // before the first map loads.
+  if (def.serverConfig !== 'server.cfg') args.push('+servercfgfile', def.serverConfig);
   args.push('+sv_lan', '1');
   if (def.code === 'GMOD') args.push('+hide_server', '1');
   // The password must be active when the map opens. A generated server.cfg
@@ -210,7 +211,7 @@ function launch({ cwd, server, password }, definition) {
   if (def.code === 'L4D2') {
     args.push('+sv_allow_lobby_connect_only', '0', '+mp_gamemode', 'coop');
   } else {
-    args.push(['CSS', 'DODS', 'HL2DM'].includes(def.code) ? '-maxplayers' : '+maxplayers', String(slots));
+    args.push((def.nativeSourceConsole && !['ZPS','NuclearDawn'].includes(def.code)) ? '-maxplayers' : '+maxplayers', String(slots));
   }
   if (def.code === 'GMOD') args.push('+gamemode', 'sandbox');
   args.push('+map', def.map);

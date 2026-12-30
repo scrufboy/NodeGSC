@@ -1,6 +1,6 @@
 'use strict';
 
-// The three Windows SRCDS profiles detach from the initial pseudoconsole.
+// Some Windows SRCDS builds detach from the initial pseudoconsole.
 // Never address the foreground window. Only a fixed status request is allowed.
 // Console text and player identities stay inside the short-lived helper.
 const fs = require('node:fs');
@@ -164,7 +164,7 @@ $child=Get-Process -Id ([int]$request.pid)
 $owner=Get-Process -Id ([int]$request.owner)
 $null=$child.Handle
 $started=([DateTimeOffset]$child.StartTime).ToUnixTimeMilliseconds()
-if ($request.image -cnotin @('srcds','ndsrv') -or $child.ProcessName -ine $request.image -or $child.Path -ine $request.exe -or
+if ($request.image -cnotin @('srcds','ndsrv','srcds_win64') -or $child.ProcessName -ine $request.image -or $child.Path -ine $request.exe -or
     $child.SessionId -ne $owner.SessionId -or $child.StartTime -lt $owner.StartTime -or
     $started -lt ($request.created - 1000) -or $started -gt ($request.created + 30000)) {exit 1}
 $count=[SrcdsStatus]::Read($child,$child.MainWindowHandle,$request.file,$request.raw,$request.name,$request.address,$request.map,$request.slots)
@@ -197,7 +197,7 @@ async function readSrcdsPlayers(pid, exe, lockRoot, id, game) {
   try {
     const { name, port, map, slots } = game;
     const def = require('./source-games').definitions.find(g =>
-      g.nativeSourceConsole && g.code !== 'ZPS' && g.map === map);
+      g.nativeSourceConsole && g.code !== 'ZPS' && g.map === map && g.executable.win32 === path.basename(exe));
     check(def && Number.isInteger(slots) && slots > 0 && slots <= def.maxSlots &&
       Number.isInteger(port) && port >= 1024 && port <= 65534 &&
       typeof name === 'string' && /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$/.test(name) && name.trim() === name);
@@ -205,7 +205,7 @@ async function readSrcdsPlayers(pid, exe, lockRoot, id, game) {
       pid < 0x7fffffff && pid !== process.pid && typeof id === 'string' && uuid.test(id));
     check(path.basename(local(lockRoot)) === id && path.basename(path.dirname(lockRoot)) === 'instances');
     const folder = local(path.join(lockRoot, 'game'));
-    const image = def.code === 'NuclearDawn' ? 'ndsrv' : 'srcds';
+    const image = path.basename(def.executable.win32, '.exe');
     check(def.executable.win32 === image + '.exe' && exe === path.join(folder, def.executable.win32));
     regular(exe);
     const file = path.join(lockRoot, '.lwc-process.lock');

@@ -78,6 +78,21 @@ test('Nuclear Dawn requires its own server image for private player status',wind
   assert.equal(input.exe,exe);
 });
 
+test('source status distinguishes the two TF2 images for the same map',windows,async t=>{
+  const f=fixture(t);
+  const exe=path.join(f.root,'game','srcds_win64.exe');
+  fs.writeFileSync(exe,'synthetic');
+  const calls=t.mock.method(cp,'execFile',(file,args,opt,cb)=>cb(null,'0'));
+  assert.equal(await readSrcdsPlayers(f.pid,exe,f.root,f.id,game),null);
+  for (const file of [exe,f.exe]) {
+    assert.equal(await readSrcdsPlayers(f.pid,file,f.root,f.id,{...game,map:'ctf_2fort'}),0);
+    const req=JSON.parse(Buffer.from(calls.mock.calls.at(-1).arguments[2].env.GSC_SRCDS,'base64'));
+    assert.equal(req.image,path.basename(file,'.exe'));
+    assert.equal(req.exe,file);
+  }
+  assert.equal(calls.mock.callCount(),2);
+});
+
 test('accepts only bounded counts, excludes credentials and serializes each child',windows,async t=>{
   const f=fixture(t);
   let release;
