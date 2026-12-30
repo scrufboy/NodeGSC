@@ -22,4 +22,19 @@ The updated manager passed these checks on Windows.
 - The offline snapshot contained 6,029 files totaling 953,461,575 bytes. The manager verified a 502,547,651-byte ZIP. The temporary join password was absent from the files checked before backup.
 - The first restore encountered a directory lock. The original tree and both recovery points remained intact. A retry in a fresh manager process succeeded. The restored map matched the original checksum, the test file recovered its initial value, and the safety snapshot retained the later change. The second start and stop ran from the restored installation.
 
-Deathmatch Classic has no persistent world save. A disposable file inside the private game directory provided the recovery check. The trial restored the native snapshot. It did not import the ZIP. The A2S player query did not produce a usable response. Player counts, client joins and public hosting remain unverified. Other GoldSrc titles require their own live trials.
+Deathmatch Classic has no persistent world save. A disposable file inside the private game directory provided the recovery check. The trial restored the native snapshot. It did not import the ZIP. The A2S player query did not produce a usable response. Player counts, client joins and public hosting remain unverified. See below for the additional Windows trials.
+
+## Additional app 90 trials
+
+All trials used fresh directories, the manager's own SteamCMD installation path and fixed map selections. A download and a process ID alone do not establish game readiness. These entries remain experimental.
+
+| Profile | Result |
+| --- | --- |
+| Counter-Strike 1.6 | Installed. Windows reported a runtime assertion in filesystem_stdio.dll before the map was verified. |
+| Counter-Strike Condition Zero | Installed. The server exited with code −1 before de_dust2_cz was confirmed. |
+| Ricochet | Installed. The server exited with code −1 before rc_arena was confirmed. |
+| Team Fortress Classic | Installed. The server exited with code −1 before 2fort was confirmed. |
+| Day of Defeat | Installed. The server exited before dod_anzio was confirmed, even with a shorter test path. |
+| Opposing Force | Installed. A runtime error preceded exit with code −1. The map was unconfirmed. |
+
+The player query decoder supports classic and modern single-packet GoldSrc responses. The query must match the selected mod, map, port when provided, capacity, dedicated Windows mode and password flag. A missing reply, a different map or an incomplete packet leaves the count unknown. Automated tests used simulated replies. The live pilots did not establish a working query.

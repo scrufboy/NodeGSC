@@ -2,12 +2,20 @@
 
 The 99 catalogue entries have 98 launch adapters. Two Project Zomboid entries share one Build 42 adapter. **Five profiles have passed isolated Windows server tests.** The remaining 94 are experimental. Multiplayer joins have not been verified. There are 52 prepared-folder imports and 47 SteamCMD profiles, counting editions separately.
 
+## Using the catalogue with WindowsGSM plugins
+
+**Bundled** and **Mapped** keep all 99 original profiles available. **Installed** shows your plugin declarations. Select **View bundled profile** to see the shipped launcher for a matching code. Imported C# never runs. The manager does not transfer a plugin’s executable, credentials or custom hooks to the bundled launcher.
+
+The **Capability to review** filter distinguishes launch failures, partial tests and profiles awaiting their first live test. A successful download only verifies installation. Check the trial notes before relying on automatic startup.
+
 ## What the tests cover
 
 - **Tested locally** covers Valheim Steam, Valheim Crossplay, Unturned LAN, Garry’s Mod and Deathmatch Classic on Windows. An unlisted Valheim world started, saved, shut down cleanly and relaunched after backup and restore. Unturned loaded PEI, answered a query with zero players, accepted Shutdown through a private Windows console and produced a verified backup and restore. The test used a loopback bind for gameplay. Its query port listened on all interfaces. Valheim Crossplay registered a PlayFab lobby and received an active session code on Windows. Open **Join details** in the running manager to see it. Use the code and password from a client with crossplay enabled. No multiplayer client has joined during these tests.
 - [Garry’s Mod](Source-games.md) passed two launches, shutdown, a 2,382-file backup and restore, and a separate console player-count test. Its UDP query did not answer.
 - **Experimental** means that live testing is incomplete. This includes two Project Zomboid profiles that share the Build 42 adapter. [An isolated 42.23.0 server](Zomboid-verification.md) passed startup, save, clean shutdown and a 74-file backup and restore on Windows using a loopback-only test configuration. The Steam-enabled launch, multiplayer joins and production installer still need separate verification.
-- [Deathmatch Classic](HLDS.md) loaded dmc_dm2 and exited cleanly from its native Windows console. The UDP player query did not respond. The six other GoldSrc profiles still require live tests.
+- [Deathmatch Classic](HLDS.md) loaded dmc_dm2 and exited cleanly from its native Windows console. The UDP player query did not respond. See [the other six GoldSrc trials](HLDS.md) for installation and launch results.
+- [Terraria](Dedicated-games.md) generated two worlds, stopped cleanly and recovered a test world. The Windows server opened wildcard sockets despite its IP setting. Relaunch and private networking remain unverified.
+- Synthetic storage tests cover every catalogue row. They recover the selected scope for 91 whole installations, four data folders and one Unturned Servers folder. Three games with external saves explicitly refuse managed recovery.
 - [Seven profiles require an operator](Attended-games.md). Save and exit in the game window. These profiles have no scheduled restart or unattended startup. Three have external saves and require independent backups.
 
 ## Installation and data
@@ -47,12 +55,12 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Conan Exiles | `CE` | SteamCMD | Experimental |
 | Conan Exiles (Legacy) | `ConanExilesLegacy` | Local import | Experimental |
 | Core Keeper | `CoreKeeper` | Local import | Experimental |
-| Counter-Strike 1.6 | `CS` | SteamCMD | Experimental |
-| Counter-Strike: Condition Zero | `CSCZ` | SteamCMD | Experimental |
+| Counter-Strike 1.6 | `CS` | SteamCMD | Experimental, launch failed |
+| Counter-Strike: Condition Zero | `CSCZ` | SteamCMD | Experimental, launch failed |
 | Counter-Strike: Global Offensive | `CSGO` | Local import | Experimental |
 | Counter-Strike: Source | `CSS` | SteamCMD | Experimental |
 | Cubic Odyssey | `CubicOdyssey` | SteamCMD | Experimental |
-| Day of Defeat | `DOD` | SteamCMD | Experimental |
+| Day of Defeat | `DOD` | SteamCMD | Experimental, launch failed |
 | Day of Defeat: Source | `DODS` | SteamCMD | Experimental |
 | DayZ | `DAYZ` | Local import | Experimental |
 | Deathmatch Classic | `DMC` | SteamCMD | Tested locally |
@@ -68,7 +76,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Grand Theft Auto V (FiveM) | `GTA5` | Local import | Experimental |
 | Ground Branch | `GroundBranch` | SteamCMD | Experimental |
 | Half-Life 2: Deathmatch | `HL2DM` | SteamCMD | Experimental |
-| Half-Life: Opposing Force | `HLOF` | SteamCMD | Experimental |
+| Half-Life: Opposing Force | `HLOF` | SteamCMD | Experimental, launch failed |
 | Heat | `HEAT` | Local import | Experimental, operator |
 | HumanitZ | `HumanitZ` | Local import | Experimental |
 | Hurtworld | `Hurtworld` | Local import | Experimental |
@@ -98,7 +106,7 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Project Zomboid (Build 42) | `ProjectZomboid42` | Project Zomboid Build 42 | Experimental |
 | Red Dead Redemption 2 (RedM) | `REDM` | Local import | Experimental |
 | Reign of Kings | `ROK` | Local import | Experimental, operator |
-| Ricochet | `RCC` | SteamCMD | Experimental |
+| Ricochet | `RCC` | SteamCMD | Experimental, launch failed |
 | Rising World | `RisingWorld` | SteamCMD | Experimental |
 | Risk of Rain 2 | `ROR2` | SteamCMD | Experimental |
 | RuneScape: Dragonwilds | `RunescapeDragonwilds` | Local import | Experimental, operator |
@@ -114,8 +122,8 @@ Use the profile code to distinguish variants. The table excludes optional plugin
 | Stormworks: Build and Rescue | `SW` | Local import | Experimental |
 | Team Fortress 2 | `TF2` | SteamCMD | Experimental |
 | Team Fortress 2 (64-bit) | `TF2_64bit` | SteamCMD | Experimental |
-| Team Fortress Classic | `TFC` | SteamCMD | Experimental |
-| Terraria | `Terraria` | Local import | Experimental |
+| Team Fortress Classic | `TFC` | SteamCMD | Experimental, launch failed |
+| Terraria | `Terraria` | Local import | Experimental, partial test, check firewall |
 | The Forest | `TF` | Local import | Experimental |
 | The Riftbreaker | `Riftbreaker` | Local import | Experimental, operator, external saves |
 | Totally Accurate Battlegrounds | `TABG` | Local import | Experimental |

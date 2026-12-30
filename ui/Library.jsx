@@ -16,12 +16,7 @@ function coverage(profile, games) {
   const p = profile;
   const runtime = games.get(p.adapter);
   const game = runtime && runtime.appId === p.appId ? runtime : null;
-  const tested = (game?.id==='dmc' && p.code==='DMC' && p.appId===90) ||
-    (game?.id==='gmod' && p.code==='GMOD' && p.appId===4020) ||
-    (game?.id === 'valheim-crossplay' && p.code.toLowerCase() === 'valheimcrossplay' && p.appId === 896660) ||
-    (game?.id === 'valheim' && p.code.toLowerCase() === 'valheim' &&
-    p.appId === 896660 && p.steamAnonymous !== false) ||
-    (game?.id === 'unturned' && p.code === 'UNT' && p.source === 'builtin' && p.appId === 1110390);
+  const tested = game?.trial?.result === 'tested';
   const stage = !game ? 'metadata' : tested ? 'tested' : 'experimental';
   const gaps = [];
   if (!game) {
@@ -38,7 +33,8 @@ function coverage(profile, games) {
     if (p.warnings?.length) gaps.push('Profile identity');
     gaps.push('Game adapter');
   } else {
-    if (!tested) gaps.push('Live server test');
+    if (!tested) gaps.push(game.trial?.result === 'failed' ? 'Launch failed' :
+      game.trial?.result === 'partial' ? 'Partial test' : 'Live server test');
     if(game.shutdown==='operator')gaps.push('Operator required');
     if(game.externalSaves)gaps.push('External saves');
     if (['manual','unsupported'].includes(game.shutdown)) gaps.push('Graceful shutdown');
@@ -112,18 +108,11 @@ function ProfileDetails({row, data, peers, open, original, viewBundled}) {
   return <div className="side">
     <h2>{p.name}</h2>
     <small>{p.code} · <span data-stage={stage}>{status[stage].label}</span></small>
-    {stage === 'tested' && game.id === 'dmc' &&
-      <p>Deathmatch Classic loaded dmc_dm2 on loopback and exited cleanly from its own Windows console. Player queries and multiplayer joins remain unverified.</p>}
-    {stage === 'tested' && game.id === 'gmod' &&
-      <p>Garry's Mod passed Windows startup, private console status, clean shutdown, full restore and relaunch. UDP queries and multiplayer joins remain unverified.</p>}
-    {stage === 'tested' && game.id === 'unturned' &&
-      <p>PEI loaded on Windows. The local player query, clean Shutdown, backup and restore passed. LAN multiplayer joins remain untested.</p>}
-    {stage === 'tested' && game.id === 'valheim-crossplay' &&
-      <p>PlayFab registered an unlisted lobby on Windows. Wait for Join details to get the active code. Client joins remain untested.</p>}
-    {stage === 'tested' && game.id === 'valheim' &&
-      <p>The Steam adapter passed start, stop, save, restore and relaunch tests on the development PC. Multiplayer remains untested.</p>}
+    {game && <button className="primary" onClick={() => open({type:'create', preset:game})}><Plus/>Configure server</button>}
+    {game?.trial && <p className={game.trial.result === 'failed' ? 'warning' : undefined}>
+      <strong>{stage === 'tested' ? 'Windows trial' : game.trial.result === 'failed' ? 'Launch failed' : 'Partial test'}</strong> · {game.trial.note}</p>}
     {game?.shutdown==='operator' && <p>Operator required. Start here, then save and exit in the server window. Automated restarts are disabled.</p>}
-    {stage === 'experimental' &&
+    {stage === 'experimental' && !game.trial &&
       <p>This adapter still needs a live server test. Use an isolated world.</p>}
     {stage === 'metadata' &&
       <p>This profile has no matching server adapter. {audit.nextStep}</p>}
@@ -138,7 +127,6 @@ function ProfileDetails({row, data, peers, open, original, viewBundled}) {
     {game && <>
       <p>{game.description}</p>
       {(!data.live || gaps.includes('Graceful shutdown')) && <p>{audit.nextStep}</p>}
-      <button className="primary" onClick={() => open({type:'create', preset:game})}><Plus/>Configure server</button>
     </>}
     {info('Source',source[p.source])}
     {info('Steam app',p.appId)}
@@ -161,7 +149,7 @@ function ProfileDetails({row, data, peers, open, original, viewBundled}) {
 }
 
 export function Library({catalog, data, open}) {
-  const [query,setQuery] = useState(''), [view,setView] = useState('local'), [shown,show] = useState(null);
+  const [query,setQuery] = useState(''), [view,setView] = useState(() => catalog.local.some(p => p.alsoBundled && !p.adapter) ? 'bundled' : 'local'), [shown,show] = useState(null);
   const [stage,setStage] = useState(''), [gap,setGap] = useState(''), [limit,setLimit] = useState(28);
   const groups = useMemo(() => {
     const games = new Map(data.games.filter(g => g.id !== 'practice').map(g => [g.id,g]));

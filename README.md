@@ -26,6 +26,7 @@ Click **Tray** to hide the window while your games continue running. Exit identi
 
 ## Included in this beta
 
+- The game editor reports partial and failed Windows trials. Check the [app 90 trials](docs/HLDS.md) and [Terraria networking notes](docs/Dedicated-games.md) before starting a server.
 - 99 profiles use 98 launch adapters. Five passed isolated Windows server checks. 94 are experimental. The two Project Zomboid entries share one runtime.
 - [Seven attended profiles](docs/Attended-games.md) need a person at the game console. ASKA, Dragonhold and The Riftbreaker require separate backups of external saves.
 - GoldSrc checks legacy and modern player replies against the selected mod, map and capacity. Incomplete replies leave player counts unknown.

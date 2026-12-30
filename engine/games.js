@@ -6,6 +6,7 @@ const dgram = require('node:dgram');
 const { networkInterfaces } = require('node:os');
 const conpty = require('./terminal');
 const additional = require('./adapters');
+const { trial } = require('./verification');
 const { goldsrcCount } = require('./goldsrc-status');
 const net = require('node:net');
 
@@ -20,6 +21,11 @@ const adapters = new Map([
 
 // The catalogue is shipped as data. Only a reviewed adapter builds argv. An
 // instance record cannot pick an executable, command, query host or save path.
+function evidence(def) {
+  const result = trial(def);
+  return { trial: result, experimental: result?.result !== 'tested' };
+}
+
 const baseProfiles = require('./games.json').map(def => {
   if (adapters.get(def.id)?.appId !== def.appId || !def.appId ||
       !isPort(def.defaultPort) || !isSlots(def.defaultSlots) ||
@@ -31,14 +37,14 @@ const baseProfiles = require('./games.json').map(def => {
     throw new Error('Invalid game catalogue.');
   }
   return Object.freeze({
-    ...def, executable: Object.freeze(def.executable),
+    ...def, ...evidence(def), executable: Object.freeze(def.executable),
     shutdown: ['valheim', 'valheim-crossplay', 'unturned'].includes(def.id) && conpty.enabled() ? 'conpty' : def.shutdown[process.platform] || 'unsupported',
   });
 });
 const profiles = Object.freeze([...baseProfiles,...additional.definitions.map(def=>{
   if(!isPort(def.defaultPort)||def.defaultPort+def.portSpan>65536||!isSlots(def.defaultSlots))throw Error('Invalid adapter defaults for '+def.code);
   const method=def.shutdown[process.platform] || 'unsupported';
-  return Object.freeze({...def,executable:Object.freeze(def.executable),
+  return Object.freeze({...def,...evidence(def),executable:Object.freeze(def.executable),
     shutdown:method==='conpty'&&!conpty.enabled()?'manual':method});
 })]);
 if (new Set(profiles.map(p => p.id)).size !== profiles.length) throw new Error('Duplicate game ID.');

@@ -123,7 +123,9 @@ function Editor({s,data,preset,save,close,busy,error}){
  return <Modal label={s?'Server settings':'Add server'} close={close}><form className="editor" onSubmit={e=>{e.preventDefault();save(v)}}>
  <label>Game profile<select value={v.game} disabled={!!s} onChange={e=>set({...initial(data.games.find(g=>g.id===e.target.value)),name:v.name})}>{data.games.map(g=><option key={g.id} value={g.id}>{g.name}{g.id!=='practice'?(g.manual?' · local import':data.live?' · dedicated':' · configuration only'):''}</option>)}</select></label>
  <small>{game(data,v).description}</small>
- {game(data,v).storage==='installation'&&<small>Backups include all game files, saves and configuration. Use a new instance for version changes.</small>}
+ {game(data,v).trial?.result==='failed'&&<small className="warning">Launch failed during testing. {game(data,v).trial.note}</small>}
+ {game(data,v).trial?.result==='partial'&&<small>Partial test · {game(data,v).trial.note}</small>}
+ {game(data,v).storage==='installation'&&!game(data,v).externalSaves&&<small>Backups include all game files, saves and configuration. Use a new instance for version changes.</small>}
  {game(data,v).manual&&<small>Import a prepared server folder containing {game(data,v).executable.win32} after saving.</small>}
  {game(data,v).defaultBranch&&<small>Required Steam branch · {game(data,v).defaultBranch}</small>}
  {v.game!=='practice'&&!game(data,v).manual&&!game(data,v).defaultBranch&&<SteamBranch key={v.game} v={v} set={set} assigned={!!s} steam={data.steam}/>}

@@ -5,6 +5,36 @@ const assert = require('node:assert/strict');
 const { collect } = require('../engine/library');
 const catalog = require('../engine/catalog');
 const reference = require('../engine/builtins.json');
+test('Windows evidence belongs to a specific runtime and Steam ID', () => {
+  const {trial} = require('../engine/verification');
+  const {profiles} = require('../engine/games');
+  for (const game of profiles) {
+    assert.deepEqual(game.trial, trial(game), game.id);
+    assert.equal(game.experimental, game.trial?.result !== 'tested', game.id);
+    assert.equal(trial({...game, appId: -1}), null, game.id);
+  }
+  assert.equal(trial({id:'valheim-crossplay',appId:896660}).result, 'tested');
+  assert.equal(trial({id:'terraria',appId:null}).result, 'partial');
+  assert.equal(trial({id:'zomboid',appId:380870}).result, 'partial');
+  assert.equal(trial({id:'unrecognized',appId:90}), null);
+});
+test('only witnessed Windows runs are marked tested and all other trials have a reason', async () => {
+  const {profiles} = require('../engine/games');
+  const {bundled} = await collect();
+  const list = new Map(profiles.map(game=>[game.id,game.trial]));
+  const tested = bundled.filter(p=>list.get(p.adapter)?.result==='tested').map(p=>p.code).sort();
+  assert.deepEqual(tested, ['DMC','GMOD','UNT','Valheim','ValheimCrossplay']);
+  const outcomes = bundled.map(p=>list.get(p.adapter)?.result);
+  assert.equal(outcomes.filter(r=>r==='failed').length,6);
+  assert.equal(outcomes.filter(r=>r==='partial').length,3);
+  assert.equal(outcomes.filter(r=>!r).length,85);
+  for (const info of list.values()) {
+    if (!info) continue;
+    assert.ok(['tested','partial','failed'].includes(info.result));
+    assert.ok(info.note.length>20);
+  }
+});
+
 const normal = s => s.toLowerCase().replace(/[^a-z0-9]/g,'');
 
 test('portable catalogue contains 99 public profile codes, with no settings or paths', () => {

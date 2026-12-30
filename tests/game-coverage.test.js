@@ -49,7 +49,7 @@ test('all 99 bundled rows recover their managed scope or explicitly refuse exter
   assert.equal(local.length,99);
   const totals={installation:0,data:0,unturned:0,external:0};
   const read=file=>fs.readFileSync(file,'utf8');
-  for(const [index,row] of local.entries()){
+  async function checkRow(row,index){
     const game=profiles.find(p=>p.id===row.adapter);
     assert.ok(game,row.code);
     const profile=game.id;
@@ -69,7 +69,7 @@ test('all 99 bundled rows recover their managed scope or explicitly refuse exter
         }finally{await m.close();}
       }else assert.equal(game.shutdown,'unsupported',row.code);
       totals.external++;
-      continue;
+      return;
     }
     assert.ok(!game.externalSaves,row.code);
     // Keep the expected scope independent of storage's own layout selector.
@@ -114,6 +114,14 @@ test('all 99 bundled rows recover their managed scope or explicitly refuse exter
     assert.equal(read(other),'keep',row.code);
     assert.equal(fs.existsSync(path.join(root,'.lwc-switch')),false,row.code);
     totals[layout]++;
+  }
+  // Bound concurrent disk work and finish every active row before cleanup.
+  for(let start=0;start<local.length;start+=4){
+    const batch=local.slice(start,start+4);
+    const results=await Promise.allSettled(batch.map((row,i)=>checkRow(row,start+i)));
+    for(const [i,result] of results.entries()){
+      if(result.status==='rejected')throw Error('Recovery failed for '+batch[i].code,{cause:result.reason});
+    }
   }
   // Project Zomboid and Project Zomboid 42 share one adapter, tested separately.
   assert.deepEqual(totals,{installation:91,data:4,unturned:1,external:3});
