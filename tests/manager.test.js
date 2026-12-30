@@ -16,6 +16,39 @@ async function fixture(t){
   t.after(async()=>{await m.close();if(path.dirname(home)===process.cwd()&&fs.realpathSync.native(home)===home)fs.rmSync(home,{recursive:true,force:true,maxRetries:3});});
   return {m,opts,home,failNext:()=>{fail=true;}};
 }
+test('local Zomboid mode persists across edits, scheduling and manager reload',async t=>{
+  const {m,opts}=await fixture(t);
+  const z={...config,game:'zomboid',slots:1,port:16261};
+  const {id}=await m.act({action:'create',...z,zomboidMode:'loopback'});
+  await m.act({action:'edit',...z,id,name:'New name'});
+  await m.act({action:'policy',id,backupSchedule:'0 8 * * *',zomboidMode:'steam'});
+  assert.equal(m.fleet().servers[0].zomboidMode,'loopback');
+  await assert.rejects(m.act({action:'edit',...z,id,zomboidMode:'steam'}),/new instance/);
+  await assert.rejects(m.act({action:'edit',...z,id,slots:2}),/one slot/);
+  await m.close();
+  const again=await createManager(opts);
+  try { assert.equal(again.fleet().servers[0].zomboidMode,'loopback'); }
+  finally { await again.close(); }
+});
+test('Zomboid defaults to Steam for legacy instances and rejects unknown modes',async t=>{
+  const {m,opts}=await fixture(t);
+  const z={...config,game:'zomboid',port:16261,slots:1};
+  for (const zomboidMode of ['lan','',null,true,{},['loopback']]) {
+    await assert.rejects(m.act({action:'create',...z,zomboidMode}),/hosting mode/);
+  }
+  await assert.rejects(m.act({action:'create',...config,zomboidMode:'loopback'}),/only available/);
+  const {id}=await m.act({action:'create',...z});
+  assert.equal(m.fleet().servers[0].zomboidMode,'steam');
+  await assert.rejects(m.act({action:'edit',...z,id,zomboidMode:'loopback'}),/new instance/);
+  await m.close();
+  const data=opts.read();
+  data.servers[0].zomboidMode='bad';
+  await assert.rejects(createManager({...opts,read:()=>data}),/hosting mode/);
+  delete data.servers[0].zomboidMode;
+  const legacy=await createManager({...opts,read:()=>data});
+  try { assert.equal(legacy.fleet().servers[0].zomboidMode,'steam'); }
+  finally { await legacy.close(); }
+});
 test('create, start, save, scheduled restart, inspect, stop, restore and persist',async t=>{
   const {m,opts,home}=await fixture(t);
   const {id}=await m.act({action:'create',...config,schedule:'0 6 * * *'});

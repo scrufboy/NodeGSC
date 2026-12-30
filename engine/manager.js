@@ -18,6 +18,24 @@ const span = s => profile(s)?.portSpan||2;
 const steamManaged = s => !practice(s)&&!!profile(s)?.appId&&!profile(s).manual;
 const nowISO = () => new Date().toISOString();
 const required = (condition, message) => { if (!condition) throw Object.assign(new Error(message),{expose:true}); };
+function hosting(game, input, previous, slots) {
+  if (game !== 'zomboid') {
+    required(input.zomboidMode === undefined,'Hosting mode is only available for Project Zomboid.');
+    return {};
+  }
+  const { mode } = require('./zomboid');
+  let selected;
+  try {
+    const old = mode(previous?.zomboidMode);
+    selected = input.zomboidMode === undefined ? old : mode(input.zomboidMode);
+    required(!previous || old === selected,'Use a new instance to change Project Zomboid hosting mode.');
+  } catch (err) {
+    if (err.expose) throw err;
+    required(false,'Invalid Project Zomboid hosting mode.');
+  }
+  required(selected !== 'loopback' || slots === 1,'Local-only Project Zomboid requires one slot.');
+  return {zomboidMode:selected};
+}
 function settings(input, previous) {
   const game = previous?.game ?? input.game;
   const name = String(input.name ?? '').trim(), world = previous?.world ?? String(input.world ?? '').trim();
@@ -47,7 +65,7 @@ function settings(input, previous) {
   const deferIfPlayers=!!schedule && input.deferIfPlayers===true;
   required(!updateOnRestart||steamManaged({game}),'Only a Steam game can update on restart.');
   required(!updateOnRestart||def.storage!=='installation','Use a fresh installation for games that store saves alongside binaries.');
-  return {game,name,world,port,slots,schedule,backupOnStop,autoStart:input.autoStart===true,next:nextTime(schedule),
+  return {game,name,world,port,slots,...hosting(game,input,previous,slots),schedule,backupOnStop,autoStart:input.autoStart===true,next:nextTime(schedule),
     branch,backupSchedule,nextBackup:nextTime(backupSchedule),updateOnRestart,deferIfPlayers};
 }
 function message(err){
@@ -68,7 +86,10 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
   const state = initial ?? {version:1,servers:[],events:[]};
   required(state.version === 1 && Array.isArray(state.servers) && state.servers.every(s=>/^[a-f0-9-]{36}$/.test(s.id)&&profile(s)),'Unrecognized instance store.');
   const announced=new Map();
-  for (const [i,server] of state.servers.entries()) server.slot??=i+1;
+  for (const [i,server] of state.servers.entries()) {
+    server.slot??=i+1;
+    Object.assign(server, hosting(server.game,server,null,server.slots));
+  }
   const password=s=>credentials ? credentials(s.id) : process.env['LWC_PASSWORD_'+s.port];
   const root = s => path.join(parent,s.id);
   const get = id => {

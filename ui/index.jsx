@@ -116,7 +116,7 @@ function Modal({label,children,close}){
 }
 function Editor({s,data,preset,save,close,busy,error}){
  const spare=g=>{let port=g.defaultPort;while(port+(g.portSpan||2)<=65536&&data.servers.some(x=>x.port<port+(g.portSpan||2)&&port<x.port+(game(data,x)?.portSpan||2)))port+=2;return port;};
- const initial=g=>({game:g.id,branch:g.defaultBranch||'',backupSchedule:'',world:'World'+(data.servers.length+1),name:'',port:spare(g),slots:g.defaultSlots,schedule:'',backupOnStop:!g.externalSaves});
+ const initial=g=>({game:g.id,...(g.id==='zomboid'?{zomboidMode:'steam'}:{}),branch:g.defaultBranch||'',backupSchedule:'',world:'World'+(data.servers.length+1),name:'',port:spare(g),slots:g.defaultSlots,schedule:'',backupOnStop:!g.externalSaves});
  const [v,set]=state(s||initial(preset||data.games[0])), [next,preview]=state('');
  const prop=k=>({value:v[k],onChange:e=>set({...v,[k]:e.target.value})});
  effect(()=>{let current=true;const timer=setTimeout(()=>api.act({action:'preview',schedule:v.schedule}).then(r=>{if(current)preview(r.next?'Next restart · '+stamp(r.next):'Manual restarts only')}).catch(e=>{if(current)preview(e.message)}),180);return()=>{clearTimeout(timer);current=false}},[v.schedule]);
@@ -127,10 +127,16 @@ function Editor({s,data,preset,save,close,busy,error}){
  {game(data,v).trial?.result==='partial'&&<small>Partial test · {game(data,v).trial.note}</small>}
  {game(data,v).storage==='installation'&&!game(data,v).externalSaves&&<small>Backups include all game files, saves and configuration. Use a new instance for version changes.</small>}
  {game(data,v).manual&&<small>Import a prepared server folder containing {game(data,v).executable.win32} after saving.</small>}
+ {v.game==='zomboid'&&<>
+  <label>Hosting mode<select disabled={!!s} value={v.zomboidMode||'steam'} onChange={e=>set({...v,zomboidMode:e.target.value,slots:e.target.value==='loopback'?1:game(data,v).defaultSlots})}>
+   <option value="steam">Steam</option><option value="loopback">Local only · this PC</option>
+  </select></label>
+  <small>{v.zomboidMode==='loopback'?'One slot on this PC. Steam, public listing, RCON and mods are disabled.':'Steam hosting still needs a live test.'} Create a new instance to change modes.</small>
+ </>}
  {game(data,v).defaultBranch&&<small>Required Steam branch · {game(data,v).defaultBranch}</small>}
  {v.game!=='practice'&&!game(data,v).manual&&!game(data,v).defaultBranch&&<SteamBranch key={v.game} v={v} set={set} assigned={!!s} steam={data.steam}/>}
  <label>Server name<input autoFocus required maxLength={64} placeholder="Name this instance" {...prop('name')}/></label>
- <div className="fields"><label>World<input required disabled={!!s} {...prop('world')}/></label><label>Base port<input type="number" min="1024" max="65534" required {...prop('port')}/></label><label>Slots<input type="number" min="1" max={game(data,v).maxSlots||254} required {...prop('slots')}/></label></div>
+ <div className="fields"><label>World<input required disabled={!!s} {...prop('world')}/></label><label>Base port<input type="number" min="1024" max="65534" required {...prop('port')}/></label><label>Slots<input type="number" min="1" max={v.zomboidMode==='loopback'?1:game(data,v).maxSlots||254} readOnly={v.zomboidMode==='loopback'} required {...prop('slots')}/></label></div>
  {game(data,v).externalSaves?<small>This game stores saves outside the installation. Use its own backup tools.</small>:<label className="row"><input type="checkbox" checked={v.backupOnStop} onChange={e=>set({...v,backupOnStop:e.target.checked})}/>Back up the world after a clean stop</label>}
  {game(data,v).shutdown==='operator'?<small>Save and exit in the game window before closing Node GSC. Automatic starts and schedules are disabled.</small>:<>
  <label className="row"><input type="checkbox" checked={!!v.autoStart} onChange={e=>set({...v,autoStart:e.target.checked})}/>Start when Node GSC opens</label>
@@ -216,7 +222,7 @@ function App(){
  {!!d.zips?.length&&<div className="zip"><ShieldCheck/> {d.zips.length} ZIP archives · {d.zips[0].name}</div>}
  {d.backups?.length?d.backups.map(x=>x.invalid?<div key={x.name} className="warning"><LockKeyhole/>Unreadable snapshot · {x.name} · Restore unavailable</div>:<div className="entry backup" key={x.name}><ShieldCheck/><div><strong>{stamp(x.createdAt)}</strong><small>{x.files} files · {x.size.toLocaleString()} bytes</small></div><button disabled={game(data,s).externalSaves||s.running||s.blocked||!!s.task||busy||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice')} onClick={()=>confirm('restore',{name:x.name},'Restore the world from '+stamp(x.createdAt)+'? A safety snapshot will preserve the current world first.')}>Restore</button></div>):<small className="pad">No backups recorded for this world.</small>}</div>;
  const statusPanel=s&&<section className="card serverDetail">
- <div className="strip actions"><div><h2>{s.name}</h2><small>{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(game(data,s).manual?'Local':s.branch||'public')+' · '+(game(data,s).transport==='both'?'TCP/UDP':(game(data,s).transport||'udp').toUpperCase())+' '+s.port+'–'+(s.port+(game(data,s).portSpan||2)-1)}</small></div>
+ <div className="strip actions"><div><h2>{s.name}</h2><small>{game(data,s).name} · {s.world}{s.game==='practice'?' · Isolated process':' · '+(s.zomboidMode==='loopback'?'This PC only':game(data,s).manual?'Local':s.branch||'public')+' · '+(game(data,s).transport==='both'?'TCP/UDP':(game(data,s).transport||'udp').toUpperCase())+' '+s.port+'–'+(s.port+(game(data,s).portSpan||2)-1)}</small></div>
  <div className="row">
  {archived?<button onClick={()=>run('recover')}>Return to servers</button>:<>
  {s.running&&['valheim','valheim-crossplay'].includes(s.game)&&<button disabled={busy||s.blocked||(s.game==='valheim-crossplay'&&!s.confirmed)} onClick={()=>api.join(s.id).then(ok=>{if(ok)say(ok)}).catch(e=>fail(e.message))}><Users/>{s.game==='valheim-crossplay'&&!s.confirmed?'Waiting for PlayFab':'Join details'}</button>}

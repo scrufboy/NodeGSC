@@ -210,50 +210,8 @@ function valheim({ cwd, data, server, password }) {
   };
 }
 
-function prepareZomboid(data, { name, world, slots, port }) {
-  // Seed a closed, unlisted account-based world. The administrator password is
-  // separate from player credentials and never belongs in the server INI.
-  const folder = path.join(data, 'Server');
-  if (!fs.existsSync(folder)) fs.mkdirSync(folder, { mode: 0o700 });
-  const file = path.join(directory(folder), world + '.ini');
-  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-  if (!stat) {
-    const text = [
-      'Public=false', 'Open=false', 'UPnP=false', 'PublicName=' + name,
-      'DefaultPort=' + port, 'UDPPort=' + (port + 1), 'MaxPlayers=' + slots, '',
-    ].join('\r\n');
-    fs.writeFileSync(file, text, { flag: 'wx', mode: 0o600, flush: true });
-    return;
-  }
-  if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024) throw new Error('Check the server INI.');
-  const ini = fs.readFileSync(file, 'utf8');
-  const values = ini.split(/\r?\n/).filter(line => /^\s*MaxPlayers\s*=/i.test(line));
-  if (values.length !== 1 || Number(values[0].split('=')[1]) !== slots) {
-    throw new Error('Match slots to MaxPlayers in the existing world INI. Existing settings were preserved.');
-  }
-}
-
-function zomboid({ cwd, data, server, password }) {
-  // Build 42 uses a bundled JRE. Run the foreground JVM without a batch file,
-  // shell or pause prompt, keeping the stdin "quit" path available.
-  const win = process.platform === 'win32';
-  const natives = win ? 'natives/;natives/win64/;.' : 'linux64/:natives/:.';
-  const env = win ? {} : { LD_LIBRARY_PATH: natives };
-  const jar = path.join(directory(path.join(cwd, 'java')), 'projectzomboid.jar');
-  const stat = fs.lstatSync(jar, { throwIfNoEntry: false });
-  if (!stat?.isFile() || stat.nlink !== 1) throw new Error('Project Zomboid Build 42 game archive missing or linked.');
-  prepareZomboid(data, server);
-  return {
-    env, stopLine: 'quit',
-    args: [
-      '-Djava.awt.headless=true', '-Dzomboid.steam=1', '-Dzomboid.znetlog=1',
-      '-XX:+UseZGC', '-XX:-CreateCoredumpOnCrash', '-XX:-OmitStackTraceInFastThrow',
-      '-Xms1g', '-Xmx8g', '-Djava.library.path=' + natives,
-      '-cp', 'java/' + path.delimiter + 'java/projectzomboid.jar', 'zombie.network.GameServer',
-      '-statistic', '0', '-cachedir=' + data, '-servername', server.world, '-port', String(server.port),
-      '-udpport', String(server.port + 1), '-adminusername', 'admin', '-adminpassword', password,
-    ],
-  };
+function zomboid(options) {
+  return require('./zomboid').launch(options);
 }
 
 // Windows allows wildcard and interface-specific UDP bindings to coexist.
