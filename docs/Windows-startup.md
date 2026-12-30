@@ -17,6 +17,22 @@ The Windows portable app can start in the tray without loading the dashboard. **
 
 On the default Servers view, choose **Tray** to hide the window. After a minute of inactivity the manager can discard that dashboard and recreate it on demand. Other views, drafts, selections or work in progress can keep it in memory. Minimizing to the taskbar keeps the existing window. **Stop and exit** begins shutdown instead.
 
+### Windows test on 30 December 2026
+
+One isolated run used Electron 45.8.2 and the actual desktop interface with simulated manager services. Each sample counts the Electron processes only. Summed working sets can count shared memory more than once. No dedicated game was running in this measurement.
+
+| Dashboard state | Renderers | Private MiB | Summed working sets in MiB |
+| --- | ---: | ---: | ---: |
+| Sign-in before opening | 0 | 39 | 108 |
+| First open | 1 | 207 | 314 |
+| Newly hidden | 1 | 264 | 318 |
+| After the 60-second idle release | 0 | 224 | 231 |
+| Reopened | 1 | 257 | 323 |
+
+Releasing the hidden dashboard reduced private memory by 40 MiB in this run. Chromium retained allocations after the first open. For the smallest measured overhead, start in the tray and leave the dashboard unopened. Use a representative fleet to measure long-term memory and CPU before sizing a host.
+
+The [headless experiment](#headless-experiment) used 34 MiB private and a 70 MiB working set for the Node worker alone at READY. That separate sample excludes its practice child process. The fixture completed PRESHUTDOWN, checked the saved world and verified the snapshot and ZIP. The two experiments exercised different workloads.
+
 ## Stop and restart
 
 **Restart backup** shows the outcome of the most recent restart attempt. **Latest snapshot** shows the newest listed snapshot with a readable manifest. A previous snapshot may still be available after a failed backup. Check Activity for the full restart result, including any update or launch failure.
