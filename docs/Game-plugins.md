@@ -12,6 +12,12 @@ The 191 entries overlap the [99 bundled profiles](Compatibility.md). Some descri
 
 See the [complete plugin list and Steam checks](Plugin-verification.md) for each game, installation method and build number.
 
+## Finding tested plugins
+
+Open the **Plugin details** filter and choose **Plugin tested locally**. Each result identifies the mode, console or network observations and shutdown evidence for that plugin. The results are tied to the source manifest digest and Steam app ID. An untested conversion can show the linked game's earlier trial separately.
+
+File verification now checks the executable type and the installed engine or game files for Valheim, Unturned and both Project Zomboid plugins. A Java executable without the game JAR or Build 42 scripts fails the check. An incomplete server may still appear in the catalogue so its operator can review the requirements.
+
 ## Before starting
 
 - Use an isolated machine or network and a new world for first launch. An IP option cannot guarantee private hosting. Configure access, passwords, ports, listings and your firewall for the particular game. Review the server's logs and listeners.

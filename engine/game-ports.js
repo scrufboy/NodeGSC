@@ -12,8 +12,17 @@ if (byCode.size !== plugins.length) throw Error('Duplicate game plugin.');
 // Pin observations to the exact manifest and Steam tool. New catalogue
 // versions must earn new results. These are never derived from the input.
 const observations = new Map([
+  ["automobilista2",["6a32a99352640a7cd2696ae717901e1ad29503cc39fe0638d41dee974287d230",1338040,"Sports Play build 27532689 used only the loopback UDP game port. The restored settings matched the backup byte for byte. Both starts ended with Ctrl+C and exit code 0."]],
   ["cs",["3cdbabeef76ab594646a2f8ff65e1b48436c9c002e495558576d8296b7ea20cd",90,"de_dust2 loaded on loopback. The console reported 0 of 2 players. One quit released the game process, lock and ports."]],
+  ["cscz",["a9a66895ca53df8d4d70028da4e645aded2d30db1b69a6d50d71d4efb5633a9a",90,"de_dust2_cz loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count."]],
+  ["dod",["ed90b241e5dfdb8f32c764a5e8fa5fceb501eb6cdb6500f6ef546fcd4ea7f4fe",90,"dod_anzio loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count."]],
+  ["gmod",["dc92f7da9cfaa73a431a7d37a7c260445675061e50c708beeba93ebf8880a1ec",4020,"Build 27128718 loaded gm_construct with 0 of 2 players. Five TCP and UDP sockets stayed on loopback. One normal quit released the server."]],
+  ["hivepzbeta",["46b541a96a7c30079df3e3a17e8f6c9707a81283a45984a3bafb14cce4001811",380870,"Both plugins resolved to the same Build 42.23.0 server. It saved, quit, restored 78 files, relaunched on loopback and saved and quit again. Steam hosting was disabled."]],
+  ["hlof",["8f4e16308936cdc89c5cbd4ddec07ca197ff29be194844971152ce52db4d838e",90,"op4_bootcamp loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count."]],
+  ["l4d2",["571df758f6a4512eafba05c0fa45631f1724b137b97dcebfc996bcea01051fbb",222860,"Build 26770943 loaded c1m1_hotel on loopback. Console and manager agreed on 0 of 4 players. One quit released all ports and the lock."]],
   ["nmrih",["b692706023866f39eb0a87d8c8d6fc7261c8b20690d4503dcda6e2d890446dae",317670,"Broadway loaded with the matched Valve runtime. Console reported 0 of 8 players. All five sockets stayed on loopback and one quit released them."]],
+  ["projectzomboid",["fa732c45960775ce22d275ed0a73337ca0edc609c44a493c09a9da99bdbd4da1",380870,"Both plugins resolved to the same Build 42.23.0 server. It saved, quit, restored 78 files, relaunched on loopback and saved and quit again. Steam hosting was disabled."]],
+  ["rcc",["443d42afce9be0f71f32accce7eb93452b961634013bbd33ef69deafe5625718",90,"rc_arena loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count."]],
   ["tfc",["32cb91e614da465a91c4e647b017371841db6f1ce70856aaca67f3b79d75b115",90,"2fort loaded on loopback. The console reported 0 of 2 players. One quit released the game process, lock and ports."]],
 ]);
 function launchEvidence(p) {

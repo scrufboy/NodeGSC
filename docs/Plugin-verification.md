@@ -6,6 +6,27 @@ On 2026-12-30 UTC, anonymous Steam metadata supplied public build IDs for **155 
 
 The 94 mapped entries use existing server profiles. See the [live Windows results](Compatibility.md). For the other Windows entries, the test suite stages inert fixtures through 76 simulated Steam downloads and 20 folder imports. The Linux runner has file and argument checks. See [hosting instructions](Game-plugins.md) for limits and required files.
 
+## Windows server trials
+
+12 of 191 plugin entries have passed a local start and normal shutdown through their mapped server. These overlap the 99 bundled profiles. Both Project Zomboid entries select the same runtime. The client join path is untested. In the desktop app, select **Plugin details → Plugin tested locally** to find these entries.
+
+| Plugin | Observed locally |
+| --- | --- |
+| Automobilista2 | Sports Play build 27532689 used only the loopback UDP game port. The restored settings matched the backup byte for byte. Both starts ended with Ctrl+C and exit code 0. |
+| Counter-Strike: 1.6 | de_dust2 loaded on loopback. The console reported 0 of 2 players. One quit released the game process, lock and ports. |
+| Counter-Strike: Condition Zero | de_dust2_cz loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count. |
+| Day of Defeat | dod_anzio loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count. |
+| Garry's Mod | Build 27128718 loaded gm_construct with 0 of 2 players. Five TCP and UDP sockets stayed on loopback. One normal quit released the server. |
+| Project Zomboid Server B42 | Both plugins resolved to the same Build 42.23.0 server. It saved, quit, restored 78 files, relaunched on loopback and saved and quit again. Steam hosting was disabled. |
+| Half-Life: Opposing Force | op4_bootcamp loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count. |
+| Left 4 Dead 2 | Build 26770943 loaded c1m1_hotel on loopback. Console and manager agreed on 0 of 4 players. One quit released all ports and the lock. |
+| No More Room in Hell | Broadway loaded with the matched Valve runtime. Console reported 0 of 8 players. All five sockets stayed on loopback and one quit released them. |
+| Project Zomboid | Both plugins resolved to the same Build 42.23.0 server. It saved, quit, restored 78 files, relaunched on loopback and saved and quit again. Steam hosting was disabled. |
+| Ricochet | rc_arena loaded on loopback. The private console reported 0 of 2 players. One quit released the process, lock and port. The UDP query did not return a player count. |
+| Team Fortress Classic | 2fort loaded on loopback. The console reported 0 of 2 players. One quit released the game process, lock and ports. |
+
+## Complete catalogue
+
 | Plugin | Code | Launch path | Acquisition | Steam ID | Public build |
 |---|---|---|---|---:|---:|
 | 7 Days to Die | `7dtd` | `SDTD` | SteamCMD | 294420 | 27247313 |
