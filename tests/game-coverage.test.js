@@ -188,3 +188,65 @@ test('folder import through manager keeps original files private, snapshots game
     }
   }finally{await m.close();}
 });
+
+test('every Windows catalogue path handles a missing installation and an occupied game port', async t=>{
+  const {hostProfiles}=require('../engine/games');
+  const {bundled,ports}=await collect();
+  const root=makeFolder(t);
+  const windows=ports.filter(row=>row.adapter);
+  assert.deepEqual(ports.filter(row=>!row.adapter).map(row=>row.code),['pavlov']);
+  assert.equal(windows.length,190);
+  assert.equal(bundled.length,99);
+  // Only loopback sockets. Keep the guard alive through each failing check.
+  const {reservation}=require('../engine/plugin-games');
+  const guards={TCP:[],UDP:[]};
+  async function guard(game,kind){
+    const valid=port=>port>=1024 && port<=65534 && reservation(game,port).every(n=>n>=1024 && n<=65535);
+    const held=guards[kind].find(valid);
+    if(held)return held;
+    // Query offsets can be large or negative. A random ephemeral port can
+    // put a dependent socket out of range before the bind check runs.
+    for(let i=0;i<64;i++){
+      const port=game.defaultPort+(game.defaultPort>32767?-i:i);
+      if(!valid(port))continue;
+      const tcp=kind==='TCP';
+      const socket=tcp?net.createServer(client=>client.destroy()):require('node:dgram').createSocket('udp4');
+      try{
+        if(tcp)socket.listen({host:'127.0.0.1',port,exclusive:true});
+        else socket.bind({address:'127.0.0.1',port,exclusive:true});
+        await once(socket,'listening');
+      }catch(e){
+        try{socket.close();}catch{}
+        if(['EADDRINUSE','EACCES'].includes(e.code))continue;
+        throw e;
+      }
+      t.after(()=>new Promise(resolve=>socket.close(resolve)));
+      guards[kind].push(port);
+      return port;
+    }
+    assert.fail('No available loopback guard for '+game.id);
+  }
+  const rows=[...bundled,...windows];
+  for(const [index,row] of rows.entries()){
+    const game=hostProfiles.find(p=>p.id===row.adapter);
+    const tag=row.source+' '+row.code;
+    assert.ok(game,tag);
+    const m=await createManager({home:path.join(root,String(index)),live:true,
+      read:()=>null,write:()=>{},credentials:()=>null,timers:false});
+    try{
+      const {id}=await m.act({action:'create',...form(game.id,game.defaultPort),slots:game.defaultSlots},'Desktop');
+      const matches=game.manual?/Import a trusted Windows dedicated server folder/:/Install the game files first/;
+      await assert.rejects(m.act({action:'start',id},'Desktop'),matches,tag);
+      const [server]=m.fleet().servers;
+      assert.equal(server.game,game.id,tag);
+      assert.equal(server.running,false,tag);
+      assert.equal(server.installed,false,tag);
+      assert.equal(server.task,null,tag);
+      assert.match(server.reason,matches,tag);
+      await assert.rejects(m.act({action:'create',...form('practice',game.defaultPort)},'Desktop'),/overlap/,tag);
+      const kind=game.transport==='tcp'||game.transport==='both'?'TCP':'UDP';
+      const port=await guard(game,kind);
+      await assert.rejects(checkPorts({game:game.id,port}),new RegExp(kind+' port '+port+' is unavailable'),tag);
+    }finally{await m.close();}
+  }
+});
