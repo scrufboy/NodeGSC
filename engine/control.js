@@ -6,9 +6,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {randomUUID} = require('node:crypto');
-const actions = Object.freeze({status:'Status',start:'Start',stop:'Stop',restart:'Restart',backup:'Backup'});
+const actions = Object.freeze({status:'Status',start:'Start',stop:'Stop',restart:'Restart',backup:'Backup',players:'Players',update:'Update'});
 const command = {
-  type:1, name:'sur', description:'Manage an allowed Node GSC server slot',
+  type:1, name:'nodegsc', description:'Manage an allowed Node GSC server slot',
   default_member_permissions:'0',
   options:[
     {type:3,name:'action',description:'Choose a permitted operation',required:true,
@@ -40,7 +40,7 @@ function validate(body, previous, fleet) {
   const rules = grants.map(grant => {
     check(grant && snowflake(grant.user) && typeof grant.server === 'string' &&
       /^[a-z0-9-]{1,64}$/i.test(grant.server) &&
-      Array.isArray(grant.actions) && grant.actions.length && grant.actions.length <= 5 &&
+      Array.isArray(grant.actions) && grant.actions.length && grant.actions.length <= Object.keys(actions).length &&
       grant.actions.every(key => typeof key === 'string' && Object.hasOwn(actions,key)),
       'Choose an individual Discord user, a server and at least one allowed action per grant.');
     const unique = grant.user + ':' + grant.server;
@@ -98,13 +98,13 @@ function storage(home,safeStorage) {
   return {secure,load,write};
 }
 
-function compatible(cmd) {
+function compatible(cmd, legacy = false) {
   const [a,s] = cmd.options || [];
   return snowflake(cmd.id) && (cmd.description === command.description ||
     cmd.description === 'Manage an allowed Serves-U-Right server slot') &&
     cmd.default_member_permissions === '0' && cmd.options?.length === 2 &&
     a?.name === 'action' && a.type === 3 && a.required === true &&
-    a.choices?.length === command.options[0].choices.length &&
+    a.choices?.length === (legacy ? 5 : command.options[0].choices.length) &&
     a.choices.every((c,i) => c.value === command.options[0].choices[i].value) &&
     s?.name === 'slot' && s.type === 4 && s.required === true &&
     s.min_value === 1 && s.max_value === 200;
@@ -179,8 +179,13 @@ function createControl({home,safeStorage,servers,enqueue,act,fetchImpl=globalThi
     if (!Array.isArray(commands)) throw Error();
     let found = commands.find(c => c.name === command.name && c.type === 1);
     if (!found && session.create) {
+      // Upgrade only a matching legacy command in this application's guild.
+      const legacy = commands.find(c => c.name === 'sur' && c.type === 1 &&
+        c.application_id === application && c.guild_id === config.guild && compatible(c, true));
       session.create = false;
-      found = await request(session,route,{bot:true,json:true,method:'POST',body:command});
+      found = await request(session, legacy ? route + '/' + legacy.id : route, {
+        bot:true, json:true, method:legacy ? 'PATCH' : 'POST', body:command,
+      });
     }
     if (!found || !compatible(found) || found.application_id !== application || found.guild_id !== config.guild ||
         found.name !== command.name || found.type !== 1) throw Object.assign(Error(),{conflict:true});
@@ -200,7 +205,7 @@ function createControl({home,safeStorage,servers,enqueue,act,fetchImpl=globalThi
 
   async function interaction(session, d) {
     if (!current(session) || state !== 'online' || d?.type !== 2 || d.data?.type !== 1 ||
-        d.data?.name !== 'sur' || d.data.id !== session.command ||
+        d.data?.name !== command.name || d.data.id !== session.command ||
         d.application_id !== session.application || d.guild_id !== config.guild ||
         d.channel_id !== config.channel || !snowflake(d.id) || !snowflake(d.member?.user?.id) ||
         d.member.user.bot || d.member.user.system || d.member.pending || d.user ||
@@ -223,6 +228,12 @@ function createControl({home,safeStorage,servers,enqueue,act,fetchImpl=globalThi
     const server = permitted(session,input);
     if (!server) return reply('Command unavailable.');
     const label = 'Server ' + slot + ' · ';
+    if (action === 'players') {
+      const known = server.running && !server.blocked && !server.stopping &&
+        Number.isInteger(server.players) && server.players >= 0 &&
+        Number.isInteger(server.slots) && server.players <= server.slots;
+      return reply(label + (known ? 'Players ' + server.players + ' / ' + server.slots : 'Player count unavailable.'));
+    }
     if (action === 'status') {
       const summary = server.blocked ? 'Needs attention' : server.stopping || server.task ? 'Busy' :
         server.running ? 'Running' : 'Stopped';
@@ -238,6 +249,7 @@ function createControl({home,safeStorage,servers,enqueue,act,fetchImpl=globalThi
       if (!fresh || fresh.id !== id || fresh.revision !== serverRevision ||
           fresh.task || fresh.stopping || fresh.blocked || Date.now() - started > 15000 ||
           ((action === 'stop' || action === 'restart') !== fresh.running)) return 'Request expired or server state changed.';
+      if (action === 'update' && !fresh.installed) return 'Install the game before requesting an update.';
       recent.set(id, Date.now()+15000);
       await act({action,id,revision:serverRevision});
       return actions[action] + ' completed.';

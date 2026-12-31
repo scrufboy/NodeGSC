@@ -76,7 +76,7 @@ function LinkedMods({s}){
    {loader?.available&&!loader.installed&&<button className="compact" disabled={busy||s.running||s.blocked||!!s.task} onClick={()=>bootstrap(true)}>Review loader installation</button>}
   </div><small>{notice||(loader?.installed?'Already installed':loader?.reason || (loader?.available?'Found '+loader.files+' files. Install the loader before adding plugins.':'Check a trusted Windows loader before installing plugins. Stop the server to install.'))}</small></section>}
   <Mods server={s} chooseProfile={browse} refreshProfile={()=>api.mods(id,'refresh')}
-   watch={status.watch} watchEnabled={!!status.enabled}
+   linked={status.linked} watch={status.watch} watchEnabled={!!status.enabled}
    setWatch={async enabled=>update(await api.watch(id,'settings',enabled))}
    checkUpdates={async()=>update(await api.watch(id,'check'))}
    applyMods={({revision,packages,approveCapacity})=>api.mods(id,'apply',{revision,packages,approveCapacity})}/>

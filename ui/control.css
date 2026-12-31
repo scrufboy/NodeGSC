@@ -1,27 +1,27 @@
-.sur-control .strip, .sur-control .row { flex-wrap: wrap; }
-.sur-control .sur-state, .sur-control .sur-buttons, .sur-control .sur-head {
+.nodegsc-control .strip, .nodegsc-control .row { flex-wrap: wrap; }
+.nodegsc-control .nodegsc-state, .nodegsc-control .nodegsc-buttons, .nodegsc-control .nodegsc-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
   justify-content: space-between;
 }
-.sur-control .sur-state { background: var(--rail); padding: 11px 16px; font-size: 13px; }
-.sur-control fieldset.pad { margin: 0; min-width: 0; border: 0; display: grid; gap: 12px; }
-.sur-control fieldset:disabled { opacity: .65; }
-.sur-control fieldset.pad p, .sur-control fieldset.pad small { margin: 0; }
-.sur-control .sur-fields { display: grid; gap: 10px; grid-template-columns: 1.25fr 1fr 1fr; align-items: end; }
-.sur-control label { min-width: 0; font-size: 13px; }
-.sur-control label:not(.row) { display: grid; gap: 6px; }
-.sur-control input:not([type="checkbox"]), .sur-control select { width: 100%; font-size: 13px; }
-.sur-control .sur-head { border-top: 1px solid var(--border); padding-top: 13px; }
-.sur-control .sur-rule { background: var(--rail); padding: 13px; border-radius: 7px; }
-.sur-control .sur-rule .sur-fields { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) auto; margin-bottom: 12px; }
-.sur-control .sur-rule .row { gap: 8px 16px; }
-.sur-control .sur-rule label.row { gap: 6px; }
-.sur-control .sur-buttons { padding: 13px 16px; border-top: 1px solid var(--border); }
-.sur-control .sur-buttons p { flex: 1 1 300px; }
+.nodegsc-control .nodegsc-state { background: var(--rail); padding: 11px 16px; font-size: 13px; }
+.nodegsc-control fieldset.pad { margin: 0; min-width: 0; border: 0; display: grid; gap: 12px; }
+.nodegsc-control fieldset:disabled { opacity: .65; }
+.nodegsc-control fieldset.pad p, .nodegsc-control fieldset.pad small { margin: 0; }
+.nodegsc-control .nodegsc-fields { display: grid; gap: 10px; grid-template-columns: 1.25fr 1fr 1fr; align-items: end; }
+.nodegsc-control label { min-width: 0; font-size: 13px; }
+.nodegsc-control label:not(.row) { display: grid; gap: 6px; }
+.nodegsc-control input:not([type="checkbox"]), .nodegsc-control select { width: 100%; font-size: 13px; }
+.nodegsc-control .nodegsc-head { border-top: 1px solid var(--border); padding-top: 13px; }
+.nodegsc-control .nodegsc-rule { background: var(--rail); padding: 13px; border-radius: 7px; }
+.nodegsc-control .nodegsc-rule .nodegsc-fields { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) auto; margin-bottom: 12px; }
+.nodegsc-control .nodegsc-rule .row { gap: 8px 16px; }
+.nodegsc-control .nodegsc-rule label.row { gap: 6px; }
+.nodegsc-control .nodegsc-buttons { padding: 13px 16px; border-top: 1px solid var(--border); }
+.nodegsc-control .nodegsc-buttons p { flex: 1 1 300px; }
 @media (max-width: 960px) {
-  .sur-control .sur-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .sur-control fieldset > .sur-fields > label:first-child { grid-column: 1/-1; }
+  .nodegsc-control .nodegsc-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .nodegsc-control fieldset > .nodegsc-fields > label:first-child { grid-column: 1/-1; }
 }

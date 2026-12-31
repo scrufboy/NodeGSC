@@ -7,7 +7,7 @@ const states = {
   retrying:'Waiting to reconnect', offline:'Disconnected. Check the connection and save again.',
   locked:'Secure storage unavailable. Check your operating-system account.',
   credentials:'Access denied. Check the bot token and Discord server installation.',
-  conflict:'No compatible /sur command. Save to register a missing command or use a separate bot if the name is taken.',
+  conflict:'No compatible /nodegsc command. Save to register a missing command or use a separate bot if the name is taken.',
 };
 const api = window.tower;
 
@@ -67,25 +67,25 @@ export function Control({data}) {
   function change(index,patch) {
     edit({grants:grants.map((g,i) => index === i ? {...g,...patch} : g)});
   }
-  return <section className="card sur-control" aria-label="Discord commands">
+  return <section className="card nodegsc-control" aria-label="Discord commands">
     <div className="strip">
-      <b><ShieldCheck/>Incoming commands</b>
+      <b><ShieldCheck/>Node GSC bot</b>
       <div className="row">
         {saved.enabled && <button className="compact stop" disabled={busy} onClick={() => apply('disable')}>Disable now</button>}
         <button className="compact" disabled={busy} onClick={() => edited ? load(saved) : apply('reload')}>
           <RefreshCw/>{edited ? 'Discard edits' : 'Refresh'}</button>
       </div>
     </div>
-    <div className="sur-state" aria-live="polite">
+    <div className="nodegsc-state" aria-live="polite">
       <strong className={saved.state === 'online' ? 'ok' : ''}>{states[saved.state]}</strong>
       {saved.last && <small>Last request · {actions[saved.last.action]} · {new Date(saved.last.at).toLocaleString()}</small>}
     </div>
     {error && <p className="error" role="alert">{error}</p>}
     {locked && <p className="warning">Bot settings are locked. Check secure storage before making changes.</p>}
     <fieldset disabled={busy || locked} className="pad">
-      <p>Use a dedicated Discord bot for <strong>/sur</strong>. Install it in one Discord server with application commands. Grant command access in Discord’s integration settings and add individual users here.</p>
+      <p>Use a dedicated Discord bot for <strong>/nodegsc</strong>. Install it in one Discord server with application commands. Grant command access in Discord’s integration settings and add individual users here.</p>
       <label className="row"><input type="checkbox" checked={draft.enabled} onChange={e => edit({enabled:e.target.checked})}/>Enable incoming commands</label>
-      <div className="sur-fields">
+      <div className="nodegsc-fields">
         <label>Bot token<input type="password" autoComplete="new-password" spellCheck={false} maxLength={266}
           value={draft.token || ''} placeholder={draft.configured ? 'Encrypted · paste to replace' : 'Dedicated bot token'}
           onChange={e => edit({token:e.target.value})}/></label>
@@ -95,15 +95,15 @@ export function Control({data}) {
           onChange={e => edit({channel:e.target.value})} placeholder="Allowed channel"/></label>
       </div>
       <small>Enable Developer Mode in Discord to copy numeric IDs. Stored tokens stay encrypted on this computer. Leave the field blank to keep the saved token.</small>
-      <div className="sur-head">
+      <div className="nodegsc-head">
         <b>User permissions</b>
         <button className="compact" disabled={!servers.length || grants.length >= 100}
           onClick={() => edit({grants:[...grants,{user:'',server:'',actions:['status']}]})}><Plus/>Add grant</button>
       </div>
       {!grants.length && <small>{servers.length ? 'Nobody can issue commands until you add a grant.' :
         'Add a dedicated server first. Practice and archived servers are excluded.'}</small>}
-      {grants.map((rule,index) => <div className="sur-rule" key={index}>
-        <div className="sur-fields">
+      {grants.map((rule,index) => <div className="nodegsc-rule" key={index}>
+        <div className="nodegsc-fields">
           <label>User ID<input inputMode="numeric" maxLength={20} placeholder="Individual user ID"
             value={rule.user} onChange={e => change(index,{user:e.target.value})}/></label>
           <label>Game server<select value={rule.server} onChange={e => change(index,{server:e.target.value})}>
@@ -121,12 +121,12 @@ export function Control({data}) {
           </label>)}
         </div>
       </div>)}
-      <small>Each grant covers one user and one instance. Replies are private. Stop and restart affect connected players. Backups require a stopped server.</small>
+      <small>Each grant covers one user and one instance. Replies are private. Stop and restart affect connected players. Backups and updates require a stopped server. Updates require a supported Steam installation.</small>
     </fieldset>
-    <div className="sur-buttons">
+    <div className="nodegsc-buttons">
       {confirm ? <>
         <p>{confirm === 'reset' ? 'Disconnect the bot and remove its local token and all grants? The Discord command will remain registered.' :
-          'Connect this bot and register /sur if missing? Each selected user will be able to run their allowed actions.'}</p>
+          'Connect this bot and register /nodegsc or upgrade the matching legacy command? Each selected user will be able to run their allowed actions.'}</p>
         <button disabled={busy} onClick={() => setConfirm('')}>Cancel</button>
         <button className={confirm === 'reset' ? 'stop' : 'primary'} disabled={busy} onClick={() => apply(confirm)}>
           {confirm === 'reset' ? 'Remove settings' : 'Connect bot'}</button>

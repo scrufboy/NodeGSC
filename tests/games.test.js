@@ -172,14 +172,25 @@ test('UDP preflight rejects either occupied port and invalid profile settings', 
 });
 
 test('UDP preflight releases both free ports for the server', async () => {
-  const socket = dgram.createSocket('udp4');
-  socket.bind(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const port = socket.address().port;
-  await new Promise(resolve => socket.close(resolve));
-  const server = { ...valheim, port: port - 1 };
-  await checkPorts(server);
-  await checkPorts(server);
+  // An ephemeral socket only proves its own port is free. The adjacent
+  // port can be occupied or reserved by Windows.
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const socket = dgram.createSocket('udp4');
+    socket.bind(0, '127.0.0.1');
+    await once(socket, 'listening');
+    const port = socket.address().port;
+    await new Promise(resolve => socket.close(resolve));
+    const server = { ...valheim, port: port - 1 };
+    try {
+      await checkPorts(server);
+    } catch (error) {
+      if (!/^UDP port d+ is unavailable.$/.test(error.message)) throw error;
+      continue;
+    }
+    await checkPorts(server);
+    return;
+  }
+  assert.fail('Could not find two consecutive free UDP ports.');
 });
 
 test('bounded local Steam query handles challenge and separates player counts from slot limits', async t => {

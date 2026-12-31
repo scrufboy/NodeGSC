@@ -25,7 +25,7 @@ Install and run dedicated game servers from one dashboard. Choose a game, config
 
 ## Upgrade from a beta or Serves-U-Right
 
-Stop managed servers cleanly and exit the previous version. Extract the entire ZIP into a new directory and then open `Node-GSC.exe`. The Windows release uses the existing profile, server folders, saved Steam branch receipts and encrypted settings on the same Windows account. Keep those folders in place. Existing server names, custom alert templates and the Discord command `/sur` stay unchanged.
+Stop managed servers cleanly and exit the previous version. Extract the entire ZIP into a new directory and then open `Node-GSC.exe`. The Windows release uses the existing profile, server folders, saved Steam branch receipts and encrypted settings on the same Windows account. Keep those folders in place. Existing server names and custom alert templates remain available. Use **Save and connect** in Discord to upgrade the bot command to `/nodegsc`.
 
 Click **Tray** to hide the window while your games continue running. Exit identifies the servers managed by that window and asks before stopping them.
 

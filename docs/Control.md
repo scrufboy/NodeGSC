@@ -7,10 +7,10 @@ Incoming commands start disabled. Outgoing alerts and bot controls work independ
 1. In Discord's Developer Portal, create a separate application and bot for this manager. Keep its bot token private. Install the app in the intended Discord server with the bot and application command scopes. The manager receives interactions over the Gateway. Leave the interactions endpoint URL empty. No privileged intents, message content access or administrator permission are needed.
 2. Enable Developer Mode in Discord. Copy the numeric server ID, the ID of the channel where users should run commands, and the ID of each individual user you want to authorize.
 3. Open incoming commands in the manager. Paste the bot token without a prefix and enter the server and channel IDs. Add one grant for each user and game server pair. Start with **Status** alone. Each grant applies to one specific local instance.
-4. Enable incoming commands, choose **Save and connect**, then confirm **Connect bot**. This contacts Discord and creates the guild command `/sur` if missing. The manager checks for an existing compatible command before creating anything. A conflicting `/sur` blocks setup. Use a separate bot to avoid a name conflict. The manager never bulk-replaces commands or modifies `/wgsm`.
-5. In the Discord server's integration settings, allow the intended users to use `/sur` in the selected channel. The command starts with default permissions disabled. Discord administrators still need a matching local grant. Test status with a permitted account before adding further actions.
+4. Enable incoming commands, choose **Save and connect**, then confirm **Connect bot**. This contacts Discord and creates the guild command `/nodegsc` if missing. On explicit connection, the manager upgrades its matching legacy command in place. Other commands are preserved. A conflicting `/nodegsc` blocks setup. Use a separate bot to avoid a name conflict. The manager never bulk-replaces commands or modifies `/wgsm`.
+5. In the Discord server's integration settings, allow the intended users to use `/nodegsc` in the selected channel. The command starts with default permissions disabled. Discord administrators still need a matching local grant. Test status with a permitted account before adding further actions.
 
-For example, `/sur action:status slot:1` requests the status of local slot 1. The slot number is visible in the grant selector. The grant follows the instance ID, so reusing the slot for a different server does not transfer access.
+For example, `/nodegsc action:status slot:1` requests the status of local slot 1. The slot number is visible in the grant selector. The grant follows the instance ID, so reusing the slot for a different server does not transfer access.
 
 ## Actions
 
@@ -21,6 +21,8 @@ For example, `/sur action:status slot:1` requests the status of local slot 1. Th
 | Stop | Requests a graceful shutdown of a running instance. The normal backup-on-stop policy applies. |
 | Restart | Performs a normal stop and relaunch. A scheduled update policy applies only to scheduled restarts. |
 | Backup | Creates a backup of a stopped instance. |
+| Players | Reports the current player count and capacity when known. |
+| Update | Uses the desktop SteamCMD update path for an installed, stopped server. |
 
 Stop and restart can disconnect players. Restrict these actions to trusted operators. The bot accepts no free-form console text, file references, settings changes, restores or installation requests. It excludes practice and archived instances.
 

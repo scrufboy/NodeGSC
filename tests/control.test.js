@@ -54,6 +54,10 @@ function fixture(t) {
       mock.commands.push(created);
       return Response.json(created,{status:201});
     }
+    if (url === commandList+'/'+commandId && opts.method === 'PATCH') {
+      const existing = mock.commands.find(c=>c.id===commandId);
+      return Response.json(Object.assign(existing, body));
+    }
     if (url.endsWith('/callback')) return new Response(null,{status:mock.ack});
     if (url.endsWith('/messages/@original')) return Response.json({});
     throw Error('Unexpected request');
@@ -95,7 +99,7 @@ function fixture(t) {
     sockets.at(-1).packet({op:0,t:'INTERACTION_CREATE',s:seq+1,d:{
       id,type:2,application_id:application,guild_id:guild,channel_id:channel,
       member:{user:{id:user}},token:interactionToken,
-      data:{type:1,id:commandId,name:'sur',options:choice(),...data},...patch,
+      data:{type:1,id:commandId,name:'nodegsc',options:choice(),...data},...patch,
     }});
     await turn();
     return id;
@@ -136,7 +140,7 @@ test('one guild-scoped command is registered without touching existing commands,
   assert.equal(posts().length,1);
   assert.equal(posts()[0].url,commandList);
   assert.equal(posts()[0].opts.method,'POST');
-  assert.equal(posts()[0].body.name,'sur');
+  assert.equal(posts()[0].body.name,'nodegsc');
   assert.equal(posts()[0].body.description,'Manage an allowed Node GSC server slot');
   assert.equal(posts()[0].body.default_member_permissions,'0');
   assert.ok(!JSON.stringify(posts()[0].body).includes('PRIVATE'));
@@ -166,9 +170,9 @@ test('one guild-scoped command is registered without touching existing commands,
   assert.equal(posts().length,1);
 });
 
-test('existing unrelated /sur command and unsafe gateway destination fail closed', async t => {
+test('existing unrelated /nodegsc command and unsafe gateway destination fail closed', async t => {
   const {client,settings,mock,ready,calls,sockets} = fixture(t);
-  mock.commands.push({name:'sur',type:1,description:'Different use'});
+  mock.commands.push({name:'nodegsc',type:1,description:'Different use'});
   await client.save(settings);
   await ready();
   assert.equal(client.status().state,'conflict');
@@ -293,4 +297,38 @@ test('gateway disconnect and credential revocation leave no command channel acti
   assert.equal(corrupt.status().enabled,false);
   await corrupt.save({revision:0,reset:true});
   assert.equal(fs.existsSync(file),false);
+});
+test('explicit connection upgrades a matching legacy command in place', async t=>{
+  const {boot,mock,calls}=fixture(t);
+  mock.commands.push({name:'sur',type:1,description:'Manage an allowed Serves-U-Right server slot',
+    application_id:application,guild_id:guild,id:commandId,default_member_permissions:'0',
+    options:[{name:'action',type:3,required:true,choices:['status','start','stop','restart','backup'].map(value=>({value}))},
+      {name:'slot',type:4,required:true,min_value:1,max_value:200}]});
+  await boot();
+  assert.deepEqual(mock.commands.map(c=>c.name),['wgsm','nodegsc']);
+  assert.equal(calls.filter(c=>c.opts.method==='PATCH').length,1);
+});
+
+test('player counts require a grant and unknown player counts stay unknown',async t=>{
+  const {boot,send,settings,servers,calls}=fixture(t);
+  settings.grants[1].actions.push('players');
+  await boot();
+  await send({},{options:choice('players',1)});
+  assert.equal(calls.at(-1).body.data.content,'Command unavailable.');
+  await send({},{options:choice('players',2)});
+  assert.match(calls.at(-1).body.data.content,/unavailable/);
+  Object.assign(servers[1],{players:2,slots:20});
+  await send({},{options:choice('players',2)});
+  assert.equal(calls.at(-1).body.data.content,'Server 2 · Players 2 / 20');
+});
+
+test('updates require an explicit grant and an installed, stopped instance',async t=>{
+  const {boot,send,settings,servers,operations}=fixture(t);
+  settings.grants[0].actions.push('update');
+  await boot();
+  await send({},{options:choice('update')});
+  assert.equal(operations.length,0);
+  servers[0].installed=true;
+  await send({},{options:choice('update')});
+  assert.deepEqual(operations,[{id:'a',revision:3,action:'update'}]);
 });
