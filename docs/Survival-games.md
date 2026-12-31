@@ -1,4 +1,4 @@
-# Node GSC Windows survival servers
+# NodeGSC Windows survival servers
 
 ## Operator requirements
 

@@ -23,7 +23,7 @@ Here **P** denotes the game port. Ports are consecutive for local collision chec
 
 Build 27218373 loaded Farmhouse Checkpoint with no stats token. The gameplay port listened on loopback. The Steam query port and two other UDP sockets used all interfaces. The log showed online session activity. Restrict inbound access before testing. Public listing and client access remain unverified.
 
-A stop during startup timed out. A separate Ctrl+C sent to the verified server console shut the game down normally. Node GSC now checks the managed process, session, instance lock and exclusive console before sending that interrupt. It refuses a shared console. The new handler still needs a full live retest.
+A stop during startup timed out. A separate Ctrl+C sent to the verified server console shut the game down normally. NodeGSC now checks the managed process, session, instance lock and exclusive console before sending that interrupt. It refuses a shared console. The new handler still needs a full live retest.
 
 ## Verification before promotion
 

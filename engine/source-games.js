@@ -31,7 +31,7 @@ function define(code, expected, gameDir, map, slots, maxSlots, options = {}) {
     shutdown: Object.freeze({ win32: 'conpty', linux: 'unsupported' }),
     executable: Object.freeze({ win32: file, linux: 'unsupported' }),
     required: Object.freeze(required),
-    description: (code === 'INS' ? 'Use an isolated network. Reserve three consecutive ports. Node GSC holds TCP without listening on the game port to prevent a wildcard listener. TCP administration is unavailable. Requests loopback UDP for ' : 'Requests loopback hosting on ') + map + '. ' +
+    description: (code === 'INS' ? 'Use an isolated network. Reserve three consecutive ports. NodeGSC holds TCP without listening on the game port to prevent a wildcard listener. TCP administration is unavailable. Requests loopback UDP for ' : 'Requests loopback hosting on ') + map + '. ' +
       (code === 'L4D2' ? 'Co-op has four player slots. ' : '') +
       (gold?'Stop requests quit through the verified HLDS console. ':'Stop sends quit to the private console. ') +
       'Use a unique password visible to local process inspection.',
@@ -168,7 +168,7 @@ function prepareSource(cwd, definition, name) {
   }
   const dir=path.join(cwd,def.gameDir,'cfg');
   const file=path.join(dir,def.serverConfig);
-  const content=Buffer.from('// Node GSC local server\r\nhostname "'+name+'"\r\nsv_lan 1\r\n','ascii');
+  const content=Buffer.from('// NodeGSC local server\r\nhostname "'+name+'"\r\nsv_lan 1\r\n','ascii');
   try {
     if(!fs.lstatSync(dir,{throwIfNoEntry:false}))fs.mkdirSync(dir,{mode:0o700});
     if(!directory(dir))throw Error();

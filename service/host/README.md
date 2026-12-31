@@ -1,6 +1,6 @@
-# Node GSC Windows service host
+# NodeGSC Windows service host
 
-This Windows x64 executable adapts the Service Control Manager (SCM) to the Node GSC daemon. It never installs a service, edits the registry, restarts a failed daemon or terminates games.
+This Windows x64 executable adapts the Service Control Manager (SCM) to the NodeGSC daemon. It never installs a service, edits the registry, restarts a failed daemon or terminates games.
 
 ## Offline build
 

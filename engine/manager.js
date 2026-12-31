@@ -572,7 +572,7 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
       }));
     } finally {syncing=false;}
   }
-  const intervals=timers?[tick,sample].map(fn=>setInterval(()=>fn().catch(()=>logger.warn('Node GSC polling skipped.')),10000).unref()):[];
+  const intervals=timers?[tick,sample].map(fn=>setInterval(()=>fn().catch(()=>logger.warn('NodeGSC polling skipped.')),10000).unref()):[];
   let closePromise;
   async function stopForExit(s){
     const job=jobs.get(s.id);

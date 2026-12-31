@@ -5,17 +5,17 @@ For unattended startup before sign-in, see the [Windows service](../service/READ
 ## Set up automatic starts
 
 1. Extract the entire Windows x64 portable build to a stable local folder. Launch Node-GSC.exe under the Windows account that will manage the games. Leave that account signed in to keep the desktop session running.
-2. Install and test each desired game and configure its password, ports and backups. Edit each stopped server and enable **Start when Node GSC opens**. This also applies to manual launches.
-3. In **Preferences**, review the selected names and enable **Start Node GSC in the tray when I sign in**. Wait for the status to confirm the change. The switch is off by default. It is unavailable in development and source builds.
-4. When ready to test, use **Stop and exit**, check backups and sign out. Sign in again. Look for Node GSC in the notification area, open it and check Activity, server status and game readiness. Windows automatic sign-in also triggers this task. The app never sets up automatic sign-in or stores your Windows password.
+2. Install and test each desired game and configure its password, ports and backups. Edit each stopped server and enable **Start when NodeGSC opens**. This also applies to manual launches.
+3. In **Preferences**, review the selected names and enable **Start NodeGSC in the tray when I sign in**. Wait for the status to confirm the change. The switch is off by default. It is unavailable in development and source builds.
+4. When ready to test, use **Stop and exit**, check backups and sign out. Sign in again. Look for NodeGSC in the notification area, open it and check Activity, server status and game readiness. Windows automatic sign-in also triggers this task. The app never sets up automatic sign-in or stores your Windows password.
 
-The Windows Task Scheduler entry **Node GSC** runs under the current user with standard privileges, a ten-second logon delay, no time limit and no battery stop. Windows can retry a failed task up to three times, one minute apart. A normal exit remains closed. The manager attempts each eligible game once, skips active, blocked or changed servers and continues past failures. A start request does not guarantee a game is ready for players. Review game logs and readiness.
+The Windows Task Scheduler entry **NodeGSC** runs under the current user with standard privileges, a ten-second logon delay, no time limit and no battery stop. Windows can retry a failed task up to three times, one minute apart. A normal exit remains closed. The manager attempts each eligible game once, skips active, blocked or changed servers and continues past failures. A start request does not guarantee a game is ready for players. Review game logs and readiness.
 
 Opening the shortcut again shows the existing window for this profile. Choose **Tray** to leave servers running. To disable automatic startup, clear the sign-in switch. This removes only the recognized task and leaves active processes alone. After moving or upgrading the portable folder, open the new copy and use **Use this copy at sign-in**. Keep only one manager responsible for any given world and port.
 
 ## Tray memory
 
-The Windows portable app can start in the tray without loading the dashboard. **Show Node GSC** opens one dashboard for the whole fleet. The games run in their own dedicated processes. The scheduler and supervisor continue to run while the dashboard is hidden.
+The Windows portable app can start in the tray without loading the dashboard. **Show NodeGSC** opens one dashboard for the whole fleet. The games run in their own dedicated processes. The scheduler and supervisor continue to run while the dashboard is hidden.
 
 On the default Servers view, choose **Tray** to hide the window. After a minute of inactivity the manager can discard that dashboard and recreate it on demand. Other views, drafts, selections or work in progress can keep it in memory. Minimizing to the taskbar keeps the existing window. **Stop and exit** begins shutdown instead.
 
@@ -41,7 +41,7 @@ The [headless experiment](#headless-experiment) used 34 MiB private and a 70 MiB
 
 The manager records an interruption marker before it asks the server to stop. If that write fails the restart leaves the running process alone. If power fails mid-operation, **Unconfirmed** means the manager could not establish the final result. Verify the server and backup before attempting a restore.
 
-For planned shutdowns, choose **Exit Node GSC** in the tray and confirm **Stop and exit**. Allow games to save, exit and finish configured backups before signing out. Check Activity and backups after any error. Avoid ending the task or killing game processes.
+For planned shutdowns, choose **Exit NodeGSC** in the tray and confirm **Stop and exit**. Allow games to save, exit and finish configured backups before signing out. Check Activity and backups after any error. Avoid ending the task or killing game processes.
 
 On a Windows shutdown request the app attempts to delay shutdown, block new starts and stop owned games without a confirmation prompt. Windows can override the delay, especially when the window is hidden. You may need to retry shutdown. A forced shutdown or loss of power can interrupt a save.
 

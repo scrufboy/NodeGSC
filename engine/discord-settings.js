@@ -7,8 +7,8 @@ const { createDiscord, validWebhook, publicText, labels, results, games } = requ
 
 const standard = Object.fromEntries(Object.keys(labels).map(key => [key,'{event} · {result}']));
 const presets = {
-  standard:{sender:'Node GSC',brand:'Node GSC',titles:standard},
-  detailed:{sender:'Node GSC',brand:'Server activity',titles:{
+  standard:{sender:'NodeGSC',brand:'NodeGSC',titles:standard},
+  detailed:{sender:'NodeGSC',brand:'Server activity',titles:{
     ...standard, start:'{server} · Launch', ready:'{server} · Server ready', stop:'{server} · Shutdown',
     restart:'{server} · Restart', exit:'{server} · Unexpected exit', backup:'{server} · Server backup',
     restore:'{server} · Server restore', mods:'{server} · Mod sync', update:'{server} · Game update',

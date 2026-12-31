@@ -119,7 +119,7 @@ $service | Add-Member ScriptMethod NewTask {
 $folder = [pscustomobject]@{ Task=$null; Writes=0; Changes=0; Deletes=0; Reads=0; Swap=0; Denied=$false }
 $folder | Add-Member ScriptMethod GetTask {
   param($key)
-  if ($key -cne 'Node GSC' -or $this.Denied) { throw [UnauthorizedAccessException]::new() }
+  if ($key -cne 'NodeGSC' -or $this.Denied) { throw [UnauthorizedAccessException]::new() }
   $this.Reads++
   if (!$this.Task) { throw [IO.FileNotFoundException]::new() }
   if ($this.Reads -eq $this.Swap) { return @{Xml='different'} }
@@ -127,17 +127,17 @@ $folder | Add-Member ScriptMethod GetTask {
 }
 $folder | Add-Member ScriptMethod RegisterTaskDefinition {
   param($key,$definition,$flags,$user,$credential,$logon)
-  if ($key -cne 'Node GSC' -or $user -ne 'S-1-0-777' -or $null -ne $credential -or $logon -ne 3) { throw 'Bad identity' }
+  if ($key -cne 'NodeGSC' -or $user -ne 'S-1-0-777' -or $null -ne $credential -or $logon -ne 3) { throw 'Bad identity' }
   if ($this.Task) {
     if ($flags -ne 4) { throw 'Expected an update' }
     $this.Changes++
   } elseif ($flags -ne 2) { throw 'Expected create-only' }
   $this.Writes++
-  $this.Task=@{Path='\Node GSC'; Definition=$definition; Enabled=$definition.Settings.Enabled; Xml='original'}
+  $this.Task=@{Path='\NodeGSC'; Definition=$definition; Enabled=$definition.Settings.Enabled; Xml='original'}
 }
 $folder | Add-Member ScriptMethod DeleteTask {
   param($key,$flags)
-  if ($key -cne 'Node GSC' -or $flags -ne 0) { throw 'Bad removal' }
+  if ($key -cne 'NodeGSC' -or $flags -ne 0) { throw 'Bad removal' }
   $this.Deletes++
   $this.Task=$null
 }

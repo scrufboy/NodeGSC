@@ -1,5 +1,5 @@
 #requires -Version 7.2
-# Installs only the isolated Node GSC service, never another manager or an existing service.
+# Installs only the isolated NodeGSC service, never another manager or an existing service.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Stage,[switch]$Register,
       [string]$ManifestHash,[string]$OperatorSid,[switch]$CheckOnly)
@@ -118,7 +118,7 @@ $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($identity.
 Set-Acl -LiteralPath $config -AclObject $acl
 $binary=Join-Path $target 'host\NodeGSC.ServiceHost.exe'
 # Start disabled so the process cannot launch before the virtual account is assigned.
-New-Service -Name NodeGSC -DisplayName 'Node GSC Service' -BinaryPathName ('"'+$binary+'"') -StartupType Disabled -Description 'Node GSC headless game server supervision' |Out-Null
+New-Service -Name NodeGSC -DisplayName 'NodeGSC Service' -BinaryPathName ('"'+$binary+'"') -StartupType Disabled -Description 'NodeGSC headless game server supervision' |Out-Null
 Invoke-NodeGscSc @('config','NodeGSC','obj=','NT SERVICE\NodeGSC')
 Invoke-NodeGscSc @('sidtype','NodeGSC','unrestricted')
 $serviceKey='HKLM:\SYSTEM\CurrentControlSet\Services\NodeGSC'

@@ -75,7 +75,7 @@ export function Control({data}) {
   }
   return <section className="card nodegsc-control" aria-label="Discord commands">
     <div className="strip">
-      <b><ShieldCheck/>Node GSC bot</b>
+      <b><ShieldCheck/>NodeGSC bot</b>
       <div className="row">
         {saved.enabled && <button className="compact stop" disabled={busy} onClick={() => apply('disable')}>Disable now</button>}
         <button className="compact" disabled={busy} onClick={() => edited ? load(saved) : apply('reload')}>

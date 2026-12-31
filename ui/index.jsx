@@ -156,12 +156,12 @@ function ExternalValheim({source,disconnected}){
    <small>WindowsGSM auto-start {source.autoStart?'on':'off'}</small>
   </div>
   <div className="strip actions">
-   <small>Node GSC installs are separate. Adding a server here leaves this world in WindowsGSM.</small>
+   <small>NodeGSC installs are separate. Adding a server here leaves this world in WindowsGSM.</small>
    <details><summary>How to switch</summary>
     <ol>
      <li>Disable automatic start in WindowsGSM. Stop the server there and confirm it has saved and exited.</li>
      <li>Back up the complete world and BepInEx folders. Keep the original server intact.</li>
-     <li>Verify the world, mods and patchers in a separate Node GSC installation before starting it. Run only one copy.</li>
+     <li>Verify the world, mods and patchers in a separate NodeGSC installation before starting it. Run only one copy.</li>
     </ol>
    </details>
   </div>
@@ -279,8 +279,8 @@ function Editor({s,data,preset,save,close,busy,error}){
   !valid?<small className="warning" role="alert">Choose a base port from {bounds.min} to {bounds.max}.</small>:
   conflict?<small className="warning" role="alert">Port {conflict} is already reserved. Choose another base port.</small>:null}
  {game(data,v).externalSaves?<small>This game stores saves outside the installation. Use its own backup tools.</small>:<label className="row"><input type="checkbox" checked={v.backupOnStop} onChange={e=>set({...v,backupOnStop:e.target.checked})}/>Back up the world after a clean stop</label>}
- {game(data,v).shutdown==='operator'?<small>Save and exit in the game window before closing Node GSC. Automatic starts and schedules are disabled.</small>:<>
-  <label className="row"><input type="checkbox" checked={!!v.autoStart} onChange={e=>set({...v,autoStart:e.target.checked})}/>{data.service?'Start when the Node GSC service starts':'Start when Node GSC opens'}</label>
+ {game(data,v).shutdown==='operator'?<small>Save and exit in the game window before closing NodeGSC. Automatic starts and schedules are disabled.</small>:<>
+  <label className="row"><input type="checkbox" checked={!!v.autoStart} onChange={e=>set({...v,autoStart:e.target.checked})}/>{data.service?'Start when the NodeGSC service starts':'Start when NodeGSC opens'}</label>
  <label>Restart schedule · {data.zone}<input placeholder="Optional cron, e.g. 0 6 * * *" {...prop('schedule')}/></label>
  <div className="row">{[['Off',''],['Daily at 6 am','0 6 * * *'],['Every 6 hours','0 */6 * * *'],['Sundays','0 6 * * 0']].map(([l,a])=><button type="button" key={l} className={'compact '+(a===v.schedule?'on':'')} onClick={()=>set({...v,schedule:a,backupOnStop:a?true:v.backupOnStop})}>{l}</button>)}</div>
  <small>{next}</small></>}
@@ -387,14 +387,14 @@ function App(){
  <button className="bare" title={expanded?'Show all servers':'Expand details'} onClick={()=>expand(!expanded)}>{expanded?<Minimize2/>:<Maximize2/>}</button></div></div>
  <div className="tabs">{['Console','Backups','Schedule','History'].map(p=><button className={p===tab?'sel':''} key={p} onClick={()=>choose(p)}>{p}</button>)}</div>
  {!service&&s.game!=='practice'&&game(data,s).storage!=='installation'&&!s.running&&s.installed&&data.servers.filter(x=>x.id!==s.id&&!x.running&&!x.archived&&x.game===s.game&&(x.branch||'')===(s.branch||'')&&x.installed).map(x=><button key={x.id} className="bare" onClick={()=>confirm('distribute',{source:x.id},'Copy verified stock files from '+x.name+' to '+s.name+'? Local configuration and world data are preserved.')}>Sync game files from {x.name}</button>)}
- {!service&&game(data,s).shutdown==='operator'&&<div className="warning">Save and exit from the server's own window before closing Node GSC. Automatic restarts are disabled.{game(data,s).externalSaves?' Use the game backup tools for external saves.':''}</div>}
+ {!service&&game(data,s).shutdown==='operator'&&<div className="warning">Save and exit from the server's own window before closing NodeGSC. Automatic restarts are disabled.{game(data,s).externalSaves?' Use the game backup tools for external saves.':''}</div>}
  {s.game==='risingworld'&&s.allowRisingWorldNetwork===true&&<div className="warning">External networking allowed for Rising World. UDP sockets can be available on every interface. Stop the server and select Edit to revoke permission.</div>}
  {s.offlineRecovery&&<small className="pad">Local backups and restores are available while SteamCMD is disconnected.</small>}
  {s.reason&&<div className="warning"><LockKeyhole/>{s.reason} {data.portable&&!data.steam&&!game(data,s).manual&&s.game!=='practice'&&<button onClick={()=>go('Preferences')}>Set up SteamCMD</button>}</div>}
  {tab==='Console'?<div className="split"><Console key={s.id} s={s} logs={d.logs||[]} run={run}/>
  <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on start" v={s.backupOnStart?'Enabled':'Off'}/><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/>{s.restartBackup&&<Row k="Restart backup" v={(backupOutcomes.get(s.restartBackup.outcome)||'Unconfirmed')+' · '+stamp(s.restartBackup.at)}/>}<Row k="Latest snapshot" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={locked||game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice'&&!s.offlineRecovery)} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
  :tab==='Backups'?backups:tab==='History'?<EventLog rows={d.events||[]}/>:<div className="pad"><Row k="Local time zone" v={data.zone}/><Row k="Restart schedule" v={s.schedule||'Manual only'}/><Row k="Next run" v={stamp(s.next)}/><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Offline backup" v={s.nextBackup?stamp(s.nextBackup):'Off'}/><Row k="Scheduled update" v={s.updateOnRestart?'Enabled':'Off'}/><Row k="Restart when empty only" v={s.deferIfPlayers?'Yes':'No'}/>
- <p>{service?'Schedules run while the service is running, even with this dashboard closed.':'Schedules run while Node GSC is open.'} Missed jobs are recorded and skipped. Offline backups never stop a running game.</p>
+ <p>{service?'Schedules run while the service is running, even with this dashboard closed.':'Schedules run while NodeGSC is open.'} Missed jobs are recorded and skipped. Offline backups never stop a running game.</p>
  <div className="row"><button onClick={()=>open({type:'policy',s})} disabled={locked||busy||archived||s.blocked||game(data,s).shutdown==='operator'}><CalendarClock/>Edit schedule</button>{!locked&&!archived&&<button disabled={s.running} onClick={()=>confirm('archive',{},'Hide this server and suspend its schedule? All files stay in place.')}><Archive/>Archive</button>}</div></div>}
  </section>;
  function toTray(){
@@ -406,7 +406,7 @@ function App(){
      !query&&!checked.length&&!order.field&&!expanded&&!document.querySelector('dialog,[data-keep-open]');
    return api.tray(idle);
  }
- return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>Node GSC</strong><label aria-label="Application version">v{data.version}</label><span>{service?(disconnected?'Service disconnected':'Connected to local service'):'Game Server Control'}</span><button className="bare" onClick={toTray} title={service?'Close dashboard and leave servers running':'Minimize to tray'}>{service?<><X/>Close dashboard</>:<><PanelBottomClose/>Tray</>}</button></header>
+ return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>NodeGSC</strong><label aria-label="Application version">v{data.version}</label><span>{service?(disconnected?'Service disconnected':'Connected to local service'):'Game Server Control'}</span><button className="bare" onClick={toTray} title={service?'Close dashboard and leave servers running':'Minimize to tray'}>{service?<><X/>Close dashboard</>:<><PanelBottomClose/>Tray</>}</button></header>
  <aside><h4>Workspace</h4>{pages.map(([p,I])=>nav(p,I))}
  <h4>On this tower</h4>
  <div className="hostlist">{h?<><div className="local"><span className={'dot '+(h.managerRunning?'ok':'')}/>WindowsGSM<small>{h.managerRunning?'Detected':'Not detected'}</small></div>{extern.map(x=><button key={x.pid} onClick={()=>go('Performance')}><span className="dot ok"/><div>{x.name}<small>PID {x.pid} · Read-only</small></div></button>)}</>:<small>Checking processes…</small>}</div>
@@ -418,7 +418,7 @@ function App(){
  {!expanded&&<>{summary}
   {service&&!archived&&data.externalValheim&&<ExternalValheim source={data.externalValheim} disconnected={disconnected}/>}
  <section className="card listing">
-  <div className="strip"><b>{archived?'Archived servers':service&&data.externalValheim?'Node GSC servers':'Server list'} <small>{matching.length}</small></b>
+  <div className="strip"><b>{archived?'Archived servers':service&&data.externalValheim?'NodeGSC servers':'Server list'} <small>{matching.length}</small></b>
  {!!selected.length&&<div className="row">{['start','stop','restart','backup'].map(a=><button key={a} className="compact" disabled={busy} onClick={()=>open({type:'bulk',targets:selected,action:a})}>{title(a)}</button>)}</div>}
  <SearchBox value={query} set={search}/></div>
  <div className="tablewrap"><table><thead><tr><th><input type="checkbox" aria-label="Select visible servers" checked={!!selected.length&&selected.length===matching.filter(editable).length} disabled={archived||!matching.some(editable)} onChange={e=>check(e.target.checked?matching.filter(editable).map(x=>x.id):[])}/></th>
@@ -433,7 +433,7 @@ function App(){
  :page==='Readiness'?<Readiness/>:page==='Performance'?<>{summary}<div className="charts">{['cpu','ram'].map(k=><section key={k} className="card pad"><b>{k==='cpu'?'CPU utilization':'Physical memory'}</b><Graph big kind={k} vals={history.map(x=>k==='cpu'?x.cpuPercent:x.memoryMB/x.totalMB*100)}/><small>{history.length} recent samples · {k==='cpu'?percent(h?.cpuPercent):percent(h?.memoryMB/h?.totalMB*100)}</small></section>)}</div>
  <div className="card pad"><b><Monitor/>Local processes</b><Row k={service?'Service memory':'Electron app · total working sets'} v={mem(data.metrics?.memoryMB)}/>{extern.map(p=><Row key={p.pid} k={p.name+' · PID '+p.pid+' · read-only'} v={percent(p.cpuPercent)+' CPU · '+mem(p.memoryMB)}/>)}<small>External process sample · {stamp(h?.sampledAt)} · refreshed every 20 seconds</small></div></>
  :<div className="card pad prefs"><b>{service?'Dashboard preferences':'Desktop preferences'}</b>{!service&&<Startup servers={data.servers}/>} <label><input type="checkbox" checked={dense} onChange={()=>{density(!dense);localStorage.setItem('density',!dense?'compact':'standard')}}/> Compact server rows</label><label><input type="checkbox" checked={slow} onChange={()=>{mode(!slow);localStorage.setItem('refresh',!slow?'slow':'normal')}}/> Lower refresh rate · every 6 seconds</label>
- <Row k="Environment" v={service?'Local Node GSC service':data.portable?'Windows portable':'Isolated development'}/><Row k="SteamCMD" v={data.steam?'Configured':'Unavailable'}/>
+ <Row k="Environment" v={service?'Local NodeGSC service':data.portable?'Windows portable':'Isolated development'}/><Row k="SteamCMD" v={data.steam?'Configured':'Unavailable'}/>
  {data.portable&&<><p>Read installed WindowsGSM plugin metadata for this session. C# plugins stay on disk and are never executed.</p><button onClick={()=>api.profiles().then(result=>{if(result){loadLibrary(result);go('Game profiles');say(result.catalog.installedCount+' plugins found')}}).catch(e=>fail(e.message))}>Read plugins folder</button><p>Choose a dedicated local copy of SteamCMD for installing game files. The app checks Valve’s signature before each installation. Keep the tool separate from any other manager.</p><button onClick={()=>api.installer().then(async ok=>{if(ok){await refresh();say('SteamCMD verified')}}).catch(e=>fail(e.message))}>Choose SteamCMD</button></>}<Row k="External processes" v="Read-only"/><Row k="Discord alerts" v={data.discord?'Enabled':'Off'}/><button onClick={()=>go('Discord')}>{service?'View connection status':'Manage Discord and bot access'}</button><Row k="Application version" v={data.version}/><p>{service?'Closing this dashboard leaves the service and its servers running. Configure SteamCMD and access permissions in the service.':'Use Tray in the title bar to leave servers running. Closing the app asks before stopping managed processes.'}</p></div>}
  </main>
  {msg&&<div className="toast" role="status"><Check/>{msg}</div>}

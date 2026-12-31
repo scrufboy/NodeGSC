@@ -7,7 +7,7 @@ const path = require('node:path');
 const {randomUUID} = require('node:crypto');
 const actions = Object.freeze({status:'Status',start:'Start',stop:'Stop',restart:'Restart',backup:'Backup',players:'Players',update:'Update',check:'Check',list:'List',stats:'Stats',serverstats:'Server stats',stopall:'Stop all',send:'Send command',sendr:'Send and read'});
 const command = {
-  type:1, name:'nodegsc', description:'Manage an allowed Node GSC server slot',
+  type:1, name:'nodegsc', description:'Manage an allowed NodeGSC server slot',
   default_member_permissions:'0',
   options:[
     {type:3,name:'action',description:'Choose a permitted operation',required:true,
@@ -408,7 +408,7 @@ function createControl({home,safeStorage,servers,enqueue,act,fetchImpl=globalThi
             send(6,{token:config.token,session_id:session.resume.id,seq:sequence});
           } else {
             send(2,{token:config.token,intents:0,properties:{
-              os:process.platform,browser:'Node GSC',device:'Node GSC',
+              os:process.platform,browser:'NodeGSC',device:'NodeGSC',
             }});
           }
         } else if (op === 11) waiting = false;

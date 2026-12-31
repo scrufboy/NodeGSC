@@ -4,7 +4,7 @@ Check [game compatibility](Compatibility.md) for the latest results before choos
 
 ## Windows checks on 2026-12-30
 
-Node GSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **60 profiles still need a first live server trial.** Of those, 43 require a prepared folder and 17 use SteamCMD. The two groups include 48 entries with verified Steam build IDs and 12 without an app ID. The compatibility table records 33 local passes, 2 failed launches and 4 partial trials.
+NodeGSC created each of the 99 profiles in a separate test directory. Every profile rejected a launch with missing files, an overlapping instance and an occupied loopback game port. **60 profiles still need a first live server trial.** Of those, 43 require a prepared folder and 17 use SteamCMD. The two groups include 48 entries with verified Steam build IDs and 12 without an app ID. The compatibility table records 33 local passes, 2 failed launches and 4 partial trials.
 
 The test inventory had files that passed folder checks for 28 bundled profiles. **19 of the 60 untried profiles passed file checks**, including 6 folder imports and 13 SteamCMD profiles. A file check cannot establish that a server starts, accepts players or shuts down cleanly. This inventory covers only the staged test folders.
 
@@ -22,13 +22,13 @@ Prefer an already prepared, licensed standalone Factorio copy with a small synth
 
 ## First Steam installation
 
-For a fresh SteamCMD instance that stores the entire installation together, Node GSC verifies the download and moves the staged folder into place on the same volume. It checks the inventory and file hashes again before exposing the game. Both passes report files checked and MiB read. This avoids a second full copy of the download. An existing installation still requires a separate instance for a version change. Folder imports keep their original files.
+For a fresh SteamCMD instance that stores the entire installation together, NodeGSC verifies the download and moves the staged folder into place on the same volume. It checks the inventory and file hashes again before exposing the game. Both passes report files checked and MiB read. This avoids a second full copy of the download. An existing installation still requires a separate instance for a version change. Folder imports keep their original files.
 
 ## Windows installation results
 
-Six anonymous Windows downloads supplied the expected server executables. All six were missing required setup. Node GSC now checks the listed files or directories before it starts copying the selected folder. If setup is missing, the error identifies what to prepare. Full validation of the private copy still runs before installation.
+Six anonymous Windows downloads supplied the expected server executables. All six were missing required setup. NodeGSC now checks the listed files or directories before it starts copying the selected folder. If setup is missing, the error identifies what to prepare. Full validation of the private copy still runs before installation.
 
-**Prepared** means a test copy passed the import workflow and the manager built a launch command for the expected executable. Automobilista 2 subsequently passed a [local Sports Play trial](Arena-games.md#automobilista-2-local-trial). Barotrauma also passed a local lobby trial. Check the compatibility table for subsequent runs. The trials used disposable local settings. A configuration accepted by Node GSC still needs validation in the game.
+**Prepared** means a test copy passed the import workflow and the manager built a launch command for the expected executable. Automobilista 2 subsequently passed a [local Sports Play trial](Arena-games.md#automobilista-2-local-trial). Barotrauma also passed a local lobby trial. Check the compatibility table for subsequent runs. The trials used disposable local settings. A configuration accepted by NodeGSC still needs validation in the game.
 
 | Profile | Windows SteamCMD app | Public build checked | What the download lacked | Windows checks |
 | --- | ---: | ---: | --- | --- |

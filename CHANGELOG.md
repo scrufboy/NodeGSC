@@ -1,6 +1,6 @@
 # Node GSC release history
 
-These notes record past changes and test results. Use the [current release](https://github.com/scrufboy/Node-GSC/releases/latest) for downloads.
+These notes record past changes and test results. Use the [current release](https://github.com/scrufboy/NodeGSC/releases/latest) for downloads.
 
 ## Serves-U-Right 0.1.0-dev.5 · Valheim Crossplay, mods and Discord
 ### Windows x64 developer preview

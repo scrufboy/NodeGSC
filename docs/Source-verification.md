@@ -1,4 +1,4 @@
-# Node GSC | Garry’s Mod dedicated server verification contract
+# NodeGSC | Garry’s Mod dedicated server verification contract
 
 ## Windows pilot results
 

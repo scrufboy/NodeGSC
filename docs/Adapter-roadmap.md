@@ -1,4 +1,4 @@
-# Node GSC adapter research history
+# NodeGSC adapter research history
 
 This is the original Beta 2 research queue. Use [current game compatibility](Compatibility.md) for the live status of each edition. The original groups below record the priorities and evidence behind the work.
 

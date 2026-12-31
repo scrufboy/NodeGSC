@@ -1,4 +1,4 @@
-# Run Node GSC before sign-in
+# Run NodeGSC before sign-in
 
 The Windows x64 service owns the fleet. One Node.js worker handles the servers. The .NET 10 host relays Windows service controls. Electron runs only when you open the local dashboard. Closing it leaves the worker and servers running. Stop games from the dashboard before maintenance.
 
@@ -30,7 +30,7 @@ The dashboard connects to a local HTTPS endpoint with a pinned certificate and a
 
 The optional local dashboard card shows the selected server separately from service-owned installations. It never starts, stops, imports or updates that source. Use the original manager to control it. A process match confirms that the saved PID currently belongs to Valheim. It does not prove a successful crossplay connection.
 
-Place a private `external-valheim.json` in the Node GSC folder under local application data. Use the integer `slot`, the absolute `serverRoot` containing the numbered server folders, and the absolute `saveRoot` selected by the server’s savedir option. Do not include a password or launch arguments. The dashboard reads the display name, map, port, crossplay status and counts from the selected installation. It checks for the matching modern world folder, including the db2 and fwl2 pair, and a default BepInEx layout. The source path stays outside the renderer.
+Place a private `external-valheim.json` in the NodeGSC folder under local application data. Use the integer `slot`, the absolute `serverRoot` containing the numbered server folders, and the absolute `saveRoot` selected by the server’s savedir option. Do not include a password or launch arguments. The dashboard reads the display name, map, port, crossplay status and counts from the selected installation. It checks for the matching modern world folder, including the db2 and fwl2 pair, and a default BepInEx layout. The source path stays outside the renderer.
 
 ## Optional first import
 

@@ -1,9 +1,9 @@
 {
-  "name": "node-gsc",
-  "productName": "Node GSC",
+  "name": "nodegsc",
+  "productName": "NodeGSC",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/scrufboy/Node-GSC.git"
+    "url": "git+https://github.com/scrufboy/NodeGSC.git"
   },
   "version": "0.1.2",
   "description": "Desktop manager for isolated dedicated game servers",

@@ -35,7 +35,7 @@ function message(report, event, match) {
   if (!report) {
     if (name !== name.trim() || !displayName.test(name)) return;
     return {
-      content:'Node GSC · `' + name + '` · ' + action + ' · ' + result,
+      content:'NodeGSC · `' + name + '` · ' + action + ' · ' + result,
       allowed_mentions, flags:4,
     };
   }

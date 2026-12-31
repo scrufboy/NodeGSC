@@ -7,9 +7,9 @@ $account=[Security.Principal.WindowsIdentity]::GetCurrent()
 $admin=[Security.Principal.WindowsPrincipal]::new($account).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $source=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Serves-U-Right\Preview'
 $service=Get-CimInstance Win32_Service -Filter "Name='NodeGSC'"
-$binary=Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Node GSC Service\host\NodeGSC.ServiceHost.exe'
+$binary=Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'NodeGSC Service\host\NodeGSC.ServiceHost.exe'
 $data=Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'NodeGSC\fleet'
-if($service.PathName -cne ('"'+$binary+'"') -or $service.StartName -ine 'NT SERVICE\NodeGSC' -or $service.State -ne 'Running'){throw 'Expected a running Node GSC virtual service'}
+if($service.PathName -cne ('"'+$binary+'"') -or $service.StartName -ine 'NT SERVICE\NodeGSC' -or $service.State -ne 'Running'){throw 'Expected a running NodeGSC virtual service'}
 function Assert-PlainLocation([string]$File) {
     for($p=Get-Item -LiteralPath $File -Force;$null -ne $p;$p=if($p.PSIsContainer){$p.Parent}else{$p.Directory}){
         if($p.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected source'}

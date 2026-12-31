@@ -119,7 +119,7 @@ function eula(local) {
   const active = local.read('eula.txt', 16384).split(/\r\n?|\n/)
     .filter(line => line.trim() && !/^[ \t]*[#!]/.test(line));
   check(active.length === 1 && active[0] === 'eula=true',
-    'Supply your own accepted Java server eula.txt. Node GSC cannot accept it for you.');
+    'Supply your own accepted Java server eula.txt. NodeGSC cannot accept it for you.');
 }
 
 // Recognize the BootstrapLauncher Windows installer layout only. The

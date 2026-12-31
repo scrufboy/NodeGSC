@@ -17,7 +17,7 @@ const valheim = id=>id==='valheim'||id==='valheim-crossplay';
 const policy = ['schedule','backupSchedule','backupOnStop','backupOnStart','deferIfPlayers'];
 const fields = [...policy,'name','port','slots','autoStart'];
 const unsupported = 'This operation requires the desktop app or service configuration.';
-const offline = 'Cannot reach the local Node GSC service. Check that the worker is running.';
+const offline = 'Cannot reach the local NodeGSC service. Check that the worker is running.';
 
 function pick(input, keys) {
   return Object.fromEntries(keys.filter(k=>Object.hasOwn(input,k)).map(k=>[k,input[k]]));
@@ -141,7 +141,7 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu,dialog},call,fi
   files.mkdirSync(profile,{recursive:true});
   if(path.relative(profile,files.realpathSync.native(profile)))throw Error('Dashboard profile redirected.');
   app.setPath('userData',profile);
-  app.setName('Node GSC Dashboard');
+  app.setName('NodeGSC Dashboard');
   app.setAppUserModelId('NodeGSC.Service.Dashboard');
   if(!app.requestSingleInstanceLock()){app.quit();return;}
   let win;
@@ -161,7 +161,7 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu,dialog},call,fi
   ses.webRequest.onBeforeRequest(({url},cb)=>cb({cancel:!content.has(url)}));
   ses.on('will-download',event=>event.preventDefault());
   win=new BrowserWindow({width:1400,height:870,minWidth:980,minHeight:620,show:false,
-    title:'Node GSC · Service dashboard',backgroundColor:'#101316',autoHideMenuBar:true,
+    title:'NodeGSC · Service dashboard',backgroundColor:'#101316',autoHideMenuBar:true,
     titleBarStyle:'hidden',titleBarOverlay:{color:'#14171b',symbolColor:'#e5ebef',height:39},
     webPreferences:{preload:path.join(root,'preload.cjs'),sandbox:true,contextIsolation:true,
       nodeIntegration:false,webSecurity:true,webviewTag:false,devTools:false}});

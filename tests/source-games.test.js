@@ -382,7 +382,7 @@ test('the native Source consoles keep LAN hostnames across map load without writ
     assert.equal(fs.existsSync(file(key)),false);
     prepareSource(cwd,def,'Private Map');
     const contents=fs.readFileSync(file(key),'utf8');
-    assert.equal(contents,'// Node GSC local server\r\nhostname "Private Map"\r\nsv_lan 1\r\n');
+    assert.equal(contents,'// NodeGSC local server\r\nhostname "Private Map"\r\nsv_lan 1\r\n');
     assert.equal(contents.includes(password),false);
     prepareSource(cwd,def,'Private Map');
     write(key,'// Custom host\r\nsv_lan 0\r\n');

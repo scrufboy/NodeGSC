@@ -9,7 +9,7 @@ function Initialize-NodeGscEndpoint([string] $Root) {
     $ip=[Net.IPAddress]::Loopback
     $listener=[Net.Sockets.TcpListener]::new($ip,0)
     try {
-        $req=[Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=Node GSC local',$rsa,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        $req=[Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=NodeGSC local',$rsa,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1)
         $san=[Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]::new()
         $san.AddIpAddress($ip)
         $req.CertificateExtensions.Add($san.Build())

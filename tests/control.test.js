@@ -141,7 +141,7 @@ test('one guild-scoped command is registered without touching existing commands,
   assert.equal(posts()[0].url,commandList);
   assert.equal(posts()[0].opts.method,'POST');
   assert.equal(posts()[0].body.name,'nodegsc');
-  assert.equal(posts()[0].body.description,'Manage an allowed Node GSC server slot');
+  assert.equal(posts()[0].body.description,'Manage an allowed NodeGSC server slot');
   assert.equal(posts()[0].body.default_member_permissions,'0');
   assert.ok(!JSON.stringify(posts()[0].body).includes('PRIVATE'));
   socket.packet({op:1});

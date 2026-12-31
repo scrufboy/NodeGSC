@@ -62,7 +62,7 @@ test('confirmed delivery sends only display name and enumerated event metadata',
     assert.deepEqual(options.headers, { 'Content-Type': 'application/json' });
     const body = JSON.parse(options.body);
     assert.deepEqual(body, {
-      content: "Node GSC · `Captain's Realm 2` · restart · failed",
+      content: "NodeGSC · `Captain's Realm 2` · restart · failed",
       allowed_mentions: { parse: [] },
       flags: 4,
     });
@@ -169,7 +169,7 @@ test('Detailed titles, event selection, overrides, mute and aliases never forwar
   assert.equal(calls.length,0);
   assert.equal(await again.notify({...ready,name:'private',joinCode:'098765',command:'private',note:'private',error:token}),true);
   assert.equal(await again.notify({...ready,id:'b',action:'restore',result:'failed'}),true);
-  assert.equal(calls[0].body.username,'Node GSC');
+  assert.equal(calls[0].body.username,'NodeGSC');
   assert.equal(calls[0].body.embeds[0].title,'Valheim · Server 1 · Ready · Confirmed');
   assert.equal(calls[0].body.embeds[0].footer.text,'Server activity');
   assert.deepEqual(calls[0].body.allowed_mentions,{parse:[]});

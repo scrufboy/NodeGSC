@@ -2,7 +2,7 @@
 
 [GoldSrc on Windows](HLDS.md) uses a separate console close request. All seven GoldSrc profiles passed a local map load and clean shutdown. [GoldSrc trial results](HLDS.md) show which first launches passed after preparing the correct Steam game ID.
 
-Node GSC has experimental launch definitions for 18 games and variants. Each selects a Windows executable, game directory and stock map. The manager requests loopback hosting. Use a separate instance per game and architecture, and a distinct port and password for each instance.
+NodeGSC has experimental launch definitions for 18 games and variants. Each selects a Windows executable, game directory and stock map. The manager requests loopback hosting. Use a separate instance per game and architecture, and a distinct port and password for each instance.
 
 **Verification status** · All 18 definitions passed offline tests with inert files. The Garry’s Mod profile also passed a local Windows launch, stop, backup, restore and relaunch. Deathmatch Classic also passed a [Windows launch and shutdown](HLDS.md). See the [per-game results](Compatibility.md) for additional trials. A valid file layout cannot establish playable content, successful networking or reliable shutdown.
 
@@ -61,9 +61,9 @@ Fresh Windows trials passed with a private password. Each run confirmed the requ
 | DODS | 232290 | 27426658 | dod_anzio |
 | CSS | 232330 | 27426644 | de_dust2 |
 
-Half-Life 2 Deathmatch, Day of Defeat Source and Counter-Strike Source can move their console after launch. A command sent to the initial terminal may never reach the server. Node GSC verifies the attached process, instance lock and Windows console before asking that console to quit. If verification fails, the server stays under supervision. A process ID or a successful SteamCMD install alone does not establish readiness.
+Half-Life 2 Deathmatch, Day of Defeat Source and Counter-Strike Source can move their console after launch. A command sent to the initial terminal may never reach the server. NodeGSC verifies the attached process, instance lock and Windows console before asking that console to quit. If verification fails, the server stays under supervision. A process ID or a successful SteamCMD install alone does not establish readiness.
 
-On first launch Node GSC creates a missing `cfg/server.cfg` under the selected game folder for these three servers and Nuclear Dawn. It contains the host name and `sv_lan 1`. The game can reset a command-line host name to the stock name during map load. Existing settings that differ from the generated file are preserved and block startup. If you rename the instance, match the host name in this file before starting again.
+On first launch NodeGSC creates a missing `cfg/server.cfg` under the selected game folder for these three servers and Nuclear Dawn. It contains the host name and `sv_lan 1`. The game can reset a command-line host name to the stock name during map load. Existing settings that differ from the generated file are preserved and block startup. If you rename the instance, match the host name in this file before starting again.
 
 Zombie Panic! Source ships a separate server.cfg. Its launch requests `+servercfgfile node-gsc.cfg` and keeps that stock file intact. Check the map and LAN settings after loading. Nuclear Dawn runs `ndsrv.exe` under its own process check. Neither launcher accepts the other game's executable as its own. Installation and a matching file layout alone do not earn a local test badge.
 
@@ -71,9 +71,9 @@ The dashboard uses private status responses only for display. Empty-only schedul
 
 ## Additional Windows trials
 
-**Insurgency on Windows.** Reserve three consecutive ports. The game uses UDP at the base. Node GSC requests the next port for the client and the third for Steam, disables SourceTV and requests loopback for both engine IP settings. Even with these flags, the first trial opened TCP on all interfaces at the game port.
+**Insurgency on Windows.** Reserve three consecutive ports. The game uses UDP at the base. NodeGSC requests the next port for the client and the third for Steam, disables SourceTV and requests loopback for both engine IP settings. Even with these flags, the first trial opened TCP on all interfaces at the game port.
 
-Node GSC now reserves that TCP port without listening, using a private Windows PowerShell helper. This prevents the all-interface TCP listener while leaving the UDP game port available. TCP administration on that port is unavailable during the session. Startup stops if the reservation fails. If the helper exits unexpectedly, the supervisor requests a normal quit and records the result in the console. Check the process before retrying. No firewall changes are needed for the reservation.
+NodeGSC now reserves that TCP port without listening, using a private Windows PowerShell helper. This prevents the all-interface TCP listener while leaving the UDP game port available. TCP administration on that port is unavailable during the session. Startup stops if the reservation fails. If the helper exits unexpectedly, the supervisor requests a normal quit and records the result in the console. Check the process before retrying. No firewall changes are needed for the reservation.
 
 Insurgency, Left 4 Dead 2, No More Room in Hell and both Team Fortress 2 profiles select a separate `cfg/node-gsc.cfg` for their first map. The manager leaves the vendor configuration intact. It verifies the expected map and executable when selecting the Windows console for shutdown. The two Team Fortress 2 profiles share a map but use different executables.
 
@@ -85,13 +85,13 @@ Insurgency, Left 4 Dead 2, No More Room in Hell and both Team Fortress 2 profile
 
 ## Zombie Panic! Source
 
-Build 26335118 exited during trials with active player checks. Node GSC skips both UDP player queries and the console status command for this profile. Player count stays unknown and cannot authorize an empty-only restart. A private trial with normal dashboard timers loaded `zps_cinema`, executed `node-gsc.cfg`, bound three UDP sockets and a TCP listener to loopback, and exited with code zero after one quit. The original vendor configuration retained its checksum. Password enforcement, recovery, player joins and public hosting remain unverified.
+Build 26335118 exited during trials with active player checks. NodeGSC skips both UDP player queries and the console status command for this profile. Player count stays unknown and cannot authorize an empty-only restart. A private trial with normal dashboard timers loaded `zps_cinema`, executed `node-gsc.cfg`, bound three UDP sockets and a TCP listener to loopback, and exited with code zero after one quit. The original vendor configuration retained its checksum. Password enforcement, recovery, player joins and public hosting remain unverified.
 
 ## Nuclear Dawn
 
-The anonymous Windows download of app 111710 reported success while providing only support files. Node GSC rejected the incomplete installation. For a new instance with SteamCMD configured and the default branch selected, **Import server folder** accepts an independently prepared, trusted, dedicated-only Windows installation. It must have `ndsrv.exe` as its only root executable, the x86 engine, game server DLL and `downtown` map. A retail client directory is ineligible.
+The anonymous Windows download of app 111710 reported success while providing only support files. NodeGSC rejected the incomplete installation. For a new instance with SteamCMD configured and the default branch selected, **Import server folder** accepts an independently prepared, trusted, dedicated-only Windows installation. It must have `ndsrv.exe` as its only root executable, the x86 engine, game server DLL and `downtown` map. A retail client directory is ineligible.
 
-On 2026-12-30 a direct anonymous Steam request for the dedicated app recovered the shared Windows engine (17712), content (17711) and Steam runtime (1004). The engine supplied `ndsrv.exe`, `bin/engine.dll` and `nucleardawn/bin/server.dll`. The content supplied `nucleardawn/maps/downtown.bsp`. All eight Steam runtime files carried valid Valve signatures. Keep the client executables and `nucleardawn/bin/client.dll` out of the dedicated folder. These files stay on the host. Node GSC does not redistribute them.
+On 2026-12-30 a direct anonymous Steam request for the dedicated app recovered the shared Windows engine (17712), content (17711) and Steam runtime (1004). The engine supplied `ndsrv.exe`, `bin/engine.dll` and `nucleardawn/bin/server.dll`. The content supplied `nucleardawn/maps/downtown.bsp`. All eight Steam runtime files carried valid Valve signatures. Keep the client executables and `nucleardawn/bin/client.dll` out of the dedicated folder. These files stay on the host. NodeGSC does not redistribute them.
 
 The desktop importer verified a 2,338-file dedicated subset. Starting it on a fresh instance loaded `downtown`. A private console query returned the expected hostname and loopback address with 0 of 16 players. The manager displayed that count even though the A2S network query was unavailable. The initial run opened two TCP and two UDP listeners, including UDP 27020, on loopback. One `quit` returned code zero in 9.6 seconds and released the process, lock and sockets. A second trial with `-nohltv` disabled SourceTV and eliminated the UDP 27020 listener. Only game TCP, game UDP and a dynamic TCP listener remained, all on loopback. The manager again displayed 0 of 16 on `downtown` and one normal quit released all three sockets. Other maps and client connections were not tested.
 

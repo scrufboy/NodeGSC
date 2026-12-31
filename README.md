@@ -1,4 +1,4 @@
-# Node GSC
+# NodeGSC
 
 Node Game Server Control for Windows x64
 
@@ -79,7 +79,7 @@ The lockfile pins the packages. The setup enables installation scripts for esbui
 2. Choose a separate Valve-signed SteamCMD executable in the desktop interface to enable native installations. Allow enough disk space for a fresh staged game copy and backups.
 3. Create a new isolated instance. Use vacant ports and set a unique password. Keep production game directories separate. Check the log and verify a clean save and stop before inviting players.
 
-Node GSC keeps profiles, server data and backups under local application data. Source and portable builds use separate folders. Existing installations keep their original storage paths. Keep both folders private. Existing servers and plugins stay outside this source tree.
+NodeGSC keeps profiles, server data and backups under local application data. Source and portable builds use separate folders. Existing installations keep their original storage paths. Keep both folders private. Existing servers and plugins stay outside this source tree.
 
 The manager keeps its own snapshots and ZIPs inside the instance storage. Test a restore on a disposable world before relying on the backup. Cross-restoring these archives in WindowsGSM has not been verified.
 

@@ -27,7 +27,7 @@ const ui=pathToFileURL(path.join(__dirname,'ui','index.html')).href;
 fs.mkdirSync(home,{recursive:true});
 if(fs.realpathSync.native(home)!==home) throw Error('Refusing redirected app data.');
 app.setPath('userData',path.join(home,'profile'));
-app.setName('Node GSC');
+app.setName('NodeGSC');
 // Keep the Windows shell ID and profile paths stable for earlier installs.
 app.setAppUserModelId('Serves-U-Right.Desktop.Dev');
 const store=path.join(home,'fleet.json');
@@ -61,7 +61,7 @@ function adoptWindow(next){
   previous?.destroy();
 }
 function standby(){
-  adoptWindow(new BaseWindow({show:false,skipTaskbar:true,title:'Node GSC'}));
+  adoptWindow(new BaseWindow({show:false,skipTaskbar:true,title:'NodeGSC'}));
 }
 async function openDashboard(){
   // Session creation can warm a Chromium renderer. Delay it until a dashboard
@@ -73,7 +73,7 @@ async function openDashboard(){
     sessionSecured=true;
   }
   const next=new BrowserWindow({width:1400,height:870,...windowBounds,minWidth:980,minHeight:620,show:false,
-    title:'Node GSC',backgroundColor:'#101316',autoHideMenuBar:true,
+    title:'NodeGSC',backgroundColor:'#101316',autoHideMenuBar:true,
     titleBarStyle:'hidden',titleBarOverlay:{color:'#14171b',symbolColor:'#e5ebef',height:39},
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false,devTools:qa}});
   next.webContents.setWindowOpenHandler(()=>({action:'deny'}));
@@ -92,7 +92,7 @@ function show(){
     void openDashboard().catch(()=>{
       if(done||exiting)return;
       if(win.webContents)standby();
-      dialog.showErrorBox('Dashboard unavailable','The server manager is still running. Use Show Node GSC to retry.');
+      dialog.showErrorBox('Dashboard unavailable','The server manager is still running. Use Show NodeGSC to retry.');
     });
     return;
   }
@@ -112,8 +112,8 @@ async function minimizeToTray(automatic=false,idle=false){
       if(!tray){
         if(icon.isEmpty())throw Error('Missing tray icon');
         tray=new Tray(icon);
-        tray.setToolTip('Node GSC · Game Server Control');
-        tray.setContextMenu(Menu.buildFromTemplate([{label:'Show Node GSC',click:show},{type:'separator'},{label:'Exit Node GSC',click:()=>app.quit()}]));
+        tray.setToolTip('NodeGSC · Game Server Control');
+        tray.setContextMenu(Menu.buildFromTemplate([{label:'Show NodeGSC',click:show},{type:'separator'},{label:'Exit NodeGSC',click:()=>app.quit()}]));
         tray.on('click',show);
       }
     }
@@ -272,7 +272,7 @@ async function init(){
       await manager.modAlert(id,count,staged);
       if(!qa && Notification.isSupported()){
         const slot=servers().find(s=>s.id===id)?.slot;
-        const toast=new Notification({title:'Node GSC · Server #'+slot,body:staged+' staged · '+(count-staged)+' new upstream. Review updates in Mods.'});
+        const toast=new Notification({title:'NodeGSC · Server #'+slot,body:staged+' staged · '+(count-staged)+' new upstream. Review updates in Mods.'});
         toast.on('click',show);toast.show();
       }
     }});
@@ -362,7 +362,7 @@ async function init(){
     await minimizeToTray(true);
   }else await openDashboard();
   if(exiting||done)return;
-  if(practiceFailed)void dialog.showMessageBox(win,{type:'warning',title:'Node GSC',
+  if(practiceFailed)void dialog.showMessageBox(win,{type:'warning',title:'NodeGSC',
     message:'The practice server could not start.',
     detail:'Review Activity and Readiness before retrying. You can still configure your game servers.'}).catch(()=>{});
   if(!qa){
@@ -400,8 +400,8 @@ async function quit(){
     const running=servers.filter(s=>s.running);
     if(running.length && !qa){
       const choice=await dialog.showMessageBox(win,{type:'question',buttons:['Keep running','Stop and exit'],cancelId:0,defaultId:0,
-        title:'Exit Node GSC',
-        message:running.length===1?'Stop '+running[0].name+' and exit Node GSC?':'Stop '+running.length+' servers and exit Node GSC?',
+        title:'Exit NodeGSC',
+        message:running.length===1?'Stop '+running[0].name+' and exit NodeGSC?':'Stop '+running.length+' servers and exit NodeGSC?',
         detail:[...running.slice(0,6).map(s=>'#'+s.slot+'  '+s.name+'  ·  port '+s.port+(s.backupOnStop?'  ·  backup on stop':'')),
           ...(running.length>6?['Plus '+(running.length-6)+' more in this window.']:[]),
           '', 'Other managers and their servers will keep running. To hide this window, choose Keep running, then Tray.'].join('\n')});
@@ -420,7 +420,7 @@ else{
   app.on('before-quit',event=>{if(!done&&manager){event.preventDefault();void quit();}});
   app.whenReady().then(init).catch(async e=>{
     if(qa)console.error('Desktop initialization failed:',e.name);
-    else dialog.showErrorBox('Node GSC could not open','Check that your profile folder is accessible and writable. Keep your existing data in place. Close other copies before trying again.');
+    else dialog.showErrorBox('NodeGSC could not open','Check that your profile folder is accessible and writable. Keep your existing data in place. Close other copies before trying again.');
     if(manager)try{await manager.close();}catch{}
     app.exit(1);
   });

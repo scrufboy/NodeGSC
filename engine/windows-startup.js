@@ -8,8 +8,8 @@ const { promisify } = require('node:util');
 // task names, flags, account names or PowerShell source. Only return states.
 const script = String.raw`
 $ErrorActionPreference = 'Stop'
-$name = 'Node GSC'
-$description = 'Node GSC managed interactive logon. Owner: Node-GSC.exe / startup-v1.'
+$name = 'NodeGSC'
+$description = 'NodeGSC managed interactive logon. Owner: Node-GSC.exe / startup-v1.'
 
 function Read-Task($folder) {
   try { return $folder.GetTask($name) }
@@ -125,8 +125,8 @@ Set-Startup $service ($service.GetFolder('\')) ([Security.Principal.WindowsIdent
 const args = ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',
   Buffer.from(script, 'utf16le').toString('base64')];
 const base = { supported: true, enabled: false, stale: false, conflict: false };
-const failure = 'Windows could not verify the Node GSC logon task. Check Task Scheduler and try again.';
-const conflict = 'Another or modified task uses the name Node GSC. It was left unchanged.';
+const failure = 'Windows could not verify the NodeGSC logon task. Check Task Scheduler and try again.';
+const conflict = 'Another or modified task uses the name NodeGSC. It was left unchanged.';
 
 function absoluteLocal(file) {
   return typeof file === 'string' && /^[a-z]:\\/i.test(file) && !/[\x00-\x1f/:*?"<>|%]/.test(file.slice(2)) &&

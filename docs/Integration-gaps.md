@@ -1,6 +1,6 @@
 # Discord event coverage
 
-Node GSC reports actions the manager can verify. Choose the events and destinations in [Discord settings](Discord.md). All webhook destinations are configured locally.
+NodeGSC reports actions the manager can verify. Choose the events and destinations in [Discord settings](Discord.md). All webhook destinations are configured locally.
 
 | Event | Source |
 | --- | --- |

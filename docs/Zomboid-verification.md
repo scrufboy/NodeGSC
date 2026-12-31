@@ -1,4 +1,4 @@
-# Node GSC | Project Zomboid Build 42 verification
+# NodeGSC | Project Zomboid Build 42 verification
 
 ## Choosing a hosting mode
 
