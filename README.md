@@ -23,7 +23,7 @@ Install and run dedicated game servers from one dashboard. Choose a game, config
 - Manage supported [mod profiles](docs/Mods.md) with Gale and r2modman. [Valheim Crossplay](docs/Crossplay.md) includes optional loader support and a private connection dialog.
 - Check [Discord event coverage](docs/Integration-gaps.md) before enabling alerts.
 
-## Upgrade from a beta or Serves-U-Right
+## Upgrade an existing installation
 
 Stop managed servers cleanly and exit the previous version. Extract the entire ZIP into a new directory and then open `Node-GSC.exe`. The Windows release uses the existing profile, server folders, saved Steam branch receipts and encrypted settings on the same Windows account. Keep those folders in place. Existing server names and custom alert templates remain available. Use **Save and connect** in Discord to upgrade the bot command to `/nodegsc`.
 
@@ -79,7 +79,7 @@ The lockfile pins the packages. The setup enables installation scripts for esbui
 2. Choose a separate Valve-signed SteamCMD executable in the desktop interface to enable native installations. Allow enough disk space for a fresh staged game copy and backups.
 3. Create a new isolated instance. Use vacant ports and set a unique password. Keep production game directories separate. Check the log and verify a clean save and stop before inviting players.
 
-The source build stores its profile, server data and backups in the Serves-U-Right/SourcePreview folder under your local application data directory. The packaged version uses Serves-U-Right/Preview. Keep both folders private. Existing servers and plugins stay outside this source tree.
+Node GSC keeps profiles, server data and backups under local application data. Source and portable builds use separate folders. Existing installations keep their original storage paths. Keep both folders private. Existing servers and plugins stay outside this source tree.
 
 The manager keeps its own snapshots and ZIPs inside the instance storage. Test a restore on a disposable world before relying on the backup. Cross-restoring these archives in WindowsGSM has not been verified.
 
