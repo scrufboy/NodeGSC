@@ -24,7 +24,7 @@ function pollVisible(refresh,ms){
 }
 function DiscordCenter({data}){
  const [mode,setMode]=state('alerts');
- if(data.service)return <section className="card pad prefs">
+ if(data.service&&!data.botControls)return <section className="card pad prefs">
    <b>Service connections</b>
    <ServiceStatus label="Discord alerts" source="discord"/>
    <ServiceStatus label="Bot commands" source="control"/>
@@ -33,7 +33,7 @@ function DiscordCenter({data}){
  return <><div className="row" style={{marginBottom:12}}>
  <button className={mode==='alerts'?'primary':''} onClick={()=>setMode('alerts')}>Notifications</button>
  <button className={mode==='commands'?'primary':''} onClick={()=>setMode('commands')}>Bot commands</button></div>
- {mode==='alerts'?<Discord data={data}/>:<Control data={data}/>}</>;
+ {mode==='commands'?<Control data={data}/>:data.service?<ServiceStatus label="Discord alerts" source="discord"/>:<Discord data={data}/>}</>;
 }
 function ModCenter({data,current}){
  const servers=data.servers.filter(x=>!x.archived&&['valheim','valheim-crossplay'].includes(x.game));
@@ -41,10 +41,10 @@ function ModCenter({data,current}){
  const s=servers.find(x=>x.id===chosen)||servers[0];
  if(!s)return <section className="card pad"><h3>Valheim mods</h3><p>Add a Valheim Steam or Crossplay server to link a Gale or r2modman profile.</p><small>Choose an installed, stopped server to inspect packages and apply selected changes.</small></section>;
  return <><label>Server <select value={s.id} onChange={e=>pick(e.target.value)}>{servers.map(x=><option value={x.id} key={x.id}>{x.name} · {game(data,x).name}</option>)}</select></label>
-  {data.service?<section className="card pad prefs"><ServiceStatus key={s.id} label="Mod monitoring" source="watch" id={s.id}/>
-    <p>Choosing local profiles and installing mods requires a desktop session.</p></section>:<LinkedMods key={s.id} s={s}/>}</>;
+  {data.service&&!data.modProfiles?<section className="card pad prefs"><ServiceStatus key={s.id} label="Mod monitoring" source="watch" id={s.id}/>
+    <p>Choosing local profiles and installing mods requires a desktop session.</p></section>:<LinkedMods key={s.id} s={s} service={data.service}/>}</>;
 }
-function LinkedMods({s}){
+function LinkedMods({s,service}){
  const [status,update]=state({}),[loader,setLoader]=state(null),[notice,tell]=state(''),[busy,work]=state(false);
  const id=s.id;
  effect(()=>{
@@ -70,12 +70,13 @@ function LinkedMods({s}){
    finally{work(false);}
  }
  return <>
+  {service&&<p>Stage the profile in %ProgramData%\NodeGSC\profiles\{s.slot} and select Link staged profile. The service can monitor it with the dashboard closed.</p>}
   {status.unreadable&&<div className="error">Saved mod links could not be read. Monitoring is paused.</div>}
   {(status.linked||notice)&&<section className="card pad"><div className="row"><b>BepInEx loader</b>
    <button className="compact" disabled={busy||s.running||s.blocked||!!s.task} onClick={()=>bootstrap(false)}>Check loader</button>
    {loader?.available&&!loader.installed&&<button className="compact" disabled={busy||s.running||s.blocked||!!s.task} onClick={()=>bootstrap(true)}>Review loader installation</button>}
   </div><small>{notice||(loader?.installed?'Already installed':loader?.reason || (loader?.available?'Found '+loader.files+' files. Install the loader before adding plugins.':'Check a trusted Windows loader before installing plugins. Stop the server to install.'))}</small></section>}
-  <Mods server={s} chooseProfile={browse} refreshProfile={()=>api.mods(id,'refresh')}
+  <Mods server={s} service={service} chooseProfile={browse} refreshProfile={()=>api.mods(id,'refresh')}
    linked={status.linked} watch={status.watch} watchEnabled={!!status.enabled}
    setWatch={async enabled=>update(await api.watch(id,'settings',enabled))}
    checkUpdates={async()=>update(await api.watch(id,'check'))}
@@ -376,7 +377,7 @@ function App(){
  <div className="row">
  {locked?<small>Read-only service instance</small>:archived?<button onClick={()=>run('recover')}>Return to servers</button>:<>
  {!service&&s.running&&['valheim','valheim-crossplay'].includes(s.game)&&<button disabled={busy||s.blocked||(s.game==='valheim-crossplay'&&!s.confirmed)} onClick={()=>api.join(s.id).then(ok=>{if(ok)say(ok)}).catch(e=>fail(e.message))}><Users/>{s.game==='valheim-crossplay'&&!s.confirmed?'Waiting for PlayFab':'Join details'}</button>}
- {['valheim','valheim-crossplay'].includes(s.game)&&<button onClick={()=>go('Mods')}><Puzzle/>{service?'Mod status':'Manage mods'}</button>}
+ {['valheim','valheim-crossplay'].includes(s.game)&&<button onClick={()=>go('Mods')}><Puzzle/>{service&&!data.modProfiles?'Mod status':'Manage mods'}</button>}
  {s.running&&game(data,s).shutdown==='operator'?<strong>Save and exit in the game window</strong>:s.running?<><button onClick={()=>confirm('restart',{},s.backupOnStop?'Wait for a clean exit, back up the world, then start a new process. A failed backup pauses the restart.':'Restart without a backup? Backup on stop is disabled.')} disabled={busy}><RotateCw/>Restart</button><button className="stop" disabled={busy} onClick={()=>run('stop')}><Square/>Stop</button></>:<button className="primary" disabled={busy||!!s.reason} onClick={()=>run('start')}><Play/>Start</button>}
  {(!service||native)&&(data.live||game(data,s).manual)&&s.game!=='practice'&&!s.running&&<>
  {game(data,s).requiresPassword!==false&&<button disabled={busy||s.blocked} onClick={()=>open({type:'password',s})}>Password</button>}
@@ -391,7 +392,7 @@ function App(){
  {s.offlineRecovery&&<small className="pad">Local backups and restores are available while SteamCMD is disconnected.</small>}
  {s.reason&&<div className="warning"><LockKeyhole/>{s.reason} {data.portable&&!data.steam&&!game(data,s).manual&&s.game!=='practice'&&<button onClick={()=>go('Preferences')}>Set up SteamCMD</button>}</div>}
  {tab==='Console'?<div className="split"><Console key={s.id} s={s} logs={d.logs||[]} run={run}/>
- <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/>{s.restartBackup&&<Row k="Restart backup" v={(backupOutcomes.get(s.restartBackup.outcome)||'Unconfirmed')+' · '+stamp(s.restartBackup.at)}/>}<Row k="Latest snapshot" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={locked||game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice'&&!s.offlineRecovery)} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
+ <div className="side"><b><ShieldCheck/>World protection</b><Row k="Backup on start" v={s.backupOnStart?'Enabled':'Off'}/><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/>{s.restartBackup&&<Row k="Restart backup" v={(backupOutcomes.get(s.restartBackup.outcome)||'Unconfirmed')+' · '+stamp(s.restartBackup.at)}/>}<Row k="Latest snapshot" v={stamp(d.backups?.find(x=>!x.invalid)?.createdAt)}/><Row k="Next restart" v={s.next?stamp(s.next):'Manual'}/><button disabled={locked||game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice'&&!s.offlineRecovery)} title="Requires a stopped server" onClick={()=>run('backup')}><HardDrive/>Back up now</button></div></div>
  :tab==='Backups'?backups:tab==='History'?<EventLog rows={d.events||[]}/>:<div className="pad"><Row k="Local time zone" v={data.zone}/><Row k="Restart schedule" v={s.schedule||'Manual only'}/><Row k="Next run" v={stamp(s.next)}/><Row k="Backup on stop" v={s.backupOnStop?'Enabled':'Off'}/><Row k="Offline backup" v={s.nextBackup?stamp(s.nextBackup):'Off'}/><Row k="Scheduled update" v={s.updateOnRestart?'Enabled':'Off'}/><Row k="Restart when empty only" v={s.deferIfPlayers?'Yes':'No'}/>
  <p>{service?'Schedules run while the service is running, even with this dashboard closed.':'Schedules run while Node GSC is open.'} Missed jobs are recorded and skipped. Offline backups never stop a running game.</p>
  <div className="row"><button onClick={()=>open({type:'policy',s})} disabled={locked||busy||archived||s.blocked||game(data,s).shutdown==='operator'}><CalendarClock/>Edit schedule</button>{!locked&&!archived&&<button disabled={s.running} onClick={()=>confirm('archive',{},'Hide this server and suspend its schedule? All files stay in place.')}><Archive/>Archive</button>}</div></div>}

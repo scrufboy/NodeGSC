@@ -1,12 +1,11 @@
 'use strict';
 
 // A dedicated Discord application, one guild command, and explicit per-user,
-// per-instance grants. The only manager inputs are the preselected action,
-// current local instance ID and revision. Never evaluate chat text or arguments.
+// per-instance grants. Console text goes only to a verified game listener.
 const fs = require('node:fs');
 const path = require('node:path');
 const {randomUUID} = require('node:crypto');
-const actions = Object.freeze({status:'Status',start:'Start',stop:'Stop',restart:'Restart',backup:'Backup',players:'Players',update:'Update'});
+const actions = Object.freeze({status:'Status',start:'Start',stop:'Stop',restart:'Restart',backup:'Backup',players:'Players',update:'Update',check:'Check',list:'List',stats:'Stats',serverstats:'Server stats',stopall:'Stop all',send:'Send command',sendr:'Send and read'});
 const command = {
   type:1, name:'nodegsc', description:'Manage an allowed Node GSC server slot',
   default_member_permissions:'0',
@@ -14,6 +13,7 @@ const command = {
     {type:3,name:'action',description:'Choose a permitted operation',required:true,
       choices:Object.entries(actions).map(([value,name]) => ({name,value}))},
     {type:4,name:'slot',description:'Local server slot number',required:true,min_value:1,max_value:200},
+    {type:3,name:'command',description:'One game console command for Send or Send and read',required:false,max_length:400},
   ],
 };
 const snowflake = value => typeof value === 'string' && /^[1-9]\d{16,19}$/.test(value) &&
@@ -25,7 +25,7 @@ const eligible = server => server && !server.archived && server.game !== 'practi
 const check = (pass, message) => {
   if (!pass) throw Object.assign(new Error(message),{expose:true});
 };
-const defaults = () => ({enabled:false,token:'',guild:'',channel:'',grants:[]});
+const defaults = () => ({enabled:false,token:'',guild:'',channel:'',grants:[],endpoints:[]});
 
 function validate(body, previous, fleet) {
   const {enabled,guild,channel,grants} = body;
@@ -50,7 +50,22 @@ function validate(body, previous, fleet) {
       'Remove grants for missing, archived or practice servers.');
     return {user:grant.user,server:grant.server,actions:[...new Set(grant.actions)]};
   });
-  return {enabled,token,guild,channel,grants:rules};
+  const inputs=body.endpoints??previous.endpoints;
+  check(Array.isArray(inputs)&&inputs.length<=100,'Check RCON settings.');
+  const endpoints=inputs.map((entry,index)=>{
+    check(entry&&typeof entry==='object','Check RCON settings.');
+    const {server,port}=entry;
+    const prior=previous.endpoints.find(x=>x.server===server);
+    const password=entry.password||prior?.password;
+    check(typeof server==='string'&&/^[a-z0-9-]{1,64}$/i.test(server)&&
+      !inputs.slice(0,index).some(x=>x.server===server)&&Number.isInteger(port)&&port>=1024&&port<=65535&&
+      typeof password==='string'&&/^[\x21-\x7e]{8,128}$/.test(password)&&
+      (!fleet||fleet.some(s=>eligible(s)&&s.id===server)), 'Enter a local RCON port and an 8 to 128 character password.');
+    return {server,port,password};
+  });
+  check(!enabled||rules.every(g=>!g.actions.some(a=>['send','sendr'].includes(a))||endpoints.some(e=>e.server===g.server)),
+    'Configure a local RCON endpoint for every console grant.');
+  return {enabled,token,guild,channel,grants:rules,endpoints};
 }
 
 function storage(home,safeStorage) {
@@ -98,13 +113,14 @@ function storage(home,safeStorage) {
   return {secure,load,write};
 }
 
-function compatible(cmd, legacy = false) {
+function compatible(cmd, legacy = 0) {
   const [a,s] = cmd.options || [];
   return snowflake(cmd.id) && (cmd.description === command.description ||
     cmd.description === 'Manage an allowed Serves-U-Right server slot') &&
-    cmd.default_member_permissions === '0' && cmd.options?.length === 2 &&
+    cmd.default_member_permissions === '0' && cmd.options?.length === (legacy?2:3) &&
+    (legacy||cmd.options[2]?.name==='command'&&cmd.options[2].type===3&&cmd.options[2].required!==true&&cmd.options[2].max_length===400) &&
     a?.name === 'action' && a.type === 3 && a.required === true &&
-    a.choices?.length === (legacy ? 5 : command.options[0].choices.length) &&
+    a.choices?.length === (legacy || command.options[0].choices.length) &&
     a.choices.every((c,i) => c.value === command.options[0].choices[i].value) &&
     s?.name === 'slot' && s.type === 4 && s.required === true &&
     s.min_value === 1 && s.max_value === 200;
@@ -118,7 +134,8 @@ function createControl({home,safeStorage,servers,enqueue,act,fetchImpl=globalThi
   const seen = new Map(), busy = new Set(), recent = new Map();
 
   function status() {
-    const {token,...publicFields} = config;
+    const {token,endpoints,...publicFields} = config;
+    publicFields.endpoints=endpoints.map(({server,port})=>({server,port,configured:true}));
     return structuredClone({...publicFields, configured:!!token, revision, actions, state, last,
       encryption:store.secure(), locked});
   }
@@ -178,10 +195,14 @@ function createControl({home,safeStorage,servers,enqueue,act,fetchImpl=globalThi
     const commands = await request(session,route,{bot:true,json:true});
     if (!Array.isArray(commands)) throw Error();
     let found = commands.find(c => c.name === command.name && c.type === 1);
+    if (found && session.create && found.application_id===application && found.guild_id===config.guild && compatible(found,7)) {
+      session.create=false;
+      found=await request(session,route+'/'+found.id,{bot:true,json:true,method:'PATCH',body:command});
+    }
     if (!found && session.create) {
       // Upgrade only a matching legacy command in this application's guild.
       const legacy = commands.find(c => c.name === 'sur' && c.type === 1 &&
-        c.application_id === application && c.guild_id === config.guild && compatible(c, true));
+        c.application_id === application && c.guild_id === config.guild && compatible(c, 5));
       session.create = false;
       found = await request(session, legacy ? route + '/' + legacy.id : route, {
         bot:true, json:true, method:legacy ? 'PATCH' : 'POST', body:command,
@@ -222,21 +243,31 @@ function createControl({home,safeStorage,servers,enqueue,act,fetchImpl=globalThi
     const options = Array.isArray(d.data.options) ? d.data.options : [];
     const action = options.find(o => o?.name === 'action' && o.type === 3)?.value;
     const slot = options.find(o => o?.name === 'slot' && o.type === 4)?.value;
-    if (options.length !== 2 || typeof action !== 'string' || !Object.hasOwn(actions,action) ||
+    const consoleAction=action==='send'||action==='sendr';
+    const line=options.find(o=>o?.name==='command'&&o.type===3)?.value;
+    if (consoleAction&&(typeof line!=='string'||!line.trim()||Buffer.byteLength(line)>400||/[\x00-\x1f\x7f]/.test(line)))return reply('Enter one game command.');
+    if (options.length !== (consoleAction?3:2) || typeof action !== 'string' || !Object.hasOwn(actions,action) ||
         !Number.isInteger(slot) || slot < 1 || slot > 200) return reply('Command unavailable.');
     const input = {guild:d.guild_id,channel:d.channel_id,user:d.member.user.id,action,slot};
     const server = permitted(session,input);
     if (!server) return reply('Command unavailable.');
     const label = 'Server ' + slot + ' · ';
+    if(action==='list'||action==='stats') {
+      const rows=servers().filter(s=>eligible(s)&&permitted(session,{...input,slot:s.slot})?.id===s.id);
+      const lines=rows.map(s=>'Slot '+s.slot+' · '+(s.running?'Running':'Stopped')+
+        (action==='stats'&&s.running?' · Players '+(s.players??'unknown')+' / '+s.slots:''));
+      return reply(lines.join('\n').slice(0,1800)||'No assigned servers.');
+    }
     if (action === 'players') {
       const known = server.running && !server.blocked && !server.stopping &&
         Number.isInteger(server.players) && server.players >= 0 &&
         Number.isInteger(server.slots) && server.players <= server.slots;
       return reply(label + (known ? 'Players ' + server.players + ' / ' + server.slots : 'Player count unavailable.'));
     }
-    if (action === 'status') {
+    if (action === 'status'||action==='check'||action==='serverstats') {
       const summary = server.blocked ? 'Needs attention' : server.stopping || server.task ? 'Busy' :
         server.running ? 'Running' : 'Stopped';
+      if(action==='serverstats'&&server.running)return reply(label+summary+' · Players '+(server.players??'unknown')+' / '+server.slots+' · Uptime '+Math.floor((server.uptimeMs||0)/1000)+'s');
       return reply(label + summary);
     }
     const {id,revision:serverRevision} = server;
@@ -248,9 +279,31 @@ function createControl({home,safeStorage,servers,enqueue,act,fetchImpl=globalThi
       const fresh = permitted(session,input);
       if (!fresh || fresh.id !== id || fresh.revision !== serverRevision ||
           fresh.task || fresh.stopping || fresh.blocked || Date.now() - started > 15000 ||
-          ((action === 'stop' || action === 'restart') !== fresh.running)) return 'Request expired or server state changed.';
+          ((action === 'stop' || action === 'restart'||consoleAction||action==='stopall') !== fresh.running)) return 'Request expired or server state changed.';
       if (action === 'update' && !fresh.installed) return 'Install the game before requesting an update.';
       recent.set(id, Date.now()+15000);
+      if(consoleAction){
+        const endpoint=config.endpoints.find(e=>e.server===id);
+        if(!endpoint)return 'Configure RCON first.';
+        const output=await require('./rcon').rcon(fresh,endpoint,line,{authorized:()=>{
+          const active=permitted(session,input);
+          return active?.id===id&&active.revision===serverRevision&&active.pid===fresh.pid&&active.running&&!active.stopping;
+        }});
+        return action==='sendr'?output:'Command acknowledged.';
+      }
+      if(action==='stopall'){
+        const running=servers().filter(s=>eligible(s)&&s.running);
+        const permittedStop=s=>permitted(session,{...input,slot:s.slot})?.id===s.id&&s.players===0&&!s.blocked&&!s.task&&!s.stopping;
+        if(!running.length||!running.every(permittedStop))return 'Every running server needs a grant and a confirmed empty roster.';
+        let stopped=0;
+        for(const s of running){
+          const currentRow=servers().find(x=>x.id===s.id);
+          if(!currentRow?.running||currentRow.revision!==s.revision||!permittedStop(currentRow))return stopped+' stopped. Remaining servers changed state.';
+          await act({action:'stop',id:s.id,revision:s.revision});
+          stopped++;
+        }
+        return stopped+' servers stopped.';
+      }
       await act({action,id,revision:serverRevision});
       return actions[action] + ' completed.';
     };

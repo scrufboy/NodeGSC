@@ -14,7 +14,7 @@ const channels = [
 const reads = new Set(['fleet','library','startupStatus','readiness','discord','control']);
 const actions = new Set(['preview','create','edit','policy','archive','recover','start','stop','restart','backup','restore','command','password','install','update']);
 const valheim = id=>id==='valheim'||id==='valheim-crossplay';
-const policy = ['schedule','backupSchedule','backupOnStop','deferIfPlayers'];
+const policy = ['schedule','backupSchedule','backupOnStop','backupOnStart','deferIfPlayers'];
 const fields = [...policy,'name','port','slots','autoStart'];
 const unsupported = 'This operation requires the desktop app or service configuration.';
 const offline = 'Cannot reach the local Node GSC service. Check that the worker is running.';
@@ -73,8 +73,8 @@ function actionBody(body, rows, creatable, steam) {
   return payload;
 }
 
-function bridge(call,quit,external=async()=>null) {
-  let rows=new Map(),creatable=new Set(),steam=false;
+function bridge(call,quit,external=async()=>null,approveLoader=async()=>false) {
+  let rows=new Map(),creatable=new Set(),steam=false,profiles=false,bot=false;
   return async function invoke(method,...args){
     if(method==='tray'){
       setImmediate(quit);
@@ -84,6 +84,19 @@ function bridge(call,quit,external=async()=>null) {
       const body=actionBody(args[0],rows,creatable,steam);
       if(!body)return {error:'Unsupported service action or outdated server selection. Refresh and check the server.'};
       args=[body];
+    }else if(method==='saveControl'&&bot&&args.length===1&&args[0]&&typeof args[0]==='object'){
+      // The worker validates and encrypts credentials and grants.
+    }else if(profiles&&['mods','watch'].includes(method)&&rows.get(args[0])?.managed&&valheim(rows.get(args[0]).game)){
+      const [id,op,input]=args;
+      if(method==='watch'){
+        if(!['status','check','settings'].includes(op)||(op==='settings'&&typeof input!=='boolean'))return {error:unsupported};
+        args=op==='settings'?[id,op,input]:[id,op];
+      }else if(['choose','loader','refresh'].includes(op))args=[id,op];
+      else if(op==='apply'&&input&&Array.isArray(input.packages))args=[id,op,pick(input,['revision','packages','approveCapacity'])];
+      else if(op==='loaderApply'&&input&&typeof input.revision==='string'){
+        if(!await approveLoader())return {value:null};
+        args=[id,op,{revision:input.revision,authorized:true}];
+      }else return {error:unsupported};
     }else if(method==='watch'&&rows.has(args[0])&&args[1]==='status'&&args[2]===undefined&&args.length<=3){
       args=args.slice(0,2);
     }else if(!(method==='detail'&&args.length===1&&rows.has(args[0]))&&!(reads.has(method)&&!args.length)){
@@ -97,6 +110,8 @@ function bridge(call,quit,external=async()=>null) {
         const games=new Map(result.games.map(g=>[g.id,g]));
         if(result.servers.some(s=>!games.has(s.game)))throw Error();
         steam=result.steam===true;
+        profiles=result.modProfiles===true;
+        bot=result.botControls===true;
         creatable=new Set(result.games.filter(g=>eligible(g)&&(g.id==='practice'||(steam&&valheim(g.id)))).map(g=>g.id));
         const entries=result.servers.map(s=>[s.id,{game:s.game,revision:s.revision,running:s.running,blocked:s.blocked,
           managed:eligible(games.get(s.game))&&s.serviceManaged===true&&(!s.branch||s.branch==='public')}]);
@@ -106,20 +121,22 @@ function bridge(call,quit,external=async()=>null) {
           servers:result.servers.map(s=>({...s,serviceManaged:rows.get(s.id).managed}))}};
       }
       if(method==='action'&&args[0].action==='password')return {value:{id:args[0].id}};
+      if((bot&&['control','saveControl'].includes(method))||(profiles&&method==='watch'))return {value:publicReply(result)};
       if(['discord','control','watch','startupStatus'].includes(method)){
         const flags=['enabled','linked','configured','locked','unreadable','supported','connected'];
         return {value:pick(result,flags.filter(k=>typeof result?.[k]==='boolean'))};
       }
       return {value:publicReply(result)};
     }catch(error){
-      if(method==='fleet'){rows.clear();creatable.clear();steam=false;}
+      if(method==='fleet'){rows.clear();creatable.clear();steam=false;profiles=false;bot=false;}
+      if(method==='saveControl')return {error:'Check the bot settings and permissions.'};
       if(method==='action'&&args[0].action==='password')return {error:'Could not save the private server password. Check the service and stop the server first.'};
       return {error:error?.expose===true&&typeof error.message==='string'&&error.message?error.message:offline};
     }
   };
 }
 
-async function dashboard({app,BrowserWindow,ipcMain,session,Menu},call,files=fs){
+async function dashboard({app,BrowserWindow,ipcMain,session,Menu,dialog},call,files=fs){
   const profile=path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'Node GSC','Dashboard');
   files.mkdirSync(profile,{recursive:true});
   if(path.relative(profile,files.realpathSync.native(profile)))throw Error('Dashboard profile redirected.');
@@ -154,7 +171,11 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu},call,files=fs)
     wc.on(event,e=>e.preventDefault());
   win.on('page-title-updated',event=>event.preventDefault());
   const source=require('./external-valheim.cjs').reader(path.join(profile,'..','external-valheim.json'));
-  const invoke=bridge(call,()=>app.quit(),source);
+  const invoke=bridge(call,()=>app.quit(),source,async()=>{
+    const result=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Install trusted loader'],defaultId:0,cancelId:0,
+      message:'Install the reviewed BepInEx loader?',detail:'Only install a trusted loader. It runs with the service account on the next launch.'});
+    return result.response===1;
+  });
   for(const name of channels)ipcMain.handle('lwc:'+name,(event,...args)=>{
     if(win.isDestroyed()||event.sender!==wc||event.senderFrame!==wc.mainFrame||event.senderFrame?.url!==ui)
       return {error:'Unauthorized frame.'};

@@ -23,8 +23,12 @@ For example, `/nodegsc action:status slot:1` requests the status of local slot 1
 | Backup | Creates a backup of a stopped instance. |
 | Players | Reports the current player count and capacity when known. |
 | Update | Uses the desktop SteamCMD update path for an installed, stopped server. |
+| List and Stats | Show only instances granted to the requesting user. |
+| Check and Server stats | Show status and optional player counts and uptime. |
+| Stop all | Requires a grant and an empty roster for every running dedicated server. |
+| Send and Send and read | Run a single authorized RCON command with optional private output. |
 
-Stop and restart can disconnect players. Restrict these actions to trusted operators. The bot accepts no free-form console text, file references, settings changes, restores or installation requests. It excludes practice and archived instances.
+Stop and restart can disconnect players. Restrict these actions to trusted operators. Use **Send command** or **Send and read** only with a trusted administrator and an explicitly configured Source RCON endpoint. Configure the game to listen locally first. The manager checks the Windows listener against the running game process before authentication. The command field accepts one line. Discord can retain command inputs. Keep secrets out of commands. It excludes practice and archived instances.
 
 ## Safeguards
 

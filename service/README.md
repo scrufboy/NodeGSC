@@ -2,7 +2,7 @@
 
 The Windows x64 service owns the fleet. One Node.js worker handles the servers. The .NET 10 host relays Windows service controls. Electron runs only when you open the local dashboard. Closing it leaves the worker and servers running. Stop games from the dashboard before maintenance.
 
-This service supports practice, Valheim and Valheim crossplay. The wider game catalog, desktop mod tools and connection setup are still available in the standalone application. Do not run the same game, ports or saves under two managers. Disable [portable startup](../docs/Windows-startup.md) before the handoff.
+This service supports practice, Valheim and Valheim crossplay. The standalone application provides the wider game catalog. For service mods, stage a trusted profile in the slot folder under %ProgramData%\NodeGSC\profiles. For slot 1, the profile contains 1\BepInEx\plugins. Open Mods, link the staged profile and enable monitoring. Updates use the same stopped-server approval process as the desktop. The worker records alerts in Activity. The Discord tab supports the incoming bot. Do not run the same game, ports or saves under two managers. Disable [portable startup](../docs/Windows-startup.md) before the handoff.
 
 ## Build and check from source
 
@@ -38,4 +38,4 @@ Close the portable app and stop its games. Use `.\service\Import-StoppedFleet.ps
 
 ## Open the dashboard
 
-Run `npm run dashboard` from the built checkout. Set each Valheim server password in the dashboard and start it manually once to check readiness. Enable automatic startup only for servers that should start with Windows. Confirm game connectivity and backups before retiring the previous manager. The console fixture alone cannot establish startup after a real reboot or compatibility with a live game.
+Run `npm run dashboard` from the built checkout or launch `Node-GSC.exe --service-dashboard` from the Windows package. Set each Valheim server password in the dashboard and start it manually once to check readiness. Enable automatic startup only for servers that should start with Windows. Confirm game connectivity and backups before retiring the previous manager. The console fixture alone cannot establish startup after a real reboot or compatibility with a live game.

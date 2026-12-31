@@ -51,11 +51,78 @@ function vault(home,key){
     }
   };
 }
+function seal(key) {
+  return {
+    isEncryptionAvailable:()=>true,
+    encryptString(value){
+      const iv=crypto.randomBytes(12);
+      const enc=crypto.createCipheriv('aes-256-gcm',key,iv);
+      const data=Buffer.concat([enc.update(value,'utf8'),enc.final()]);
+      return Buffer.concat([iv,enc.getAuthTag(),data]);
+    },
+    decryptString(bytes){
+      const dec=crypto.createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12));
+      dec.setAuthTag(bytes.subarray(12,28));
+      return Buffer.concat([dec.update(bytes.subarray(28)),dec.final()]).toString('utf8');
+    }
+  };
+}
+
+function integrations(root,home,key,manager,enqueue) {
+  const servers=()=>manager.fleet().servers;
+  const safeStorage=seal(crypto.createHmac('sha256',key).update('service integrations').digest());
+  const control=require('../engine/control').createControl({
+    home,safeStorage,servers,enqueue,act:body=>manager.act(body,'Discord')
+  });
+  const links=require('../engine/mod-links').createLinks({
+    home,safeStorage,servers,createWatcher:require('../engine/mod-watch').createWatcher,
+    alert:(id,count,staged)=>manager.modAlert(id,count,staged)
+  });
+  const profileRoot=path.join(root,'profiles');
+  const supported=fs.existsSync(profileRoot) && fs.realpathSync.native(profileRoot)===profileRoot;
+  const timer=setInterval(()=>void links.tick(),60000);
+  timer.unref();
+  control.start();
+  void links.tick();
+
+  function target(id) {
+    const s=servers().find(x=>x.id===id);
+    check(supported && s && !s.archived && ['valheim','valheim-crossplay'].includes(s.game) &&
+      Number.isSafeInteger(s.slot) && s.slot>0 && s.slot<=200,'Select a service-managed Valheim instance.');
+    const folder=path.join(profileRoot,String(s.slot));
+    check(!links.profile(id)||links.profile(id)===folder,'Review the saved profile link.');
+    return folder;
+  }
+  async function mods(id,op,params) {
+    const folder=target(id);
+    check(['choose','refresh','apply','loader','loaderApply'].includes(op));
+    if(op==='choose'){
+      const result=await manager.modAction(id,folder,op);
+      links.choose(id,folder);
+      return result;
+    }
+    check(links.profile(id)===folder,'Link the staged profile first.');
+    if(op==='loaderApply')check(params?.authorized===true,'Approve the loader installation first.');
+    const result=await manager.modAction(id,folder,op,params);
+    if(op==='apply')void links.check(id,true).catch(()=>{});
+    return result;
+  }
+  function watch(id,op,value) {
+    target(id);
+    if(op==='status')return links.status(id);
+    if(op==='settings')return links.set(id,value);
+    if(op==='check')return links.check(id,true);
+    check(false);
+  }
+  return {control,mods,watch,supported,close(){clearInterval(timer);control.close();links.close();}};
+}
+
 async function runtime(root,{fixture=false}={}){
   const home=path.join(root,'fleet');
   if(fs.realpathSync.native(home)!==home)throw Error('Unexpected service home.');
   const store=path.join(home,'fleet.json');
-  const credentials=vault(home,fileBytes(path.join(root,'private','vault.key'),32));
+  const key=fileBytes(path.join(root,'private','vault.key'),32);
+  const credentials=vault(home,key);
   const tool=path.join(root,'tools','steamcmd.exe');
   const steam=!fixture&&await signedSteamTool(tool)?tool:undefined;
   let closing=false,tail=Promise.resolve(),queued=0;
@@ -82,6 +149,7 @@ async function runtime(root,{fixture=false}={}){
     home,read,timers:!fixture,write:data=>save(store,JSON.stringify(data)),live:!fixture,steam,verifySteam:signedSteamTool,
     credentials:credentials.read,enqueue,paused:()=>closing,logger:{warn(){},error(){}}
   });
+  const extras=fixture?null:integrations(root,home,key,manager,enqueue);
   const observer=createObserver(fixture?{platform:'test'}:{});
   let host,reading,last=0;
   const version=require('../package.json').version;
@@ -94,7 +162,7 @@ async function runtime(root,{fixture=false}={}){
     const external=host?.external?.filter(p=>!data.servers.some(s=>s.pid===p.pid))||[];
     return {...data,servers:data.servers.map(s=>({...s,serviceManaged:true})),
       games:data.games.filter(g=>games.has(g.id)&&(!fixture||g.id==='practice')),
-      portable:false,service:true,version,host:host&&{...host,external},
+      portable:false,service:true,modProfiles:!!extras?.supported,botControls:!!extras,version,host:host&&{...host,external},
       metrics:{memoryMB:process.memoryUsage().rss/1048576,cpuPercent:null}};
   }
   function action(body){
@@ -125,7 +193,11 @@ async function runtime(root,{fixture=false}={}){
       case 'readiness':return readiness({home,fleet:manager.fleet(),steam,verifySteam:signedSteamTool,encryption:true});
       case 'library':return {catalog:{local:[],more:[],installedCount:0,builtInCount:0},legacy:[]};
       case 'startupStatus':return {supported:false,service:true};
-      case 'discord':case 'control':case 'watch':return {enabled:false,supported:false};
+      case 'discord':return {enabled:false,supported:false};
+      case 'control':return extras?.control.status()??{enabled:false,supported:false};
+      case 'saveControl':check(extras&&args.length===1);return enqueue(()=>extras.control.save(args[0]));
+      case 'mods':check(extras&&args.length>=2);return enqueue(()=>extras.mods(...args));
+      case 'watch':if(!extras)return {enabled:false,supported:false};return args[1]==='settings'?enqueue(()=>extras.watch(...args)):extras.watch(...args);
       default:check(false);
     }
   }
@@ -136,9 +208,9 @@ async function runtime(root,{fixture=false}={}){
       onSkip:(s,reason)=>manager.startupSkipped(s,reason)
     })),
     async close(){
-      closing=true;observer.close();
+      closing=true;extras?.close();observer.close();
       await manager.close();
       await tail;
     }};
 }
-module.exports={runtime};
+module.exports={runtime,integrations};

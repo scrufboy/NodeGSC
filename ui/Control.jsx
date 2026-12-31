@@ -63,6 +63,12 @@ export function Control({data}) {
   </section>;
 
   const {grants,actions} = draft;
+  const endpoints=draft.endpoints||[];
+  function setEndpoint(server,patch){
+    const current=endpoints.find(e=>e.server===server)||{server,port:27015};
+    const others=endpoints.filter(e=>e.server!==server);
+    edit({endpoints:patch?[...others,{...current,...patch}]:others});
+  }
   const locked = !saved.encryption || saved.locked;
   function change(index,patch) {
     edit({grants:grants.map((g,i) => index === i ? {...g,...patch} : g)});
@@ -95,6 +101,16 @@ export function Control({data}) {
           onChange={e => edit({channel:e.target.value})} placeholder="Allowed channel"/></label>
       </div>
       <small>Enable Developer Mode in Discord to copy numeric IDs. Stored tokens stay encrypted on this computer. Leave the field blank to keep the saved token.</small>
+      <div className="nodegsc-head"><b>Local RCON</b></div>
+      <small>Enable RCON in the game first. Use the game’s TCP port and password. Grant Send and read only to trusted administrators.</small>
+      {servers.map(s=>{
+        const endpoint=endpoints.find(e=>e.server===s.id);
+        return <div className="nodegsc-fields" key={s.id}>
+          <label className="row"><input type="checkbox" checked={!!endpoint} onChange={e=>setEndpoint(s.id,e.target.checked?{}:null)}/>{s.name}</label>
+          {endpoint&&<><label>TCP port<input type="number" min="1024" max="65535" value={endpoint.port} onChange={e=>setEndpoint(s.id,{port:Number(e.target.value)})}/></label>
+          <label>RCON password<input type="password" autoComplete="new-password" value={endpoint.password||''} placeholder={endpoint.configured?'Saved · enter to replace':'Game password'} onChange={e=>setEndpoint(s.id,{password:e.target.value})}/></label></>}
+        </div>;
+      })}
       <div className="nodegsc-head">
         <b>User permissions</b>
         <button className="compact" disabled={!servers.length || grants.length >= 100}

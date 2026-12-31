@@ -34,7 +34,7 @@ if($Owner -cne $account.User.Value -or $ExpectedFleet -cnotmatch '^[0-9A-F]{64}$
 $original=Get-Content -LiteralPath "$source\fleet.json" -Raw | ConvertFrom-Json
 if($original.version -ne 1 -or $original.servers.Count -lt 1 -or $original.servers.Count -gt 200){throw 'Invalid source'}
 $rows=@()
-$allowed='id','revision','game','name','world','port','slots','schedule','backupOnStop','autoStart','next','branch','backupSchedule','nextBackup','updateOnRestart','deferIfPlayers','slot','latest','latestZip','latestZipTime','archived'
+$allowed='id','revision','game','name','world','port','slots','schedule','backupOnStop','backupOnStart','autoStart','next','branch','backupSchedule','nextBackup','updateOnRestart','deferIfPlayers','slot','latest','latestZip','latestZipTime','archived'
 foreach($s in $original.servers){
     if($s.id -cnotmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' -or
        $s.game -cnotin 'valheim','valheim-crossplay','practice' -or $s.branch -or $s.schedule -or $s.backupSchedule -or

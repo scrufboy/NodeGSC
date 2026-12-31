@@ -24,7 +24,7 @@ export function SteamBranch({v,set,assigned,steam}){
 }
 
 export function Maintenance({server:s,data,error,busy,close,save}){
- const [v,set]=useState({backupOnStop:s.backupOnStop,schedule:s.schedule||'',backupSchedule:s.backupSchedule||'',deferIfPlayers:!!s.deferIfPlayers,updateOnRestart:!!s.updateOnRestart});
+ const [v,set]=useState({backupOnStop:s.backupOnStop,backupOnStart:!!s.backupOnStart,schedule:s.schedule||'',backupSchedule:s.backupSchedule||'',deferIfPlayers:!!s.deferIfPlayers,updateOnRestart:!!s.updateOnRestart});
  const [hints,preview]=useState({});
  function change(k,x){set(prev=>({...prev,[k]:x,...(k==='schedule'&&x?{backupOnStop:true}:{})}));}
  useEffect(()=>{
@@ -45,6 +45,7 @@ export function Maintenance({server:s,data,error,busy,close,save}){
  <small>{s.name} · {data.zone} · Five cron fields, or leave blank to disable.</small>
  {cron('schedule','Restart schedule','Example 0 6 * * *')}
  <div className="row">{[['Off',''],['Daily at 06:00','0 6 * * *'],['Every six hours','0 */6 * * *']].map(([label,x])=><button type="button" key={label} className={'compact '+(x===v.schedule?'on':'')} onClick={()=>change('schedule',x)}>{label}</button>)}</div>
+   {option('backupOnStart','Back up before starting a stopped server',false)}
  {option('backupOnStop','Verify a backup after a clean stop',!!v.schedule)}
  {s.game!=='practice'&&data.games.find(g=>g.id===s.game)?.storage!=='installation'&&option('updateOnRestart','Update Steam files after backup and before restart',!v.schedule||!data.steam)}
  {option('deferIfPlayers','Restart only after confirming zero players',!v.schedule)}

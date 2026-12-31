@@ -252,3 +252,40 @@ test('offline HTTPS adapter restricts loopback dispatch, authenticates each requ
   assert.equal(dispatches,3);
   assert.equal(closed,false);
 });
+
+test('headless profile review and encrypted bot settings survive worker restart',async t=>{
+  const {integrations}=require('./runtime.cjs');
+  const f=fixture(t), key=fs.readFileSync(f.key), home=path.dirname(f.store);
+  const id=require('node:crypto').randomUUID();
+  const row={id,slot:1,game:'valheim-crossplay',installed:true,running:false};
+  const profile=path.join(f.root,'profiles','1');
+  const plugin=path.join(profile,'BepInEx','plugins','Example-Utility');
+  fs.mkdirSync(plugin,{recursive:true});
+  fs.mkdirSync(path.join(f.instance(id),'game'),{recursive:true});
+  fs.writeFileSync(path.join(plugin,'manifest.json'),JSON.stringify({name:'Utility',version_number:'1.0.0',dependencies:[]}));
+  fs.writeFileSync(path.join(plugin,'Utility.dll'),'fixture');
+  const mods=require('../engine/mods');
+  const manager={fleet:()=>({servers:[row]}),modAlert:()=>{},modAction:(id,folder,op,params)=>{
+    assert.equal(folder,profile);
+    const input={root:f.instance(id),profile:folder};
+    return op==='apply'?mods.apply({...input,...params,stopped:true}):mods.preview(input);
+  }};
+  const open=()=>integrations(f.root,home,key,manager,fn=>fn());
+  const first=open();
+  t.after(()=>first.close());
+  const review=await first.mods(id,'choose');
+  assert.equal(review.items[0].status,'install');
+  await first.mods(id,'apply',{revision:review.revision,packages:['Example-Utility']});
+  first.watch(id,'settings',true);
+  const password='FixtureSecretOnly';
+  const saved=await first.control.save({enabled:false,revision:0,grants:[],guild:'',channel:'',endpoints:[{server:id,port:27015,password}]});
+  assert.doesNotMatch(JSON.stringify(saved),/FixtureSecretOnly/);
+  assert.equal(fs.readFileSync(path.join(home,'discord-control.dat')).includes(password),false);
+  first.close();
+  const next=open();t.after(()=>next.close());
+  assert.equal(next.watch(id,'status').linked,true);
+  assert.equal((await next.mods(id,'refresh')).items[0].status,'current');
+  assert.equal(next.control.status().endpoints[0].configured,true);
+  assert.throws(()=>next.watch('unconfigured','status'));
+  next.watch(id,'settings',false);
+});

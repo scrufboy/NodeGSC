@@ -56,7 +56,7 @@ function Invoke-NodeGscSc([string[]]$Arguments){
     & $sc @Arguments | Out-Null
     if($LASTEXITCODE){throw "SCM error $LASTEXITCODE"}
 }
-if((Get-Service -Name NodeGSC -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath $data) -or (Test-Path -LiteralPath $target)){throw 'Existing service or storage detected. First installation only.'}
+if(!$CheckOnly -and ((Get-Service -Name NodeGSC -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath $data) -or (Test-Path -LiteralPath $target))){throw 'Existing service or storage detected. First installation only.'}
 if(!$Register){
     $list=Read-NodeGscManifest
     [IO.File]::WriteAllText($manifest,($list|ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
@@ -99,6 +99,12 @@ foreach($sub in 'private','fleet','tools'){
     [void][IO.Directory]::CreateDirectory($dir)
     if($sub -ne 'private'){Set-NodeGscAccess $dir 'Modify'}
 }
+$profiles=Join-Path $data 'profiles'
+[void][IO.Directory]::CreateDirectory($profiles)
+Set-NodeGscAccess $profiles 'ReadAndExecute'
+$profileAcl=Get-Acl -LiteralPath $profiles
+$profileAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($identity.User,'Modify','ContainerInherit,ObjectInherit','None','Allow'))
+Set-Acl -LiteralPath $profiles -AclObject $profileAcl
 if($table.Contains('@steam')){
     $dest=Join-Path $data 'tools\steamcmd.exe'
     [IO.File]::Copy("$Stage\steamcmd.exe",$dest,$false)

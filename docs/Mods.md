@@ -1,5 +1,7 @@
 # Valheim profile review and update alerts
 
+For the Windows service, use the [staged profile workflow](../service/README.md). The service checks linked profiles while the dashboard is closed.
+
 1. In Gale or r2modman, download the desired package versions to a Valheim profile. On your Valheim server, click **Manage mods**. Under **Manage add-ons**, click **Choose profile** and select that profile’s top-level folder. It should contain `BepInEx/plugins`.
 2. Review the package names, versions and dependencies. **Installed** is the version recorded when the manager last verified a package. **Staged** comes from the local profile. **Available** comes from the optional Thunderstore check.
 3. Choose individual packages or **Select all updates**. Batch selection leaves new packages unchecked. Review required dependencies and explicitly include any additions. Disabled, pinned, edited, unmanaged or conflicting packages cannot be overwritten.

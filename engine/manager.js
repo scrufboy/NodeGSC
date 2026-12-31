@@ -74,7 +74,7 @@ function settings(input, previous) {
   const deferIfPlayers=!!schedule && input.deferIfPlayers===true;
   required(!updateOnRestart||steamManaged({game}),'Only a Steam game can update on restart.');
   required(!updateOnRestart||def.storage!=='installation','Use a fresh installation for games that store saves alongside binaries.');
-  return {game,name,world,port,slots,...hosting(game,input,previous,slots),schedule,backupOnStop,autoStart:input.autoStart===true,next:nextTime(schedule),
+  return {game,name,world,port,slots,...hosting(game,input,previous,slots),schedule,backupOnStop,backupOnStart:!def.externalSaves&&(input.backupOnStart??previous?.backupOnStart)===true,autoStart:input.autoStart===true,next:nextTime(schedule),
     branch,backupSchedule,nextBackup:nextTime(backupSchedule),updateOnRestart,deferIfPlayers};
 }
 function message(err){
@@ -356,9 +356,9 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     try {
       if(action==='policy'){
         const v=settings({...s,schedule:body.schedule,backupSchedule:body.backupSchedule,
-          updateOnRestart:body.updateOnRestart,deferIfPlayers:body.deferIfPlayers,backupOnStop:body.backupOnStop},s);
+          updateOnRestart:body.updateOnRestart,deferIfPlayers:body.deferIfPlayers,backupOnStop:body.backupOnStop,backupOnStart:body.backupOnStart},s);
         patch={revision:s.revision+1};
-        for(const k of ['schedule','next','backupSchedule','nextBackup','updateOnRestart','deferIfPlayers','backupOnStop'])patch[k]=v[k];
+        for(const k of ['schedule','next','backupSchedule','nextBackup','updateOnRestart','deferIfPlayers','backupOnStop','backupOnStart'])patch[k]=v[k];
         note='Maintenance settings saved.';
       }else if(action==='create'||action==='edit'){
         required(action!=='edit'||(!status(s).running && !status(s).blocked),'Stop the server before editing.');
@@ -378,7 +378,13 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
           supervisor.send(id,body.line);
           return {id};
         }
-        if(action==='start') await launch(s);
+        if(action==='start'){
+          if(s.backupOnStart&&!info.running&&!info.reason){
+            await snapshot(s);
+            await record(s,'backup','ok',actor,'Verified backup before launch.');
+          }
+          await launch(s);
+        }
         else if(action==='restart'||action==='stop'){
           required(info.running,'The server is already stopped.');
           if(action==='restart'){

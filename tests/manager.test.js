@@ -340,3 +340,13 @@ test('Unturned enforces 24 slots and restores healthy saves beside a bad manifes
   assert.equal(fs.readFileSync(manifest,'utf8'),'broken');
   assert.deepEqual(fs.readdirSync(path.join(root,'data')),[]);
 });
+
+test('backup on start creates the verified archive before launching a stopped instance',async t=>{
+  const {m}=await fixture(t);
+  const {id}=await m.act({...config,action:'create',backupOnStart:true,backupOnStop:false});
+  await m.act({action:'start',id});
+  const {events}=m.fleet();
+  assert.deepEqual(events.slice(0,2).map(e=>e.action),['start','backup']);
+  await m.act({action:'stop',id});
+  assert.equal((await m.detail(id)).backups.length,1);
+});

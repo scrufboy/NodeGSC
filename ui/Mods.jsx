@@ -21,7 +21,7 @@ export default function Mods({server,...actions}){
   return <Review key={server.id} server={server} {...actions}/>;
 }
 
-function Review({server,chooseProfile,refreshProfile,applyMods,linked,watch,watchEnabled=false,setWatch,checkUpdates}){
+function Review({server,service,chooseProfile,refreshProfile,applyMods,linked,watch,watchEnabled=false,setWatch,checkUpdates}){
   const [review,show]=useState(null),[selected,select]=useState([]),[busy,work]=useState('');
   const [search,find]=useState(''),[filter,category]=useState('all'),[consent,trust]=useState(false);
   const [limitApproval,approveLimit]=useState(null);
@@ -100,9 +100,9 @@ function Review({server,chooseProfile,refreshProfile,applyMods,linked,watch,watc
       <small>Valheim · {server.name}</small>
     </div><div className="addonTools">
       {(review||linked)&&refreshProfile&&<button type="button" disabled={blocked} onClick={()=>run('refresh')}><RefreshCw/>{review?'Refresh':'Open linked profile'}</button>}
-      <button type="button" disabled={blocked} className={review?'':'primary'} onClick={()=>run('choose')}><FolderOpen/>{review?'Change profile':'Choose profile'}</button>
+      <button type="button" disabled={blocked} className={review?'':'primary'} onClick={()=>run('choose')}><FolderOpen/>{service?'Link staged profile':review?'Change profile':'Choose profile'}</button>
     </div></div>
-    {!review&&<p>{linked?'Open the linked profile to review packages.':'Select the Gale or r2modman profile folder containing BepInEx/plugins.'} Download updates in your mod manager first. Only packages you approve are copied to this server.</p>}
+    {!review&&<p>{service?'Link the staged profile to review packages.':linked?'Open the linked profile to review packages.':'Select the Gale or r2modman profile folder containing BepInEx/plugins.'} Download updates in your mod manager first. Only packages you approve are copied to this server.</p>}
     {gate&&<p className="addonTip">{gate}</p>}
     {server.running&&<p className="addonTip">Read-only review while running. Stop the server before applying add-ons.</p>}
     {setWatch&&(review||watchEnabled)&&<div className="addonWatch">

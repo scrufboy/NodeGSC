@@ -4,6 +4,10 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {signedSteamTool}=require('./engine/steam-tool');
+if(app.isPackaged && process.argv.includes('--service-dashboard')){
+  require('./service/dashboard.cjs').dashboard(require('electron'),require('./service/client.cjs').call)
+    .catch(()=>{dialog.showErrorBox('Dashboard unavailable','Check the local service and dashboard permissions.');app.exit(1);});
+}else{
 const testing=false;
 process.env.LWC_VALHEIM_CONPTY=testing?'0':'1';
 const {runStartup}=require('./engine/startup-plan');
@@ -420,4 +424,5 @@ else{
     if(manager)try{await manager.close();}catch{}
     app.exit(1);
   });
+}
 }
