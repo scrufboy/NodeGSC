@@ -1,5 +1,5 @@
 .library{display:grid;grid-template-columns:minmax(0,1fr) 255px}.items{max-height:calc(100vh - 263px);overflow:auto;min-height:220px}.items th:first-child{width:auto}.items .name{max-width:clamp(140px,20vw,390px)}.library .side{overflow-wrap:anywhere;max-height:calc(100vh - 263px);overflow:auto}.checks{margin-top:18px;padding-top:12px;border-top:1px solid #363c46}.checks .review{color:#edbe78}.checks .info{color:#9bc6ff}.checks strong{margin-right:.25em}.library .side p,.library .side small{margin:10px 0}.library .side .filepath{font:12px Consolas;color:#adbfcd}.library .more{margin:13px auto;display:flex}.librarybar{flex-wrap:wrap}.zip{color:#78d6ac;padding:10px 18px;font-size:12.5px;display:flex;align-items:center;gap:8px;background:#1a302b}.status{max-width:155px;white-space:normal}.actions{flex-wrap:wrap}.actions>.row{flex-wrap:wrap}@media(max-width:1100px){.library{grid-template-columns:minmax(0,1fr) 216px}.library .items td,.library .items th{padding-inline:6px}.items .name{max-width:140px}}
-:root{color-scheme:dark;--bg:#101316;--rail:#15191e;--panel:#1a1f25;--border:#303740;--text:#e9edf2;--mute:#98a5b4;--accent:#70b6ff;--good:#5dd9a6;--tint:#203449;font:14px/1.42 "Segoe UI Variable Text","Segoe UI",sans-serif;background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums}
+:root{color-scheme:dark;--bg:#10161e;--rail:#131d27;--panel:#1b2632;--border:#344353;--text:#e9edf2;--mute:#98a5b4;--accent:#7edbc1;--good:#5dd9a6;--tint:#203449;font:14px/1.42 "Segoe UI Variable Text","Segoe UI",sans-serif;background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums}
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#3b434c transparent}
 body,h1,h2,h4,p{margin:0}button,input,select{font:inherit;color:inherit;border-radius:6px;outline:none}button{cursor:pointer;user-select:none;background:#242b33;border:1px solid #39434e;display:inline-flex;gap:7px;align-items:center;justify-content:center;white-space:nowrap;font-size:13px;font-weight:550;padding:7px 13px;line-height:18px}button:enabled:hover{background:#303b46;color:#fff}button:disabled{opacity:.42;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}button:enabled:active{transform:translateY(1px)}
 svg{width:16px;height:16px;stroke-width:1.8;flex-shrink:0}
@@ -12,8 +12,8 @@ h2{font-weight:600;font-size:18px;letter-spacing:-.25px;overflow-wrap:anywhere}h
 b,.row,.top,header,.strip,.pair,footer,.status,.toast,.warning,.error{display:flex;gap:9px;align-items:center}
 b,strong{font-weight:600}b svg{color:var(--mute)}
 .pair,.top,.strip{justify-content:space-between}
-.primary{border-color:#78bdff;color:#0b1b2a;background:#75baff;font-weight:650}
-.primary:enabled:hover{background:#9ecfff;color:#071521}.stop{background:#38272b;color:#ffaaa6;border-color:#5b383c}
+.primary{border-color:#82d8bf;color:#0b2421;background:#7edbc1;font-weight:650}
+.primary:enabled:hover{background:#a4e8d4;color:#071521}.stop{background:#38272b;color:#ffaaa6;border-color:#5b383c}
 .stop:enabled:hover{background:#61323a}.bare{background:transparent;border-color:transparent;color:var(--mute);padding:5px 7px}
 .compact{padding:4px 9px;font-size:12px}.on{background:var(--tint);border-color:#5584b0;color:#9bceff}
 .app{height:100vh;display:grid;grid-template-columns:190px minmax(0,1fr);grid-template-rows:40px minmax(0,1fr)}
@@ -22,7 +22,7 @@ header svg{color:var(--accent);width:18px;height:18px}header label{color:#a9cfff
 header span{color:#8f9dab;padding-left:6px;font-size:12px}header .bare{margin-left:auto;-webkit-app-region:no-drag;font-size:12px}header button svg{color:inherit;width:14px}
 aside{display:flex;flex-direction:column;min-height:0;background:var(--rail);padding:5px 10px 15px;border-right:1px solid var(--border);overflow:auto}
 aside button{justify-content:flex-start;width:100%;font-size:13.5px;font-weight:500;color:#b8c3cf;padding:10px 12px;gap:11px;background:none;border:none;margin-bottom:3px}
-aside button svg{width:17px;height:17px}aside button.selected{background:#213448;color:#94c9ff;font-weight:600}
+aside button svg{width:17px;height:17px}aside button.selected{background:color-mix(in srgb,var(--section) 13%,var(--rail));color:var(--section);box-shadow:inset 3px 0 var(--section);font-weight:600}
 aside h4:nth-of-type(2){margin-top:24px;border-top:1px solid #2a3038;padding-top:20px}
 .hostlist{display:flex;flex-direction:column;gap:4px}
 .hostlist button,.local{padding:8px 11px;display:flex;gap:9px;font-size:13px;align-items:flex-start;text-align:left;flex-wrap:wrap;justify-content:flex-start}
@@ -58,7 +58,7 @@ tbody tr:not(.current):hover{background:#212a34}
 .actions{border-bottom:none;padding:14px 18px 7px}.actions small{margin-top:2px}
 .tabs{display:flex;border-bottom:1px solid var(--border);padding:0 13px;gap:12px}
 .tabs button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;color:var(--mute);padding:10px 6px;font-weight:500}
-.tabs .sel{border-color:var(--accent);color:#95caff}
+.tabs .sel{border-color:var(--section);color:var(--section)}
 .split{display:grid;grid-template-columns:minmax(0,1fr) 285px;flex:1}
 .console{display:flex;flex-direction:column;background:#101418;min-height:196px;min-width:0}
 .console .strip{justify-content:start;gap:10px;padding:8px 14px;background:#151a20}.console .strip b{font-size:13px;white-space:nowrap}
@@ -92,3 +92,12 @@ dialog::backdrop{background:#03070ba6}.editor{display:flex;flex-direction:column
 .trial-info.experimental{background:#332c1f;border-color:#624a2a;color:#efc67d}
 .trial-info small{line-height:1.5;color:#d0d7e1}
 .trial-info .row{cursor:pointer;margin-top:3px;font-weight:600}
+
+/* A shared accent connects navigation with the active workspace. */
+[data-section]{--section:#83c9f1}
+[data-section="Servers"],[data-section="Readiness"]{--section:#7edbc1}
+[data-section="Backups"],[data-section="Activity"]{--section:#e8bd83}
+[data-section="Discord"],[data-section="Mods"]{--section:#b8acf0}
+aside button[data-section] svg{color:var(--section)}
+main[data-section]>.top h1{border-left:3px solid var(--section);padding-left:12px}
+header img{border-radius:5px}

@@ -38,7 +38,7 @@ async function trayFixture({missingIcon=false,skip=false}={}){
   const state={starts:0,stops:0,control:0,watches:0,catalogs:0,busy:false,active:true};
   const app=Object.assign(new EventEmitter(),{
     isPackaged:true,whenReady:()=>Promise.resolve(),requestSingleInstanceLock:()=>true,
-    getFileIcon:async()=>({isEmpty:()=>missingIcon}),setPath(){},setName(){},setAppUserModelId(){},
+    setPath(){},setName(){},setAppUserModelId(){},
     quit(){state.quit=true;},exit(){state.failed=true;}
   });
   class BaseWindow extends EventEmitter {
@@ -64,7 +64,7 @@ async function trayFixture({missingIcon=false,skip=false}={}){
     setToolTip(){} setContextMenu(){} destroy(){}
   }
   const deps={
-    electron:{app,BaseWindow,BrowserWindow,Tray,Menu:{setApplicationMenu(){},buildFromTemplate:x=>x},
+    electron:{nativeImage:{createFromPath(file){assert.equal(path.basename(file),"nodegsc.png");return {resize:()=>({isEmpty:()=>missingIcon})};}},app,BaseWindow,BrowserWindow,Tray,Menu:{setApplicationMenu(){},buildFromTemplate:x=>x},
       ipcMain:{handle(name,fn){assert(!handlers.has(name));handlers.set(name,fn);}},
       session:{defaultSession:{setPermissionCheckHandler(){},setPermissionRequestHandler(){},webRequest:{onBeforeRequest(){}}}}},
     'node:fs':{mkdirSync(){},realpathSync:{native:p=>p},existsSync:()=>false},

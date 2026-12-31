@@ -154,13 +154,13 @@ async function dashboard({app,BrowserWindow,ipcMain,session,Menu,dialog},call,fi
   app.on('window-all-closed',()=>app.quit());
   await app.whenReady();
   Menu.setApplicationMenu(null);
-  const content=new Set(['index.html','app.js','app.css'].map(file=>pathToFileURL(path.join(root,'ui',file)).href));
+  const content=new Set(['index.html','app.js','app.css','nodegsc.png'].map(file=>pathToFileURL(path.join(root,'ui',file)).href));
   const ses=session.defaultSession;
   ses.setPermissionRequestHandler((_wc,_permission,accept)=>accept(false));
   ses.setPermissionCheckHandler(()=>false);
   ses.webRequest.onBeforeRequest(({url},cb)=>cb({cancel:!content.has(url)}));
   ses.on('will-download',event=>event.preventDefault());
-  win=new BrowserWindow({width:1400,height:870,minWidth:980,minHeight:620,show:false,
+  win=new BrowserWindow({icon:path.join(root,'ui','nodegsc.png'),width:1400,height:870,minWidth:980,minHeight:620,show:false,
     title:'NodeGSC · Service dashboard',backgroundColor:'#101316',autoHideMenuBar:true,
     titleBarStyle:'hidden',titleBarOverlay:{color:'#14171b',symbolColor:'#e5ebef',height:39},
     webPreferences:{preload:path.join(root,'preload.cjs'),sandbox:true,contextIsolation:true,

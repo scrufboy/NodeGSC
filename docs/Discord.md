@@ -2,6 +2,14 @@
 
 Alerts start off. A Discord channel webhook is enough for reporting. The desktop app needs no separate account or bot token to send alerts. Incoming commands have separate permissions.
 
+## NodeGSC artwork
+
+Use the [square avatar](../ui/nodegsc.png) for the bot or webhook and the [banner](discord-banner.png) for a launch post. Set the avatar in Discord for the account that sends your alerts.
+
+> Your servers can stay up. You can go to bed.
+>
+> Schedule backups, check who’s online and get Discord alerts from NodeGSC. WindowsGSM is optional. Your sleep schedule should be too.
+
 ## Set up a channel
 
 1. In Discord, use the target channel’s integration settings to create or select a webhook. Keep the copied URL private. Anyone with that URL can post through it.

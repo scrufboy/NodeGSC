@@ -4,6 +4,8 @@ Node Game Server Control for Windows x64
 
 Install and run dedicated game servers from one dashboard. Choose a game, configure its ports and storage, and decide when to update, restart or back up each instance. Each server keeps its own files and settings.
 
+**WindowsGSM is optional.** NodeGSC includes 99 profiles. Use the bundled catalog on a fresh machine or import existing plugin metadata. Check the compatibility table for each game’s requirements.
+
 ## Start here
 
 1. [Build the desktop app](#run-from-source) and open it. Try a practice server first to explore the controls without downloading a game.

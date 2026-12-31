@@ -1,5 +1,5 @@
 'use strict';
-const {app,BaseWindow,BrowserWindow,ipcMain,Menu,Tray,dialog,Notification,session,safeStorage,shell,clipboard}=require('electron');
+const {app,BaseWindow,BrowserWindow,ipcMain,Menu,Tray,nativeImage,dialog,Notification,session,safeStorage,shell,clipboard}=require('electron');
 const fs=require('node:fs');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -23,6 +23,7 @@ const {readiness}=require('./engine/readiness');
 const {listLegacy}=require('./engine/zip');
 const qa=testing;
 const home=path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'Serves-U-Right',app.isPackaged?'Preview':'SourcePreview');
+const iconPath=path.join(__dirname,"ui","nodegsc.png");
 const ui=pathToFileURL(path.join(__dirname,'ui','index.html')).href;
 fs.mkdirSync(home,{recursive:true});
 if(fs.realpathSync.native(home)!==home) throw Error('Refusing redirected app data.');
@@ -72,7 +73,7 @@ async function openDashboard(){
     session.defaultSession.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']},(_d,cb)=>cb({cancel:true}));
     sessionSecured=true;
   }
-  const next=new BrowserWindow({width:1400,height:870,...windowBounds,minWidth:980,minHeight:620,show:false,
+  const next=new BrowserWindow({icon:iconPath,width:1400,height:870,...windowBounds,minWidth:980,minHeight:620,show:false,
     title:'NodeGSC',backgroundColor:'#101316',autoHideMenuBar:true,
     titleBarStyle:'hidden',titleBarOverlay:{color:'#14171b',symbolColor:'#e5ebef',height:39},
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false,devTools:qa}});
@@ -104,10 +105,10 @@ async function minimizeToTray(automatic=false,idle=false){
   if(exiting||done)return false;
   clearTimeout(releaseTimer);
   try{
-    // Hide before awaiting the icon, while the renderer's draft check is fresh.
+    // Hide while the renderer’s draft check is fresh.
     if(!automatic)current.hide();
     if(!tray){
-      const icon=await app.getFileIcon(process.execPath,{size:'small'});
+      const icon=nativeImage.createFromPath(iconPath).resize({width:32,height:32});
       if(exiting||done||win!==current||token!==activation||current.isDestroyed()||(automatic&&forceShow))return false;
       if(!tray){
         if(icon.isEmpty())throw Error('Missing tray icon');

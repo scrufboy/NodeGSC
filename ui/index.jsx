@@ -1,7 +1,7 @@
 import React,{useState as state,useEffect as effect,useRef as ref} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Server,Boxes,Activity,Terminal,Clock3,HardDrive,History,Archive,Plus,Search,Play,Square,RotateCw,Settings2,
-  ShieldCheck,ChevronRight,Check,X,Monitor,Cpu,MemoryStick,ArrowRight,PanelBottomClose,Database,Layers3,Users,ChevronsUpDown,Copy,Maximize2,Minimize2,CalendarClock,FolderClock,RefreshCw,LockKeyhole} from 'lucide-react';
+  ShieldCheck,ChevronRight,Check,X,Monitor,Cpu,MemoryStick,ArrowRight,PanelBottomClose,Database,Users,ChevronsUpDown,Copy,Maximize2,Minimize2,CalendarClock,FolderClock,RefreshCw,LockKeyhole} from 'lucide-react';
 import './style.css';
 import Mods from './Mods';
 import Startup from './Startup';
@@ -366,7 +366,7 @@ function App(){
   <div><small><Server/>Managed</small><strong>{data.servers.filter(x=>x.running).length} <i>/ {data.servers.filter(x=>!x.archived).length} running</i></strong></div>
   <div><small><Monitor/>External</small><strong>{h?extern.length:'—'} <i>read-only</i></strong></div>
  </div></>;
- const nav=(p,I)=><button key={p} className={page===p?'selected':''} onClick={()=>go(p)}><I/>{p}</button>;
+ const nav=(p,I)=><button key={p} data-section={p} className={page===p?'selected':''} onClick={()=>go(p)}><I/>{p}</button>;
  const backups=s&&<div className="card"><div className="strip"><b><HardDrive/>World backups</b>{!service&&<button onClick={()=>api.folder(s.id)}>Open folder</button>}
  <button disabled={locked||game(data,s).externalSaves||busy||s.running||s.blocked||!!s.task||archived||(!data.live&&!game(data,s).manual&&s.game!=='practice'&&!s.offlineRecovery)} onClick={()=>run('backup')}><Plus/>Back up now</button></div>
  <p className="pad">{s.running?'Stop this server before taking or restoring a backup. ':''}Restore checks every file and saves the current world first.</p>
@@ -406,12 +406,12 @@ function App(){
      !query&&!checked.length&&!order.field&&!expanded&&!document.querySelector('dialog,[data-keep-open]');
    return api.tray(idle);
  }
- return <div className={'app '+(dense?'dense':'')}><header><Layers3/><strong>NodeGSC</strong><label aria-label="Application version">v{data.version}</label><span>{service?(disconnected?'Service disconnected':'Connected to local service'):'Game Server Control'}</span><button className="bare" onClick={toTray} title={service?'Close dashboard and leave servers running':'Minimize to tray'}>{service?<><X/>Close dashboard</>:<><PanelBottomClose/>Tray</>}</button></header>
+ return <div className={'app '+(dense?'dense':'')}><header><img src="./nodegsc.png" width="22" height="22" alt=""/><strong>NodeGSC</strong><label aria-label="Application version">v{data.version}</label><span>{service?(disconnected?'Service disconnected':'Connected to local service'):'Game Server Control'}</span><button className="bare" onClick={toTray} title={service?'Close dashboard and leave servers running':'Minimize to tray'}>{service?<><X/>Close dashboard</>:<><PanelBottomClose/>Tray</>}</button></header>
  <aside><h4>Workspace</h4>{pages.map(([p,I])=>nav(p,I))}
  <h4>On this tower</h4>
- <div className="hostlist">{h?<><div className="local"><span className={'dot '+(h.managerRunning?'ok':'')}/>WindowsGSM<small>{h.managerRunning?'Detected':'Not detected'}</small></div>{extern.map(x=><button key={x.pid} onClick={()=>go('Performance')}><span className="dot ok"/><div>{x.name}<small>PID {x.pid} · Read-only</small></div></button>)}</>:<small>Checking processes…</small>}</div>
+ <div className="hostlist">{h?<>{h.managerRunning&&<div className="local"><span className="dot ok"/>WindowsGSM<small>Detected</small></div>}{extern.map(x=><button key={x.pid} onClick={()=>go('Performance')}><span className="dot ok"/><div>{x.name}<small>PID {x.pid} · Read-only</small></div></button>)}</>:<small>Checking processes…</small>}</div>
  <div className="bottom">{nav('Preferences',Settings2)}<small>{service?'Service dashboard':data.portable?'Windows x64 · Portable':'Local workspace'}</small></div></aside>
- <main><div className="top"><h1>{page}</h1><div className="row">{page==='Servers'&&<button className="bare" onClick={()=>{archive(!archived);expand(false)}}><Archive/>{archived?'Active servers':'Archived'}</button>}{canAdd&&['Servers','Game profiles'].includes(page)&&<button className="primary" onClick={()=>open({type:'create'})}><Plus/>Add server</button>}</div></div>
+ <main data-section={page}><div className="top"><h1>{page}</h1><div className="row">{page==='Servers'&&<button className="bare" onClick={()=>{archive(!archived);expand(false)}}><Archive/>{archived?'Active servers':'Archived'}</button>}{canAdd&&['Servers','Game profiles'].includes(page)&&<button className="primary" onClick={()=>open({type:'create'})}><Plus/>Add server</button>}</div></div>
  {service&&disconnected&&<div role="alert" className="error">Service unavailable. Showing the last results while the dashboard reconnects.</div>}
   {error&&!modal&&<div className="error">{error}<button className="bare" aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
  {page==='Servers'?<>
