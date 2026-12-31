@@ -100,7 +100,34 @@ function checkDll(bytes, native) {
   }
 }
 
-async function sourceFiles(profile) {
+// Optional, explicitly reviewed managed assemblies. Never import configuration,
+// credentials, native binaries or the profile's startup scripts.
+async function assemblies(bep) {
+  const files = new Map();
+  let bytes = 0;
+  async function walk(dir, prefix, depth) {
+    check(depth <= 8 && files.size <= 512, review);
+    if (!await directory(dir, true)) return;
+    for (const name of (await fs.readdir(dir)).sort()) {
+      check(!/[<>:"|?*\x00-\x1f]|[. ]$/.test(name));
+      const file = path.join(dir, name);
+      const info = await stat(file);
+      if (info.isDirectory()) await walk(file, prefix + name + '/', depth + 1);
+      else if (/\.dll$/i.test(name)) {
+        const data = await read(file, true, 64 * MB);
+        checkDll(data, false);
+        check((bytes += data.length) <= 256 * MB && files.size < 512);
+        files.set(prefix + name, data);
+      } else if (!/\.(?:json|md|txt|png|pdb|mdb|xml|disabled)$/i.test(name)) {
+        throw new LoaderError('This profile contains unsupported files. Choose a dedicated server profile.');
+      }
+    }
+  }
+  for (const dir of ['plugins','patchers']) await walk(path.join(bep,dir), 'BepInEx/' + dir + '/', 0);
+  return files;
+}
+
+async function sourceFiles(profile, includeAssemblies) {
   const direct = await stat(path.join(profile, bootstrap));
   const base = direct ? profile : path.join(profile, 'BepInExPack_Valheim');
   check(await directory(base, true), unavailable);
@@ -122,6 +149,11 @@ async function sourceFiles(profile) {
     files.set('BepInEx/core/' + name, bytes);
   }
   for (const [file, data] of Object.entries(generated)) files.set(file, Buffer.from(data));
+  if (includeAssemblies) {
+    const additions = await assemblies(bep);
+    check(additions.size, "No managed plugin or patcher DLLs found.");
+    for (const [file, data] of additions) files.set(file, data);
+  }
   const loader = await read(path.join(base, bootstrap), true);
   checkDll(loader, true);
   files.set(bootstrap, loader);
@@ -163,6 +195,13 @@ async function verifyInstalled(root, game, bep, core, known) {
   }
   check(found.get('assembly') === 'UnityEngine.CoreModule.dll' && found.get('type') === 'GameObject' &&
     found.get('method') === '.cctor', integrity);
+  if (known.assemblies !== undefined) {
+    check(Array.isArray(known.assemblies) && known.assemblies.length > 0, integrity);
+    const actual = await assemblies(bep);
+    check(JSON.stringify([...actual].map(([key, data]) => [key, sha(data)])) ===
+      JSON.stringify(known.assemblies), integrity);
+    return;
+  }
   const patchers = path.join(bep, 'patchers');
   check(!await directory(patchers, true) || !(await fs.readdir(patchers)).length, integrity);
   check(await require('./mods').verifyManagedPlugins(root), integrity);
@@ -210,30 +249,33 @@ async function target(root, switching = false) {
   return { game, bep, core, config, receipt, exists, checksum: stock.checksum, addons };
 }
 
-async function inspect(root, profile, switching = false) {
+async function inspect(root, profile, switching = false, includeAssemblies = false) {
   const dest = await target(root, switching);
   if (dest.installed) return { output: { available: false, installed: true, revision: null, files: 0, bytes: 0,
     reason: 'A managed loader is installed. Confirm startup in the server log.' } };
   await absolute(profile);
   check([path.relative(root, profile), path.relative(profile, root)].every(p =>
     path.isAbsolute(p) || p.startsWith('..' + path.sep)), 'Choose a profile outside the instance.');
-  const files = await sourceFiles(profile);
+  check(!includeAssemblies || !dest.exists, conflict);
+  const files = await sourceFiles(profile, includeAssemblies);
   const hashes = [...files].map(([key, bytes]) => [key, sha(bytes)]);
   const revision = sha(JSON.stringify([root, profile, dest.checksum, dest.addons, hashes]));
+  const assemblies = hashes.filter(([key]) => /^BepInEx\/(?:plugins|patchers)\//.test(key));
   const output = { available: true, installed: false, revision, files: files.size,
+    assemblies: assemblies.map(([key]) => key),
     bytes: [...files.values()].reduce((n, bytes) => n + bytes.length, 0),
     reason: 'Only install a trusted loader. Its code and installed plugins run when the server starts.' };
-  return { dest, files, output };
+  return { dest, files, output, assemblies };
 }
 
-async function preview({ root, profile }) {
-  try { return (await inspect(root, profile)).output; }
+async function preview({ root, profile, includeAssemblies }) {
+  try { return (await inspect(root, profile, false, includeAssemblies === true)).output; }
   catch (error) {
     return { available: false, installed: false, revision: null, files: 0, bytes: 0, reason: clean(error).message };
   }
 }
 
-async function commit(root, profile, revision) {
+async function commit(root, profile, revision, includeAssemblies) {
   const lock = path.join(root, work);
   const dirs = [], created = [];
   let safe = false;
@@ -251,7 +293,7 @@ async function commit(root, profile, revision) {
     check(sha(await read(file)) === sha(bytes));
   }
   try {
-    const { dest, files, output } = await inspect(root, profile, true);
+    const { dest, files, output, assemblies } = await inspect(root, profile, true, includeAssemblies);
     check(output.available && output.revision === revision);
     for (const dir of [...(dest.exists ? [] : [dest.bep]), dest.core, dest.config]) {
       await directory(path.dirname(dir));
@@ -262,15 +304,28 @@ async function commit(root, profile, revision) {
     // read server configs as installation inputs or execute a package.
     const native = files.get(bootstrap);
     for (const [key, bytes] of files) {
-      if (key !== bootstrap) await create(path.join(dest.game, key), bytes);
+      if (key === bootstrap) continue;
+      const file = path.join(dest.game, key);
+      let parent = dest.game;
+      for (const part of key.split('/').slice(0,-1)) {
+        parent = path.join(parent,part);
+        if (!await directory(parent,true)) {
+          await fs.mkdir(parent,{mode:0o700});
+          dirs.push(parent);
+        }
+      }
+      await create(file, bytes);
     }
     await create(dest.receipt, Buffer.from(JSON.stringify({
       schema: 2, bootstrap: sha(native),
+      ...(assemblies.length ? {assemblies} : {}),
       libraries: [...files].filter(([key]) => key.startsWith('BepInEx/core/'))
         .map(([key, data]) => [path.basename(key), sha(data)]),
     })));
-    check(await require('./mods').verifyManagedPlugins(root), conflict);
-    check(!await stat(path.join(dest.bep, 'patchers')), conflict);
+    if (!assemblies.length) {
+      check(await require('./mods').verifyManagedPlugins(root), conflict);
+      check(!await stat(path.join(dest.bep, 'patchers')), conflict);
+    }
     await create(path.join(dest.game, bootstrap), native);
     check((await target(root, true)).installed);
     safe = true;
@@ -294,13 +349,13 @@ async function commit(root, profile, revision) {
   }
 }
 
-async function apply({ root, profile, revision, stopped, authorized }) {
+async function apply({ root, profile, revision, stopped, authorized, includeAssemblies }) {
   try {
     check(stopped === true && authorized === true, 'Stop the server and confirm trust in this loader first.');
     check(typeof revision === 'string' && /^[a-f0-9]{64}$/.test(revision));
-    const { output } = await inspect(root, profile);
+    const { output } = await inspect(root, profile, false, includeAssemblies === true);
     check(output.available && output.revision === revision);
-    return await commit(root, profile, revision);
+    return await commit(root, profile, revision, includeAssemblies === true);
   } catch (error) { throw clean(error); }
 }
 

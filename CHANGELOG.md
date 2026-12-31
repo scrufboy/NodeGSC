@@ -1,5 +1,10 @@
 # Node GSC release history
 
+## 0.1.3
+
+- Added the two-server icon and color accents for the dashboard and tray.
+- Added explicit review and installation of trusted BepInEx assemblies and patchers for fresh Valheim desktop instances.
+
 These notes record past changes and test results. Use the [current release](https://github.com/scrufboy/NodeGSC/releases/latest) for downloads.
 
 ## Serves-U-Right 0.1.0-dev.5 · Valheim Crossplay, mods and Discord

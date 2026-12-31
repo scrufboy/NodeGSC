@@ -58,12 +58,12 @@ function LinkedMods({s,service}){
    if(result){setLoader(null);tell('');update(await api.watch(id,'status'));}
    return result;
  }
- async function bootstrap(apply){
+ async function bootstrap(apply, includeAssemblies=false){
    work(true);tell('');
    try{
-     if(!apply)setLoader(await api.mods(id,'loader'));
+     if(!apply)setLoader(await api.mods(id,'loader',{includeAssemblies}));
      else{
-       const result=await api.mods(id,'loaderApply',{revision:loader.revision});
+       const result=await api.mods(id,'loaderApply',{revision:loader.revision,includeAssemblies:!!loader.assemblies?.length});
        if(result){setLoader(null);tell('Loader installed. Refresh the profile before selecting mods.');}
      }
    }catch(err){tell(err.message);}
@@ -74,8 +74,9 @@ function LinkedMods({s,service}){
   {status.unreadable&&<div className="error">Saved mod links could not be read. Monitoring is paused.</div>}
   {(status.linked||notice)&&<section className="card pad"><div className="row"><b>BepInEx loader</b>
    <button className="compact" disabled={busy||s.running||s.blocked||!!s.task} onClick={()=>bootstrap(false)}>Check loader</button>
+   {!service&&<button className="compact" disabled={busy||s.running||s.blocked||!!s.task} onClick={()=>bootstrap(false,true)}>Review loader, plugins and patchers</button>}
    {loader?.available&&!loader.installed&&<button className="compact" disabled={busy||s.running||s.blocked||!!s.task} onClick={()=>bootstrap(true)}>Review loader installation</button>}
-  </div><small>{notice||(loader?.installed?'Already installed':loader?.reason || (loader?.available?'Found '+loader.files+' files. Install the loader before adding plugins.':'Check a trusted Windows loader before installing plugins. Stop the server to install.'))}</small></section>}
+  </div>{loader?.assemblies?.length>0&&<details open><summary>{loader.assemblies.length} assemblies · installs together on a fresh server</summary><ul>{loader.assemblies.map(file=><li key={file}>{file}</li>)}</ul></details>}<small>{notice||(loader?.installed?'Already installed':loader?.reason || (loader?.available?'Found '+loader.files+' files. Install the loader before adding plugins.':'Check a trusted Windows loader before installing plugins. Stop the server to install.'))}</small></section>}
   <Mods server={s} service={service} chooseProfile={browse} refreshProfile={()=>api.mods(id,'refresh')}
    linked={status.linked} watch={status.watch} watchEnabled={!!status.enabled}
    setWatch={async enabled=>update(await api.watch(id,'settings',enabled))}

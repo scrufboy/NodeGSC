@@ -630,10 +630,10 @@ async function createManager({home,read,write,live=false,steam,chooseFolder,cred
     const capacity={game:s.game,slots:s.slots,revision:s.revision};
     const job=reserve([id],writeMods?'Applying add-ons':'Inspecting add-ons');
     try{
-      if(operation==='loader')return await require('./loader').preview(input);
+      if(operation==='loader')return await require('./loader').preview({...input,includeAssemblies:params?.includeAssemblies===true});
       if(!writeMods)return await mods.preview({...input,running:info.running,capacity});
       const result=operation==='loaderApply'
-        ? await require('./loader').apply({...input,revision:params?.revision,stopped:true,authorized:params?.authorized===true})
+        ? await require('./loader').apply({...input,revision:params?.revision,stopped:true,authorized:params?.authorized===true,includeAssemblies:params?.includeAssemblies===true})
         : await mods.apply({...input,revision:params?.revision,packages:params?.packages,stopped:true,
             capacity,approveCapacity:params?.approveCapacity===true});
       await record(s,'mods','ok','Desktop',result.files+' add-on files verified.');

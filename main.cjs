@@ -301,10 +301,10 @@ async function init(){
       const selected=servers().find(s=>s.id===id);
       if(!folder || !selected || selected.running || selected.blocked || selected.archived)throw Error('Unavailable');
       const confirm=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Install trusted loader'],defaultId:0,cancelId:0,
-        message:'Install BepInEx on '+selected.name+'?',
+        message:'Install BepInEx'+(params?.includeAssemblies?' and the reviewed plugins and patchers':'')+' on '+selected.name+'?',
         detail:'Only approve a loader from a source you trust. This adds native code that runs with the server account on the next start. The manager checks file integrity, not the publisher.'});
       if(confirm.response!==1)return null;
-      return manager.modAction(id,folder,op,{revision:params?.revision,authorized:true});
+      return manager.modAction(id,folder,op,{revision:params?.revision,authorized:true,includeAssemblies:params?.includeAssemblies===true});
     }
     const result=await manager.modAction(id,folder,op,params);
     if(op==='apply')void links.check(id,true).catch(()=>{});

@@ -183,3 +183,27 @@ test('Gale source hard links are read only and a late ownership failure rolls ba
   assert.equal(fs.existsSync(path.join(input.root, '.lwc-switch')), false);
   assert.deepEqual(fs.readFileSync(native), fixtureBytes(true));
 });
+
+test('a complete profile requires separate approval and rejects changed assemblies', async t => {
+  const {input, pack, game, consent} = await fixture(t);
+  const plugin = path.join(pack, 'BepInEx/plugins/group/test.dll');
+  const patcher = path.join(pack, 'BepInEx/patchers/other.dll');
+  write(plugin, fixtureBytes());
+  write(patcher, fixtureBytes());
+  fs.unlinkSync(path.join(pack, 'BepInEx/plugins/test.dll'));
+  const options = {...input, includeAssemblies:true};
+  const preview = await loader.preview(options);
+  assert.equal(preview.available, true);
+  assert.deepEqual(preview.assemblies, ['BepInEx/plugins/group/test.dll','BepInEx/patchers/other.dll']);
+  await assert.rejects(loader.apply({...consent,includeAssemblies:true}));
+  const approved = {...options,revision:preview.revision,stopped:true,authorized:true};
+  const changed = fixtureBytes();
+  changed[900] = 1;
+  write(patcher,changed);
+  await assert.rejects(loader.apply(approved));
+  write(patcher,fixtureBytes());
+  await loader.apply(approved);
+  assert.equal(await loader.verifyStart(input.root),true);
+  write(path.join(game,'BepInEx/patchers/other.dll'),changed);
+  await assert.rejects(loader.verifyStart(input.root));
+});

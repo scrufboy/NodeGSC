@@ -1,5 +1,7 @@
 # Valheim profile review and update alerts
 
+For a fresh desktop instance with a trusted BepInEx 5.4 profile, select **Review loader, plugins and patchers**. Review every managed DLL before confirming. The installer copies those assemblies and the loader together. It skips configuration, credentials and startup scripts. The manager checks the approved set at launch. For individual package updates, use the standard loader and package workflow below.
+
 For the Windows service, use the [staged profile workflow](../service/README.md). The service checks linked profiles while the dashboard is closed.
 
 1. In Gale or r2modman, download the desired package versions to a Valheim profile. On your Valheim server, click **Manage mods**. Under **Manage add-ons**, click **Choose profile** and select that profile’s top-level folder. It should contain `BepInEx/plugins`.
