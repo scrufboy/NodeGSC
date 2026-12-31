@@ -18,7 +18,7 @@ const {createObserver}=require('./engine/observer');
 const {readiness}=require('./engine/readiness');
 const {listLegacy}=require('./engine/zip');
 const qa=testing;
-const home=path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'Serves-U-Right','SourcePreview');
+const home=path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'Serves-U-Right',app.isPackaged?'Preview':'SourcePreview');
 const ui=pathToFileURL(path.join(__dirname,'ui','index.html')).href;
 fs.mkdirSync(home,{recursive:true});
 if(fs.realpathSync.native(home)!==home) throw Error('Refusing redirected app data.');
